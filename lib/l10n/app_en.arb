@@ -1,0 +1,476 @@
+{
+  "@@locale": "en",
+  "appTitle": "Simple Soroban",
+  "appSubtitle": "Soroban • Offline Japanese Abacus",
+  "noAdsBadge": "No Ads",
+  "playAndLearn": "Play & Learn",
+  "customizeAndProgress": "Customize & Progress",
+  "statSolved": "{count} solved",
+  "@statSolved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statLessons": "{done}/{total} lessons",
+  "@statLessons": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "statBadges": "{done}/{total} badges",
+  "@statBadges": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "freeMode": "Free Mode",
+  "freeModeSubtitle": "13-rod landscape sandbox, target practice & step solver",
+  "tutorial": "Tutorial",
+  "tutorialSubtitle": "7 interactive modules ({done} / {total} completed)",
+  "@tutorialSubtitle": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "challengeMode": "Challenge Mode",
+  "challengeModeSubtitle": "Vertical stacked sprints (up to 15 rows) & custom runs",
+  "relaxMode": "Relax Mode",
+  "relaxModeSubtitle": "Calm, untimed problems with gentle step hints",
+  "themes": "Themes & Beads",
+  "badges": "Badges",
+  "badgesUnlocked": "{done} / {total} unlocked",
+  "@badgesUnlocked": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "settings": "Settings",
+  "guideAndInfo": "Guide & Info",
+  "guideSubtitle": "Complements & help",
+  "done": "Done",
+  "active": "Active",
+  "apply": "Apply",
+  "cancel": "Cancel",
+  "reset": "Reset",
+  "clear": "Clear",
+  "zero": "0",
+  "skip": "Skip",
+  "hint": "Hint",
+  "showHint": "Show Hint",
+  "hideHint": "Hide Hint",
+  "nextStep": "Next Step",
+  "prev": "Prev",
+  "finishModule": "Finish Module",
+  "correctWellDone": "Correct! Well done.",
+  "target": "Target",
+  "exitTarget": "Exit",
+  "currentValue": "CURRENT VALUE",
+  "targetValue": "TARGET VALUE",
+  "yourBoard": "Board: {value}",
+  "@yourBoard": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "rodsLabel": "{count} rods",
+  "@rodsLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chooseRods": "Choose Rod Count",
+  "solver": "Solver",
+  "solverTitle": "Step-by-Step Soroban Solver",
+  "solverSubtitle": "Walk through left-to-right bead moves with 5-complement and 10-complement explanations.",
+  "addPlus": "Add (+)",
+  "subtractMinus": "Subtract (−)",
+  "firstNumber": "First number",
+  "secondNumber": "Second number",
+  "startWalkthrough": "Start Walkthrough",
+  "flipSide": "Flip question side",
+  "rowHighlight": "Row focus",
+  "rowCountLabel": "Rows",
+  "rowsShort": "{count} rows",
+  "@rowsShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "questionProgress": "Q {current}/{total}",
+  "@questionProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "solvedCount": "Solved: {count}",
+  "@solvedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "streakCount": "Streak {count}",
+  "@streakCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "standardTab": "Standard (10 Q)",
+  "customTab": "Custom",
+  "operations": "Operations",
+  "difficulty": "Difficulty",
+  "easy": "Easy",
+  "medium": "Medium",
+  "hard": "Hard",
+  "numQuestions": "Number of Questions",
+  "verticalRows": "Vertical Column Rows",
+  "startCustomChallenge": "Start Custom Challenge",
+  "challengeComplete": "Challenge Complete",
+  "newBestRecord": "New Best Record!",
+  "score": "Score",
+  "accuracy": "Accuracy",
+  "skipped": "Skipped",
+  "time": "Time",
+  "playAgain": "Play Again",
+  "bestNone": "Best: —",
+  "beadShape": "Bead Shape",
+  "shapeBiconical": "Classic Wood",
+  "shapeRoundedWood": "Smooth Round",
+  "shapeKidsMontessori": "Kids Colorful",
+  "shapeModernCeramic": "Modern Ceramic",
+  "shapeGlassCrystal": "Crystal Glass",
+  "sectionWood": "Wood (7)",
+  "sectionGlass": "Glass (7)",
+  "sectionCeramic": "Ceramic (7)",
+  "language": "Language",
+  "questionSideTitle": "Question Column Side",
+  "questionSideRight": "Right",
+  "questionSideLeft": "Left",
+  "rowHighlightTitle": "Row Highlight Tracker",
+  "rowHighlightSubtitle": "Highlight the active number row while reading long columns",
+  "soundTitle": "Wooden Bead Click Sound",
+  "soundSubtitle": "Low-latency boxwood click & sweep audio",
+  "hapticsTitle": "Haptic Feedback",
+  "hapticsSubtitle": "Tactile vibration for crisp bead snaps",
+  "readoutTitle": "Show Numeric Readout",
+  "readoutSubtitle": "Display digit labels and live total value",
+  "placeValuesTitle": "Show Place-Value Labels",
+  "placeValuesSubtitle": "Show 1, 10, 100, 1K labels above rods",
+  "defaultRodsTitle": "Default Free Mode Rods",
+  "defaultRodsSubtitle": "Choose how many columns appear initially (up to 13).",
+  "resetProgressTitle": "Reset All Progress",
+  "resetProgressSubtitle": "Clears lessons, records, badges, and stats",
+  "resetDialogBody": "This clears completed tutorials, challenge records, badges, and statistics. Your theme, language, and preferences stay intact.",
+  "progressResetDone": "Progress reset cleanly.",
+  "opAddition": "Addition",
+  "opSubtraction": "Subtraction",
+  "opVerticalChain": "Vertical Column",
+  "opMult1": "1-Digit Mult",
+  "opMult2": "2-Digit Mult",
+  "opDivision": "Division",
+  "opMixed": "Mixed",
+  "badgeUnlockedBanner": "Badge unlocked: {title}",
+  "@badgeUnlockedBanner": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "allTab": "All",
+  "learningTab": "Learning",
+  "practiceTab": "Practice",
+  "masteryTab": "Mastery",
+  "collectionTab": "Collection",
+  "yourLearningProgress": "Your Learning Progress",
+  "stepsProgress": "{done} / {total} steps",
+  "@stepsProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "guideAboutTitle": "About Japanese Soroban",
+  "guideAboutBody": "A modern Japanese soroban uses a 1:4 bead layout on each vertical rod. The upper (heaven) bead equals 5 when pulled down to the reckoning beam. Each of the 4 lower (earth) beads equals 1 when pushed up. Unit dots mark ones, thousands, millions, and billions.",
+  "guideSmallFriends": "Small Friends (5-Complements)",
+  "guideBigFriends": "Big Friends (10-Complements)",
+  "guideOfflineTitle": "100% Offline & Private",
+  "guideOfflineBody": "No ads, no analytics, no internet permission. All lessons, records, themes, and badges stay locally on your device.",
+  "boardControlsHint": "Tap or flick beads • Floating 0 appears when > 0",
+  "goalChip": "Goal: {value}",
+  "@goalChip": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "stepHeader": "STEP {current} OF {total}",
+  "@stepHeader": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "checkAnswer": "Check",
+  "tryAgain": "Check your beads",
+  "confirmAnswerTitle": "Confirm Answer Button",
+  "confirmAnswerSubtitle": "Tap ✓ to submit instead of accidental auto-skip",
+  "livePreviewHint": "Slide beads here to test feel & colors",
+  "navHome": "Home",
+  "navFlash": "Flash",
+  "navBadges": "Badges",
+  "navSettings": "Settings",
+  "settingsSectionAppearance": "Appearance & Language",
+  "settingsSectionPractice": "Practice & Soroban",
+  "settingsSectionAudio": "Audio & Haptics",
+  "settingsSectionGuide": "Guide & Data",
+  "uiFontSizeTitle": "Interface Text Size",
+  "uiFontSizeSubtitle": "Scale menus and labels for comfortable reading",
+  "fontSmall": "Small",
+  "fontNormal": "Normal",
+  "fontLarge": "Large",
+  "fontXLarge": "XL",
+  "themesSubtitle": "Wood, glass & ceramic styles + bead shapes",
+  "progressSummaryTitle": "Progress Summary",
+  "bestFlashStreakLabel": "Best Flash",
+  "lessonsShortLabel": "Lessons",
+  "solvedShortLabel": "Solved",
+  "flashTitle": "Flash Anzan",
+  "flashSubtitle": "Mental abacus speed flashes with exact timing",
+  "flashPresets": "Presets",
+  "presetBeginner": "Beginner",
+  "presetIntermediate": "Intermediate",
+  "presetPro": "Pro",
+  "presetMaster": "Master",
+  "digitsLabel": "Digits",
+  "digitsFixed": "Fixed",
+  "digitsMixed": "Mixed up to",
+  "placeOnes": "Ones (1)",
+  "placeTens": "Tens (2)",
+  "placeHundreds": "Hundreds (3)",
+  "placeThousands": "Thousands (4)",
+  "placeTenThousands": "10K (5)",
+  "placeHundredThousands": "100K (6)",
+  "ruleModeLabel": "Calculation Rule",
+  "ruleDirectOnly": "Direct Only",
+  "ruleSmallFriends": "Small Friends (5)",
+  "ruleBigFriends": "Big Friends (10)",
+  "ruleAllRules": "All Rules",
+  "selectFriends": "Select Friends",
+  "combo510Label": "Include 5+10 Combo",
+  "opAddOnly": "Add (+)",
+  "opAddSub": "Add & Sub (+/−)",
+  "flashCountLabel": "Numbers per Flash",
+  "flashSpeedLabel": "Flash Speed",
+  "flashSpeedValue": "{seconds}s",
+  "@flashSpeedValue": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionTypeLabel": "Session Type",
+  "sessionEndless": "Endless",
+  "sessionFixed": "Fixed Set",
+  "flashInputLabel": "Answer Input",
+  "inputKeypad": "Keypad",
+  "inputSoroban": "Soroban",
+  "flashColorLabel": "Number Color",
+  "colorNeonGreen": "Neon Green",
+  "colorCrispWhite": "White",
+  "colorWarmGold": "Gold",
+  "antiConfusionTitle": "Anti-Confusion Gap",
+  "antiConfusionSubtitle": "Blank gap & tint pulse on repeated numbers",
+  "flashTickTitle": "Wooden Tick Sound",
+  "flashTickSubtitle": "Low-latency tick on every flashed number",
+  "startFlash": "Start Flash Anzan",
+  "enterYourAnswer": "Enter your answer",
+  "sequenceReview": "Sequence Review",
+  "replaySlower": "Replay Slower",
+  "nextFlash": "Next Flash",
+  "correctAnswerIs": "Answer: {value}",
+  "@correctAnswerIs": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "yourAnswerIs": "You entered: {value}",
+  "@yourAnswerIs": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "flashSessionSummary": "Session Complete",
+  "timerModeLabel": "Timer Mode",
+  "timerOpen": "Open Timer",
+  "timerPerQuestion": "Per Question",
+  "secondsShort": "{sec}s",
+  "@secondsShort": {
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "relaxConfigTitle": "Relax Drill Settings",
+  "configRulesLabel": "Rules & Digits",
+  "timeUp": "Time's Up!",
+  "flashRunningTotal": "Total: {value}",
+  "@flashRunningTotal": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "startReady": "Ready...",
+  "placeMillions": "Millions (7)",
+  "addFriendsLabel": "Add (+)",
+  "subFriendsLabel": "Subtract (−)",
+  "selectAll": "All",
+  "sectionWood10": "Wood (10)",
+  "sectionGlass10": "Glass (10)",
+  "sectionCeramic10": "Ceramic (10)",
+  "sectionStickers": "Stickers (450)",
+  "sectionStudio": "Custom Studio",
+  "stickerNone": "None",
+  "stickerPlacement": "Sticker Placement",
+  "placementCenter": "Center",
+  "placementCorners": "Corners",
+  "placementAccent": "Corner Badge",
+  "placementHidden": "Hidden",
+  "stickerOpacity": "Sticker Opacity",
+  "stickerCatAnimals": "Animals",
+  "stickerCatNature": "Nature",
+  "stickerCatSpace": "Space",
+  "stickerCatSweets": "Sweets",
+  "stickerCatJapanese": "Japanese",
+  "stickerCatAwards": "Awards",
+  "studioTitle": "Custom Abacus Studio",
+  "studioDesignName": "Design Name",
+  "studioMaterialBase": "Material Base",
+  "studioSaveDesign": "Save & Apply Design",
+  "studioSavedDesigns": "Saved Custom Designs",
+  "studioNoDesigns": "No custom designs saved yet.",
+  "studioNewDesign": "New Design",
+  "studioFrameOuter": "Outer Frame",
+  "studioFrameInner": "Inner Frame",
+  "studioBackingTop": "Backing Top",
+  "studioBackingBottom": "Backing Bottom",
+  "studioBeam": "Beam",
+  "studioRods": "Rods",
+  "studioHeavenInactive": "Heaven (5) Off",
+  "studioEarthInactive": "Earth (1) Off",
+  "studioHeavenActive": "Heaven (5) On",
+  "studioEarthActive": "Earth (1) On",
+  "studioTouchHighlight": "Touch Color",
+  "studioDarkMode": "Dark UI Surface",
+  "studioSavedToast": "Custom design saved & applied!",
+  "lessonLocked": "Complete previous lesson to unlock",
+  "lessonStageDemo": "Watch & Learn",
+  "lessonStagePractice": "Practice Drill",
+  "lessonStartPractice": "Start Practice ({count} Q)",
+  "@lessonStartPractice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lessonQuestionsPerDrill": "Questions per Lesson",
+  "lessonPlay": "Play",
+  "lessonPause": "Pause",
+  "lessonReplay": "Replay",
+  "lessonSlowMode": "Slow 0.5×",
+  "lessonCompleteTitle": "Lesson Complete!",
+  "lessonNextUnlocked": "Next lesson unlocked",
+  "lessonResumeNote": "Resume ({done}/{total})",
+  "@lessonResumeNote": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "lessonFormulaLabel": "Rule",
+  "curriculumTitle": "110 Interactive Lessons",
+  "curriculumChapters": "12 Chapters • Sequential Path",
+  "tutorialSubtitle110": "12 chapters • 110 animated lessons ({done}/{total})",
+  "@tutorialSubtitle110": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "stickerCatAll": "All / Mixed",
+  "stickerCatHeroes": "Heroes",
+  "stickerCatCartoon": "Cartoon",
+  "stickerCatMathBrain": "Math & Brain",
+  "studioLayers": "Layers",
+  "studioColorWheel": "Color Wheel",
+  "studioRgbHex": "RGB / HEX",
+  "studioPalette": "Palette",
+  "studioUndo": "Undo",
+  "studioRedo": "Redo",
+  "studioTransform": "Transform",
+  "stickerCatHeroesCartoon": "Heroes & Cartoon",
+  "stickerCatMotivation": "Motivation",
+  "studioToggleOrientation": "Switch Portrait / Landscape"
+}

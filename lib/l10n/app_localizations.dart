@@ -1,0 +1,1852 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_ar.dart';
+import 'app_localizations_de.dart';
+import 'app_localizations_en.dart';
+import 'app_localizations_fr.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'l10n/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppLocalizations? of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations);
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('ar'),
+    Locale('de'),
+    Locale('en'),
+    Locale('fr'),
+  ];
+
+  /// No description provided for @appTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Simple Soroban'**
+  String get appTitle;
+
+  /// No description provided for @appSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Soroban • Offline Japanese Abacus'**
+  String get appSubtitle;
+
+  /// No description provided for @noAdsBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'No Ads'**
+  String get noAdsBadge;
+
+  /// No description provided for @playAndLearn.
+  ///
+  /// In en, this message translates to:
+  /// **'Play & Learn'**
+  String get playAndLearn;
+
+  /// No description provided for @customizeAndProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize & Progress'**
+  String get customizeAndProgress;
+
+  /// No description provided for @statSolved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} solved'**
+  String statSolved(int count);
+
+  /// No description provided for @statLessons.
+  ///
+  /// In en, this message translates to:
+  /// **'{done}/{total} lessons'**
+  String statLessons(int done, int total);
+
+  /// No description provided for @statBadges.
+  ///
+  /// In en, this message translates to:
+  /// **'{done}/{total} badges'**
+  String statBadges(int done, int total);
+
+  /// No description provided for @freeMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Free Mode'**
+  String get freeMode;
+
+  /// No description provided for @freeModeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'13-rod landscape sandbox, target practice & step solver'**
+  String get freeModeSubtitle;
+
+  /// No description provided for @tutorial.
+  ///
+  /// In en, this message translates to:
+  /// **'Tutorial'**
+  String get tutorial;
+
+  /// No description provided for @tutorialSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'7 interactive modules ({done} / {total} completed)'**
+  String tutorialSubtitle(int done, int total);
+
+  /// No description provided for @challengeMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Challenge Mode'**
+  String get challengeMode;
+
+  /// No description provided for @challengeModeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical stacked sprints (up to 15 rows) & custom runs'**
+  String get challengeModeSubtitle;
+
+  /// No description provided for @relaxMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Relax Mode'**
+  String get relaxMode;
+
+  /// No description provided for @relaxModeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Calm, untimed problems with gentle step hints'**
+  String get relaxModeSubtitle;
+
+  /// No description provided for @themes.
+  ///
+  /// In en, this message translates to:
+  /// **'Themes & Beads'**
+  String get themes;
+
+  /// No description provided for @badges.
+  ///
+  /// In en, this message translates to:
+  /// **'Badges'**
+  String get badges;
+
+  /// No description provided for @badgesUnlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total} unlocked'**
+  String badgesUnlocked(int done, int total);
+
+  /// No description provided for @settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
+  /// No description provided for @guideAndInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Guide & Info'**
+  String get guideAndInfo;
+
+  /// No description provided for @guideSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Complements & help'**
+  String get guideSubtitle;
+
+  /// No description provided for @done.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get done;
+
+  /// No description provided for @active.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get active;
+
+  /// No description provided for @apply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get apply;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @reset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get reset;
+
+  /// No description provided for @clear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clear;
+
+  /// No description provided for @zero.
+  ///
+  /// In en, this message translates to:
+  /// **'0'**
+  String get zero;
+
+  /// No description provided for @skip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get skip;
+
+  /// No description provided for @hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hint'**
+  String get hint;
+
+  /// No description provided for @showHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Hint'**
+  String get showHint;
+
+  /// No description provided for @hideHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Hint'**
+  String get hideHint;
+
+  /// No description provided for @nextStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Next Step'**
+  String get nextStep;
+
+  /// No description provided for @prev.
+  ///
+  /// In en, this message translates to:
+  /// **'Prev'**
+  String get prev;
+
+  /// No description provided for @finishModule.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish Module'**
+  String get finishModule;
+
+  /// No description provided for @correctWellDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct! Well done.'**
+  String get correctWellDone;
+
+  /// No description provided for @target.
+  ///
+  /// In en, this message translates to:
+  /// **'Target'**
+  String get target;
+
+  /// No description provided for @exitTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit'**
+  String get exitTarget;
+
+  /// No description provided for @currentValue.
+  ///
+  /// In en, this message translates to:
+  /// **'CURRENT VALUE'**
+  String get currentValue;
+
+  /// No description provided for @targetValue.
+  ///
+  /// In en, this message translates to:
+  /// **'TARGET VALUE'**
+  String get targetValue;
+
+  /// No description provided for @yourBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Board: {value}'**
+  String yourBoard(String value);
+
+  /// No description provided for @rodsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} rods'**
+  String rodsLabel(int count);
+
+  /// No description provided for @chooseRods.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Rod Count'**
+  String get chooseRods;
+
+  /// No description provided for @solver.
+  ///
+  /// In en, this message translates to:
+  /// **'Solver'**
+  String get solver;
+
+  /// No description provided for @solverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Step-by-Step Soroban Solver'**
+  String get solverTitle;
+
+  /// No description provided for @solverSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Walk through left-to-right bead moves with 5-complement and 10-complement explanations.'**
+  String get solverSubtitle;
+
+  /// No description provided for @addPlus.
+  ///
+  /// In en, this message translates to:
+  /// **'Add (+)'**
+  String get addPlus;
+
+  /// No description provided for @subtractMinus.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtract (−)'**
+  String get subtractMinus;
+
+  /// No description provided for @firstNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'First number'**
+  String get firstNumber;
+
+  /// No description provided for @secondNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Second number'**
+  String get secondNumber;
+
+  /// No description provided for @startWalkthrough.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Walkthrough'**
+  String get startWalkthrough;
+
+  /// No description provided for @flipSide.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip question side'**
+  String get flipSide;
+
+  /// No description provided for @rowHighlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Row focus'**
+  String get rowHighlight;
+
+  /// No description provided for @rowCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Rows'**
+  String get rowCountLabel;
+
+  /// No description provided for @rowsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} rows'**
+  String rowsShort(int count);
+
+  /// No description provided for @questionProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Q {current}/{total}'**
+  String questionProgress(int current, int total);
+
+  /// No description provided for @solvedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Solved: {count}'**
+  String solvedCount(int count);
+
+  /// No description provided for @streakCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Streak {count}'**
+  String streakCount(int count);
+
+  /// No description provided for @standardTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard (10 Q)'**
+  String get standardTab;
+
+  /// No description provided for @customTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get customTab;
+
+  /// No description provided for @operations.
+  ///
+  /// In en, this message translates to:
+  /// **'Operations'**
+  String get operations;
+
+  /// No description provided for @difficulty.
+  ///
+  /// In en, this message translates to:
+  /// **'Difficulty'**
+  String get difficulty;
+
+  /// No description provided for @easy.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy'**
+  String get easy;
+
+  /// No description provided for @medium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get medium;
+
+  /// No description provided for @hard.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard'**
+  String get hard;
+
+  /// No description provided for @numQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of Questions'**
+  String get numQuestions;
+
+  /// No description provided for @verticalRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical Column Rows'**
+  String get verticalRows;
+
+  /// No description provided for @startCustomChallenge.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Custom Challenge'**
+  String get startCustomChallenge;
+
+  /// No description provided for @challengeComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Challenge Complete'**
+  String get challengeComplete;
+
+  /// No description provided for @newBestRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'New Best Record!'**
+  String get newBestRecord;
+
+  /// No description provided for @score.
+  ///
+  /// In en, this message translates to:
+  /// **'Score'**
+  String get score;
+
+  /// No description provided for @accuracy.
+  ///
+  /// In en, this message translates to:
+  /// **'Accuracy'**
+  String get accuracy;
+
+  /// No description provided for @skipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped'**
+  String get skipped;
+
+  /// No description provided for @time.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get time;
+
+  /// No description provided for @playAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Play Again'**
+  String get playAgain;
+
+  /// No description provided for @bestNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Best: —'**
+  String get bestNone;
+
+  /// No description provided for @beadShape.
+  ///
+  /// In en, this message translates to:
+  /// **'Bead Shape'**
+  String get beadShape;
+
+  /// No description provided for @shapeBiconical.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic Wood'**
+  String get shapeBiconical;
+
+  /// No description provided for @shapeRoundedWood.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth Round'**
+  String get shapeRoundedWood;
+
+  /// No description provided for @shapeKidsMontessori.
+  ///
+  /// In en, this message translates to:
+  /// **'Kids Colorful'**
+  String get shapeKidsMontessori;
+
+  /// No description provided for @shapeModernCeramic.
+  ///
+  /// In en, this message translates to:
+  /// **'Modern Ceramic'**
+  String get shapeModernCeramic;
+
+  /// No description provided for @shapeGlassCrystal.
+  ///
+  /// In en, this message translates to:
+  /// **'Crystal Glass'**
+  String get shapeGlassCrystal;
+
+  /// No description provided for @sectionWood.
+  ///
+  /// In en, this message translates to:
+  /// **'Wood (7)'**
+  String get sectionWood;
+
+  /// No description provided for @sectionGlass.
+  ///
+  /// In en, this message translates to:
+  /// **'Glass (7)'**
+  String get sectionGlass;
+
+  /// No description provided for @sectionCeramic.
+  ///
+  /// In en, this message translates to:
+  /// **'Ceramic (7)'**
+  String get sectionCeramic;
+
+  /// No description provided for @language.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get language;
+
+  /// No description provided for @questionSideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Question Column Side'**
+  String get questionSideTitle;
+
+  /// No description provided for @questionSideRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get questionSideRight;
+
+  /// No description provided for @questionSideLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get questionSideLeft;
+
+  /// No description provided for @rowHighlightTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Row Highlight Tracker'**
+  String get rowHighlightTitle;
+
+  /// No description provided for @rowHighlightSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight the active number row while reading long columns'**
+  String get rowHighlightSubtitle;
+
+  /// No description provided for @soundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wooden Bead Click Sound'**
+  String get soundTitle;
+
+  /// No description provided for @soundSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Low-latency boxwood click & sweep audio'**
+  String get soundSubtitle;
+
+  /// No description provided for @hapticsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Haptic Feedback'**
+  String get hapticsTitle;
+
+  /// No description provided for @hapticsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tactile vibration for crisp bead snaps'**
+  String get hapticsSubtitle;
+
+  /// No description provided for @readoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Numeric Readout'**
+  String get readoutTitle;
+
+  /// No description provided for @readoutSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Display digit labels and live total value'**
+  String get readoutSubtitle;
+
+  /// No description provided for @placeValuesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Place-Value Labels'**
+  String get placeValuesTitle;
+
+  /// No description provided for @placeValuesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show 1, 10, 100, 1K labels above rods'**
+  String get placeValuesSubtitle;
+
+  /// No description provided for @defaultRodsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Default Free Mode Rods'**
+  String get defaultRodsTitle;
+
+  /// No description provided for @defaultRodsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose how many columns appear initially (up to 13).'**
+  String get defaultRodsSubtitle;
+
+  /// No description provided for @resetProgressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset All Progress'**
+  String get resetProgressTitle;
+
+  /// No description provided for @resetProgressSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clears lessons, records, badges, and stats'**
+  String get resetProgressSubtitle;
+
+  /// No description provided for @resetDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This clears completed tutorials, challenge records, badges, and statistics. Your theme, language, and preferences stay intact.'**
+  String get resetDialogBody;
+
+  /// No description provided for @progressResetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress reset cleanly.'**
+  String get progressResetDone;
+
+  /// No description provided for @opAddition.
+  ///
+  /// In en, this message translates to:
+  /// **'Addition'**
+  String get opAddition;
+
+  /// No description provided for @opSubtraction.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtraction'**
+  String get opSubtraction;
+
+  /// No description provided for @opVerticalChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical Column'**
+  String get opVerticalChain;
+
+  /// No description provided for @opMult1.
+  ///
+  /// In en, this message translates to:
+  /// **'1-Digit Mult'**
+  String get opMult1;
+
+  /// No description provided for @opMult2.
+  ///
+  /// In en, this message translates to:
+  /// **'2-Digit Mult'**
+  String get opMult2;
+
+  /// No description provided for @opDivision.
+  ///
+  /// In en, this message translates to:
+  /// **'Division'**
+  String get opDivision;
+
+  /// No description provided for @opMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mixed'**
+  String get opMixed;
+
+  /// No description provided for @badgeUnlockedBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Badge unlocked: {title}'**
+  String badgeUnlockedBanner(String title);
+
+  /// No description provided for @allTab.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get allTab;
+
+  /// No description provided for @learningTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning'**
+  String get learningTab;
+
+  /// No description provided for @practiceTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice'**
+  String get practiceTab;
+
+  /// No description provided for @masteryTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Mastery'**
+  String get masteryTab;
+
+  /// No description provided for @collectionTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Collection'**
+  String get collectionTab;
+
+  /// No description provided for @yourLearningProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Learning Progress'**
+  String get yourLearningProgress;
+
+  /// No description provided for @stepsProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total} steps'**
+  String stepsProgress(int done, int total);
+
+  /// No description provided for @guideAboutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'About Japanese Soroban'**
+  String get guideAboutTitle;
+
+  /// No description provided for @guideAboutBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A modern Japanese soroban uses a 1:4 bead layout on each vertical rod. The upper (heaven) bead equals 5 when pulled down to the reckoning beam. Each of the 4 lower (earth) beads equals 1 when pushed up. Unit dots mark ones, thousands, millions, and billions.'**
+  String get guideAboutBody;
+
+  /// No description provided for @guideSmallFriends.
+  ///
+  /// In en, this message translates to:
+  /// **'Small Friends (5-Complements)'**
+  String get guideSmallFriends;
+
+  /// No description provided for @guideBigFriends.
+  ///
+  /// In en, this message translates to:
+  /// **'Big Friends (10-Complements)'**
+  String get guideBigFriends;
+
+  /// No description provided for @guideOfflineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'100% Offline & Private'**
+  String get guideOfflineTitle;
+
+  /// No description provided for @guideOfflineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No ads, no analytics, no internet permission. All lessons, records, themes, and badges stay locally on your device.'**
+  String get guideOfflineBody;
+
+  /// No description provided for @boardControlsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap or flick beads • Floating 0 appears when > 0'**
+  String get boardControlsHint;
+
+  /// No description provided for @goalChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal: {value}'**
+  String goalChip(String value);
+
+  /// No description provided for @stepHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'STEP {current} OF {total}'**
+  String stepHeader(int current, int total);
+
+  /// No description provided for @checkAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get checkAnswer;
+
+  /// No description provided for @tryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your beads'**
+  String get tryAgain;
+
+  /// No description provided for @confirmAnswerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Answer Button'**
+  String get confirmAnswerTitle;
+
+  /// No description provided for @confirmAnswerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap ✓ to submit instead of accidental auto-skip'**
+  String get confirmAnswerSubtitle;
+
+  /// No description provided for @livePreviewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide beads here to test feel & colors'**
+  String get livePreviewHint;
+
+  /// No description provided for @navHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get navHome;
+
+  /// No description provided for @navFlash.
+  ///
+  /// In en, this message translates to:
+  /// **'Flash'**
+  String get navFlash;
+
+  /// No description provided for @navBadges.
+  ///
+  /// In en, this message translates to:
+  /// **'Badges'**
+  String get navBadges;
+
+  /// No description provided for @navSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get navSettings;
+
+  /// No description provided for @settingsSectionAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance & Language'**
+  String get settingsSectionAppearance;
+
+  /// No description provided for @settingsSectionPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice & Soroban'**
+  String get settingsSectionPractice;
+
+  /// No description provided for @settingsSectionAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio & Haptics'**
+  String get settingsSectionAudio;
+
+  /// No description provided for @settingsSectionGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Guide & Data'**
+  String get settingsSectionGuide;
+
+  /// No description provided for @uiFontSizeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Interface Text Size'**
+  String get uiFontSizeTitle;
+
+  /// No description provided for @uiFontSizeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scale menus and labels for comfortable reading'**
+  String get uiFontSizeSubtitle;
+
+  /// No description provided for @fontSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get fontSmall;
+
+  /// No description provided for @fontNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get fontNormal;
+
+  /// No description provided for @fontLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get fontLarge;
+
+  /// No description provided for @fontXLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'XL'**
+  String get fontXLarge;
+
+  /// No description provided for @themesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wood, glass & ceramic styles + bead shapes'**
+  String get themesSubtitle;
+
+  /// No description provided for @progressSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress Summary'**
+  String get progressSummaryTitle;
+
+  /// No description provided for @bestFlashStreakLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Best Flash'**
+  String get bestFlashStreakLabel;
+
+  /// No description provided for @lessonsShortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons'**
+  String get lessonsShortLabel;
+
+  /// No description provided for @solvedShortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Solved'**
+  String get solvedShortLabel;
+
+  /// No description provided for @flashTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Flash Anzan'**
+  String get flashTitle;
+
+  /// No description provided for @flashSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Mental abacus speed flashes with exact timing'**
+  String get flashSubtitle;
+
+  /// No description provided for @flashPresets.
+  ///
+  /// In en, this message translates to:
+  /// **'Presets'**
+  String get flashPresets;
+
+  /// No description provided for @presetBeginner.
+  ///
+  /// In en, this message translates to:
+  /// **'Beginner'**
+  String get presetBeginner;
+
+  /// No description provided for @presetIntermediate.
+  ///
+  /// In en, this message translates to:
+  /// **'Intermediate'**
+  String get presetIntermediate;
+
+  /// No description provided for @presetPro.
+  ///
+  /// In en, this message translates to:
+  /// **'Pro'**
+  String get presetPro;
+
+  /// No description provided for @presetMaster.
+  ///
+  /// In en, this message translates to:
+  /// **'Master'**
+  String get presetMaster;
+
+  /// No description provided for @digitsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Digits'**
+  String get digitsLabel;
+
+  /// No description provided for @digitsFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed'**
+  String get digitsFixed;
+
+  /// No description provided for @digitsMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mixed up to'**
+  String get digitsMixed;
+
+  /// No description provided for @placeOnes.
+  ///
+  /// In en, this message translates to:
+  /// **'Ones (1)'**
+  String get placeOnes;
+
+  /// No description provided for @placeTens.
+  ///
+  /// In en, this message translates to:
+  /// **'Tens (2)'**
+  String get placeTens;
+
+  /// No description provided for @placeHundreds.
+  ///
+  /// In en, this message translates to:
+  /// **'Hundreds (3)'**
+  String get placeHundreds;
+
+  /// No description provided for @placeThousands.
+  ///
+  /// In en, this message translates to:
+  /// **'Thousands (4)'**
+  String get placeThousands;
+
+  /// No description provided for @placeTenThousands.
+  ///
+  /// In en, this message translates to:
+  /// **'10K (5)'**
+  String get placeTenThousands;
+
+  /// No description provided for @placeHundredThousands.
+  ///
+  /// In en, this message translates to:
+  /// **'100K (6)'**
+  String get placeHundredThousands;
+
+  /// No description provided for @ruleModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculation Rule'**
+  String get ruleModeLabel;
+
+  /// No description provided for @ruleDirectOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct Only'**
+  String get ruleDirectOnly;
+
+  /// No description provided for @ruleSmallFriends.
+  ///
+  /// In en, this message translates to:
+  /// **'Small Friends (5)'**
+  String get ruleSmallFriends;
+
+  /// No description provided for @ruleBigFriends.
+  ///
+  /// In en, this message translates to:
+  /// **'Big Friends (10)'**
+  String get ruleBigFriends;
+
+  /// No description provided for @ruleAllRules.
+  ///
+  /// In en, this message translates to:
+  /// **'All Rules'**
+  String get ruleAllRules;
+
+  /// No description provided for @selectFriends.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Friends'**
+  String get selectFriends;
+
+  /// No description provided for @combo510Label.
+  ///
+  /// In en, this message translates to:
+  /// **'Include 5+10 Combo'**
+  String get combo510Label;
+
+  /// No description provided for @opAddOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Add (+)'**
+  String get opAddOnly;
+
+  /// No description provided for @opAddSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Add & Sub (+/−)'**
+  String get opAddSub;
+
+  /// No description provided for @flashCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Numbers per Flash'**
+  String get flashCountLabel;
+
+  /// No description provided for @flashSpeedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Flash Speed'**
+  String get flashSpeedLabel;
+
+  /// No description provided for @flashSpeedValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds}s'**
+  String flashSpeedValue(String seconds);
+
+  /// No description provided for @sessionTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Type'**
+  String get sessionTypeLabel;
+
+  /// No description provided for @sessionEndless.
+  ///
+  /// In en, this message translates to:
+  /// **'Endless'**
+  String get sessionEndless;
+
+  /// No description provided for @sessionFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed Set'**
+  String get sessionFixed;
+
+  /// No description provided for @flashInputLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer Input'**
+  String get flashInputLabel;
+
+  /// No description provided for @inputKeypad.
+  ///
+  /// In en, this message translates to:
+  /// **'Keypad'**
+  String get inputKeypad;
+
+  /// No description provided for @inputSoroban.
+  ///
+  /// In en, this message translates to:
+  /// **'Soroban'**
+  String get inputSoroban;
+
+  /// No description provided for @flashColorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Number Color'**
+  String get flashColorLabel;
+
+  /// No description provided for @colorNeonGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Neon Green'**
+  String get colorNeonGreen;
+
+  /// No description provided for @colorCrispWhite.
+  ///
+  /// In en, this message translates to:
+  /// **'White'**
+  String get colorCrispWhite;
+
+  /// No description provided for @colorWarmGold.
+  ///
+  /// In en, this message translates to:
+  /// **'Gold'**
+  String get colorWarmGold;
+
+  /// No description provided for @antiConfusionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Anti-Confusion Gap'**
+  String get antiConfusionTitle;
+
+  /// No description provided for @antiConfusionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Blank gap & tint pulse on repeated numbers'**
+  String get antiConfusionSubtitle;
+
+  /// No description provided for @flashTickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wooden Tick Sound'**
+  String get flashTickTitle;
+
+  /// No description provided for @flashTickSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Low-latency tick on every flashed number'**
+  String get flashTickSubtitle;
+
+  /// No description provided for @startFlash.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Flash Anzan'**
+  String get startFlash;
+
+  /// No description provided for @enterYourAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your answer'**
+  String get enterYourAnswer;
+
+  /// No description provided for @sequenceReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Sequence Review'**
+  String get sequenceReview;
+
+  /// No description provided for @replaySlower.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay Slower'**
+  String get replaySlower;
+
+  /// No description provided for @nextFlash.
+  ///
+  /// In en, this message translates to:
+  /// **'Next Flash'**
+  String get nextFlash;
+
+  /// No description provided for @correctAnswerIs.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer: {value}'**
+  String correctAnswerIs(String value);
+
+  /// No description provided for @yourAnswerIs.
+  ///
+  /// In en, this message translates to:
+  /// **'You entered: {value}'**
+  String yourAnswerIs(String value);
+
+  /// No description provided for @flashSessionSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Complete'**
+  String get flashSessionSummary;
+
+  /// No description provided for @timerModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Timer Mode'**
+  String get timerModeLabel;
+
+  /// No description provided for @timerOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Timer'**
+  String get timerOpen;
+
+  /// No description provided for @timerPerQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Per Question'**
+  String get timerPerQuestion;
+
+  /// No description provided for @secondsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{sec}s'**
+  String secondsShort(int sec);
+
+  /// No description provided for @relaxConfigTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Relax Drill Settings'**
+  String get relaxConfigTitle;
+
+  /// No description provided for @configRulesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules & Digits'**
+  String get configRulesLabel;
+
+  /// No description provided for @timeUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Time\'s Up!'**
+  String get timeUp;
+
+  /// No description provided for @flashRunningTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total: {value}'**
+  String flashRunningTotal(String value);
+
+  /// No description provided for @startReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready...'**
+  String get startReady;
+
+  /// No description provided for @placeMillions.
+  ///
+  /// In en, this message translates to:
+  /// **'Millions (7)'**
+  String get placeMillions;
+
+  /// No description provided for @addFriendsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Add (+)'**
+  String get addFriendsLabel;
+
+  /// No description provided for @subFriendsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtract (−)'**
+  String get subFriendsLabel;
+
+  /// No description provided for @selectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get selectAll;
+
+  /// No description provided for @sectionWood10.
+  ///
+  /// In en, this message translates to:
+  /// **'Wood (10)'**
+  String get sectionWood10;
+
+  /// No description provided for @sectionGlass10.
+  ///
+  /// In en, this message translates to:
+  /// **'Glass (10)'**
+  String get sectionGlass10;
+
+  /// No description provided for @sectionCeramic10.
+  ///
+  /// In en, this message translates to:
+  /// **'Ceramic (10)'**
+  String get sectionCeramic10;
+
+  /// No description provided for @sectionStickers.
+  ///
+  /// In en, this message translates to:
+  /// **'Stickers (450)'**
+  String get sectionStickers;
+
+  /// No description provided for @sectionStudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Studio'**
+  String get sectionStudio;
+
+  /// No description provided for @stickerNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get stickerNone;
+
+  /// No description provided for @stickerPlacement.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker Placement'**
+  String get stickerPlacement;
+
+  /// No description provided for @placementCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Center'**
+  String get placementCenter;
+
+  /// No description provided for @placementCorners.
+  ///
+  /// In en, this message translates to:
+  /// **'Corners'**
+  String get placementCorners;
+
+  /// No description provided for @placementAccent.
+  ///
+  /// In en, this message translates to:
+  /// **'Corner Badge'**
+  String get placementAccent;
+
+  /// No description provided for @placementHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get placementHidden;
+
+  /// No description provided for @stickerOpacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker Opacity'**
+  String get stickerOpacity;
+
+  /// No description provided for @stickerCatAnimals.
+  ///
+  /// In en, this message translates to:
+  /// **'Animals'**
+  String get stickerCatAnimals;
+
+  /// No description provided for @stickerCatNature.
+  ///
+  /// In en, this message translates to:
+  /// **'Nature'**
+  String get stickerCatNature;
+
+  /// No description provided for @stickerCatSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Space'**
+  String get stickerCatSpace;
+
+  /// No description provided for @stickerCatSweets.
+  ///
+  /// In en, this message translates to:
+  /// **'Sweets'**
+  String get stickerCatSweets;
+
+  /// No description provided for @stickerCatJapanese.
+  ///
+  /// In en, this message translates to:
+  /// **'Japanese'**
+  String get stickerCatJapanese;
+
+  /// No description provided for @stickerCatAwards.
+  ///
+  /// In en, this message translates to:
+  /// **'Awards'**
+  String get stickerCatAwards;
+
+  /// No description provided for @studioTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Abacus Studio'**
+  String get studioTitle;
+
+  /// No description provided for @studioDesignName.
+  ///
+  /// In en, this message translates to:
+  /// **'Design Name'**
+  String get studioDesignName;
+
+  /// No description provided for @studioMaterialBase.
+  ///
+  /// In en, this message translates to:
+  /// **'Material Base'**
+  String get studioMaterialBase;
+
+  /// No description provided for @studioSaveDesign.
+  ///
+  /// In en, this message translates to:
+  /// **'Save & Apply Design'**
+  String get studioSaveDesign;
+
+  /// No description provided for @studioSavedDesigns.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved Custom Designs'**
+  String get studioSavedDesigns;
+
+  /// No description provided for @studioNoDesigns.
+  ///
+  /// In en, this message translates to:
+  /// **'No custom designs saved yet.'**
+  String get studioNoDesigns;
+
+  /// No description provided for @studioNewDesign.
+  ///
+  /// In en, this message translates to:
+  /// **'New Design'**
+  String get studioNewDesign;
+
+  /// No description provided for @studioFrameOuter.
+  ///
+  /// In en, this message translates to:
+  /// **'Outer Frame'**
+  String get studioFrameOuter;
+
+  /// No description provided for @studioFrameInner.
+  ///
+  /// In en, this message translates to:
+  /// **'Inner Frame'**
+  String get studioFrameInner;
+
+  /// No description provided for @studioBackingTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Backing Top'**
+  String get studioBackingTop;
+
+  /// No description provided for @studioBackingBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Backing Bottom'**
+  String get studioBackingBottom;
+
+  /// No description provided for @studioBeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Beam'**
+  String get studioBeam;
+
+  /// No description provided for @studioRods.
+  ///
+  /// In en, this message translates to:
+  /// **'Rods'**
+  String get studioRods;
+
+  /// No description provided for @studioHeavenInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Heaven (5) Off'**
+  String get studioHeavenInactive;
+
+  /// No description provided for @studioEarthInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Earth (1) Off'**
+  String get studioEarthInactive;
+
+  /// No description provided for @studioHeavenActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Heaven (5) On'**
+  String get studioHeavenActive;
+
+  /// No description provided for @studioEarthActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Earth (1) On'**
+  String get studioEarthActive;
+
+  /// No description provided for @studioTouchHighlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch Color'**
+  String get studioTouchHighlight;
+
+  /// No description provided for @studioDarkMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark UI Surface'**
+  String get studioDarkMode;
+
+  /// No description provided for @studioSavedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom design saved & applied!'**
+  String get studioSavedToast;
+
+  /// No description provided for @lessonLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete previous lesson to unlock'**
+  String get lessonLocked;
+
+  /// No description provided for @lessonStageDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch & Learn'**
+  String get lessonStageDemo;
+
+  /// No description provided for @lessonStagePractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice Drill'**
+  String get lessonStagePractice;
+
+  /// No description provided for @lessonStartPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Practice ({count} Q)'**
+  String lessonStartPractice(int count);
+
+  /// No description provided for @lessonQuestionsPerDrill.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions per Lesson'**
+  String get lessonQuestionsPerDrill;
+
+  /// No description provided for @lessonPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get lessonPlay;
+
+  /// No description provided for @lessonPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get lessonPause;
+
+  /// No description provided for @lessonReplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay'**
+  String get lessonReplay;
+
+  /// No description provided for @lessonSlowMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow 0.5×'**
+  String get lessonSlowMode;
+
+  /// No description provided for @lessonCompleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson Complete!'**
+  String get lessonCompleteTitle;
+
+  /// No description provided for @lessonNextUnlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Next lesson unlocked'**
+  String get lessonNextUnlocked;
+
+  /// No description provided for @lessonResumeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume ({done}/{total})'**
+  String lessonResumeNote(int done, int total);
+
+  /// No description provided for @lessonFormulaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule'**
+  String get lessonFormulaLabel;
+
+  /// No description provided for @curriculumTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'110 Interactive Lessons'**
+  String get curriculumTitle;
+
+  /// No description provided for @curriculumChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'12 Chapters • Sequential Path'**
+  String get curriculumChapters;
+
+  /// No description provided for @tutorialSubtitle110.
+  ///
+  /// In en, this message translates to:
+  /// **'12 chapters • 110 animated lessons ({done}/{total})'**
+  String tutorialSubtitle110(int done, int total);
+
+  /// No description provided for @stickerCatAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All / Mixed'**
+  String get stickerCatAll;
+
+  /// No description provided for @stickerCatHeroes.
+  ///
+  /// In en, this message translates to:
+  /// **'Heroes'**
+  String get stickerCatHeroes;
+
+  /// No description provided for @stickerCatCartoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Cartoon'**
+  String get stickerCatCartoon;
+
+  /// No description provided for @stickerCatMathBrain.
+  ///
+  /// In en, this message translates to:
+  /// **'Math & Brain'**
+  String get stickerCatMathBrain;
+
+  /// No description provided for @studioLayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Layers'**
+  String get studioLayers;
+
+  /// No description provided for @studioColorWheel.
+  ///
+  /// In en, this message translates to:
+  /// **'Color Wheel'**
+  String get studioColorWheel;
+
+  /// No description provided for @studioRgbHex.
+  ///
+  /// In en, this message translates to:
+  /// **'RGB / HEX'**
+  String get studioRgbHex;
+
+  /// No description provided for @studioPalette.
+  ///
+  /// In en, this message translates to:
+  /// **'Palette'**
+  String get studioPalette;
+
+  /// No description provided for @studioUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get studioUndo;
+
+  /// No description provided for @studioRedo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get studioRedo;
+
+  /// No description provided for @studioTransform.
+  ///
+  /// In en, this message translates to:
+  /// **'Transform'**
+  String get studioTransform;
+
+  /// No description provided for @stickerCatHeroesCartoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Heroes & Cartoon'**
+  String get stickerCatHeroesCartoon;
+
+  /// No description provided for @stickerCatMotivation.
+  ///
+  /// In en, this message translates to:
+  /// **'Motivation'**
+  String get stickerCatMotivation;
+
+  /// No description provided for @studioToggleOrientation.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch Portrait / Landscape'**
+  String get studioToggleOrientation;
+}
+
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['ar', 'de', 'en', 'fr'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'ar':
+      return AppLocalizationsAr();
+    case 'de':
+      return AppLocalizationsDe();
+    case 'en':
+      return AppLocalizationsEn();
+    case 'fr':
+      return AppLocalizationsFr();
+  }
+
+  throw FlutterError(
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}
