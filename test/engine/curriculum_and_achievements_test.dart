@@ -131,7 +131,7 @@ void main() {
       expect(isLessonUnlocked(2, {kAllSorobanLessons[0].id}), isFalse);
     });
 
-    test('30 sorted themes and 450 kid-safe stickers (9x50, 0 anime, 0 circles, 0 rainbows/18+)', () {
+    test('30 sorted themes and 450 ALL-3D kid-safe stickers (9x50, 0 anime, 0 flat SVGs, 0 rainbows/18+)', () {
       expect(kSorobanThemes.length, 30);
       expect(themesForCategory(MaterialCategory.wood).length, 10);
       expect(themesForCategory(MaterialCategory.glass).length, 10);
@@ -142,9 +142,11 @@ void main() {
       final stickerIds = kSorobanStickers.map((s) => s.id).toSet();
       expect(stickerIds.length, 450);
 
-      // Verify exact counts: 50 in every category (9 total, ZERO anime)
+      // Verify exact counts: 50 in every category (9 total, ZERO anime, ZERO old dirs)
       expect(StickerCategory.values.length, 9);
       expect(Directory('assets/stickers/anime').existsSync(), isFalse);
+      expect(Directory('assets/stickers/heroes_cartoon').existsSync(), isFalse);
+      expect(Directory('assets/stickers/study').existsSync(), isFalse);
       for (final cat in StickerCategory.values) {
         expect(
           stickersForCategory(cat).length,
@@ -153,7 +155,7 @@ void main() {
         );
       }
 
-      // Safety & quality audit: 0 circular wrappers, 0 rainbow/18+/LGBT terms, all WebP files exist!
+      // Safety & quality audit: 100% 3D WebP files on disk, 0 rainbow/18+/LGBT terms!
       const forbidden = ['rainbow', 'lgbt', 'pride', 'unicorn', 'vampire', 'alien', 'beer', 'wine', 'kiss'];
       var webpCount = 0;
       for (final s in kSorobanStickers) {
@@ -165,23 +167,16 @@ void main() {
             reason: '${s.id} (${s.nameEn}) contains forbidden keyword "$word"',
           );
         }
-        if (s.assetPath != null) {
-          webpCount++;
-          expect(
-            File(s.assetPath!).existsSync(),
-            isTrue,
-            reason: 'Missing WebP asset file: ${s.assetPath}',
-          );
-        } else {
-          expect(s.svgMarkup, isNotNull);
-          expect(
-            s.svgMarkup!.contains('<circle cx="40" cy="39" r="35"'),
-            isFalse,
-            reason: '${s.id} has circular medallion border',
-          );
-        }
+        expect(s.assetPath, isNotNull, reason: '${s.id} must be a 3D WebP asset');
+        expect(s.svgMarkup, isNull, reason: '${s.id} must not be a flat SVG');
+        webpCount++;
+        expect(
+          File(s.assetPath!).existsSync(),
+          isTrue,
+          reason: 'Missing 3D WebP asset file: ${s.assetPath}',
+        );
       }
-      expect(webpCount, 75); // 50 heroesCartoon + 25 study
+      expect(webpCount, 450);
 
       // PlacedSticker JSON round-trip check (including visible toggle)
       const placed = PlacedSticker(
@@ -204,10 +199,11 @@ void main() {
       expect(decoded.opacity, closeTo(0.85, 0.001));
       expect(decoded.visible, isFalse);
 
-      // Legacy migration fallback for removed hero_*/cartoon_*/anime_* IDs
+      // Legacy migration fallbacks for removed hero_*/cartoon_*/anime_*/study_* IDs
       expect(findStickerById('hero_1')?.id, 'hc_1');
       expect(findStickerById('cartoon_2')?.id, 'hc_2');
       expect(findStickerById('anime_1')?.id, 'hc_1');
+      expect(findStickerById('study_4')?.id, 'math_4');
 
       // Verify Chapters 11-12 include Multiplication & Division lessons
       final multLessons = kAllSorobanLessons.where(

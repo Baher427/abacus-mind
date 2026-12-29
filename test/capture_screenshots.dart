@@ -9,8 +9,6 @@ import 'package:simple_soroban/core/persistence/app_storage.dart';
 import 'package:simple_soroban/core/theme/bead_shape.dart';
 import 'package:simple_soroban/core/theme/stickers_catalog.dart';
 import 'package:simple_soroban/features/board/soroban_widget.dart';
-import 'package:simple_soroban/features/flash_anzan/flash_setup_screen.dart';
-import 'package:simple_soroban/features/settings/settings_screen.dart';
 import 'package:simple_soroban/features/themes/abacus_studio_screen.dart';
 import 'package:simple_soroban/features/themes/themes_screen.dart';
 import 'package:simple_soroban/l10n/app_localizations.dart';
@@ -111,34 +109,10 @@ Widget _wrapScreen(AppController controller, Widget home) {
 void main() {
   setUpAll(() async {
     await _loadRealFonts();
-    await Directory(r'..\..\reports\screenshots\v14').create(recursive: true);
+    await Directory(r'..\..\reports\screenshots\v15').create(recursive: true);
   });
 
-  testWidgets('v14_01_themes_wood_upgraded_tabs', (tester) async {
-    tester.view.physicalSize = const Size(824, 1830);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
-
-    final controller = await _createSeededController();
-    await tester.pumpWidget(
-      _wrapScreen(controller, const ThemesScreen(initialTabIndex: 0)),
-    );
-    await tester.pumpAndSettle();
-    await _precacheVisibleImages(tester);
-    await tester.pumpAndSettle();
-
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile(
-        '../../reports/screenshots/v14/v14_01_themes_wood_upgraded_tabs.png',
-      ),
-    );
-  });
-
-  testWidgets('v14_02_themes_stickers_upgraded_ar', (tester) async {
+  testWidgets('v15_01_stickers_3d_all_mixed', (tester) async {
     tester.view.physicalSize = const Size(824, 1830);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() {
@@ -147,6 +121,30 @@ void main() {
     });
 
     final controller = await _createSeededController(localeCode: 'ar');
+    await tester.pumpWidget(
+      _wrapScreen(controller, const ThemesScreen(initialTabIndex: 3)),
+    );
+    await tester.pumpAndSettle();
+    await _precacheVisibleImages(tester);
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        '../../reports/screenshots/v15/v15_01_stickers_3d_all_mixed.png',
+      ),
+    );
+  });
+
+  testWidgets('v15_02_stickers_3d_heroes_cartoon', (tester) async {
+    tester.view.physicalSize = const Size(824, 1830);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final controller = await _createSeededController(localeCode: 'en');
     await tester.pumpWidget(
       _wrapScreen(controller, const ThemesScreen(initialTabIndex: 3)),
     );
@@ -162,12 +160,70 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile(
-        '../../reports/screenshots/v14/v14_02_themes_stickers_upgraded_ar.png',
+        '../../reports/screenshots/v15/v15_02_stickers_3d_heroes_cartoon.png',
       ),
     );
   });
 
-  testWidgets('v14_03_studio_portrait_mode', (tester) async {
+  testWidgets('v15_03_stickers_3d_math_abacus', (tester) async {
+    tester.view.physicalSize = const Size(824, 1830);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final controller = await _createSeededController(localeCode: 'ar');
+    await tester.pumpWidget(
+      _wrapScreen(controller, const ThemesScreen(initialTabIndex: 3)),
+    );
+    await tester.pumpAndSettle();
+    final mathChip = find.byKey(const Key('gallery_cat_mathBrain'));
+    await tester.ensureVisible(mathChip);
+    await tester.pumpAndSettle();
+    await tester.tap(mathChip);
+    await tester.pumpAndSettle();
+    await _precacheVisibleImages(tester);
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        '../../reports/screenshots/v15/v15_03_stickers_3d_math_abacus.png',
+      ),
+    );
+  });
+
+  testWidgets('v15_04_stickers_3d_animals_sweets', (tester) async {
+    tester.view.physicalSize = const Size(824, 1830);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final controller = await _createSeededController(localeCode: 'en');
+    await tester.pumpWidget(
+      _wrapScreen(controller, const ThemesScreen(initialTabIndex: 3)),
+    );
+    await tester.pumpAndSettle();
+    final animalChip = find.byKey(const Key('gallery_cat_animals'));
+    await tester.ensureVisible(animalChip);
+    await tester.pumpAndSettle();
+    await tester.tap(animalChip);
+    await tester.pumpAndSettle();
+    await _precacheVisibleImages(tester);
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        '../../reports/screenshots/v15/v15_04_stickers_3d_animals_sweets.png',
+      ),
+    );
+  });
+
+  testWidgets('v15_05_studio_portrait_3d_layers', (tester) async {
     tester.view.physicalSize = const Size(824, 1830);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() {
@@ -180,23 +236,30 @@ void main() {
       beadShape: BeadShape.modernCeramic,
       placed: const [
         PlacedSticker(
-          instanceId: 'st1',
-          stickerId: 'hc_16',
-          x: 0.22,
-          y: 0.38,
+          instanceId: 's1',
+          stickerId: 'hc_1',
+          x: 0.19,
+          y: 0.36,
           scale: 1.08,
         ),
         PlacedSticker(
-          instanceId: 'st2',
-          stickerId: 'mot_26',
-          x: 0.56,
-          y: 0.36,
-          scale: 1.15,
+          instanceId: 's2',
+          stickerId: 'math_1',
+          x: 0.44,
+          y: 0.64,
+          scale: 1.05,
         ),
         PlacedSticker(
-          instanceId: 'st3',
-          stickerId: 'study_6',
-          x: 0.80,
+          instanceId: 's3',
+          stickerId: 'animal_1',
+          x: 0.66,
+          y: 0.36,
+          scale: 1.04,
+        ),
+        PlacedSticker(
+          instanceId: 's4',
+          stickerId: 'mot_2',
+          x: 0.84,
           y: 0.62,
           scale: 1.05,
         ),
@@ -210,12 +273,12 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile(
-        '../../reports/screenshots/v14/v14_03_studio_portrait_mode.png',
+        '../../reports/screenshots/v15/v15_05_studio_portrait_3d_layers.png',
       ),
     );
   });
 
-  testWidgets('v14_04_studio_landscape_mode', (tester) async {
+  testWidgets('v15_06_studio_landscape_3d_layers', (tester) async {
     tester.view.physicalSize = const Size(1830, 824);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() {
@@ -228,24 +291,31 @@ void main() {
       beadShape: BeadShape.modernCeramic,
       placed: const [
         PlacedSticker(
-          instanceId: 'st1',
-          stickerId: 'hc_16',
-          x: 0.20,
-          y: 0.38,
+          instanceId: 's1',
+          stickerId: 'hc_1',
+          x: 0.19,
+          y: 0.36,
           scale: 1.08,
         ),
         PlacedSticker(
-          instanceId: 'st2',
-          stickerId: 'mot_26',
-          x: 0.52,
-          y: 0.36,
-          scale: 1.15,
+          instanceId: 's2',
+          stickerId: 'math_1',
+          x: 0.44,
+          y: 0.64,
+          scale: 1.05,
         ),
         PlacedSticker(
-          instanceId: 'st3',
-          stickerId: 'study_6',
-          x: 0.82,
-          y: 0.60,
+          instanceId: 's3',
+          stickerId: 'animal_1',
+          x: 0.66,
+          y: 0.36,
+          scale: 1.04,
+        ),
+        PlacedSticker(
+          instanceId: 's4',
+          stickerId: 'mot_2',
+          x: 0.84,
+          y: 0.62,
           scale: 1.05,
         ),
       ],
@@ -258,51 +328,7 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile(
-        '../../reports/screenshots/v14/v14_04_studio_landscape_mode.png',
-      ),
-    );
-  });
-
-  testWidgets('v14_05_settings_clean_no_tts', (tester) async {
-    tester.view.physicalSize = const Size(824, 1830);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
-
-    final controller = await _createSeededController(localeCode: 'ar');
-    await tester.pumpWidget(_wrapScreen(controller, const SettingsScreen()));
-    await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).first, const Offset(0, -520));
-    await tester.pumpAndSettle();
-
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile(
-        '../../reports/screenshots/v14/v14_05_settings_clean_no_tts.png',
-      ),
-    );
-  });
-
-  testWidgets('v14_06_flash_setup_clean_no_tts', (tester) async {
-    tester.view.physicalSize = const Size(824, 1830);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
-
-    final controller = await _createSeededController(localeCode: 'ar');
-    await tester.pumpWidget(_wrapScreen(controller, const FlashSetupScreen()));
-    await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).first, const Offset(0, -680));
-    await tester.pumpAndSettle();
-
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile(
-        '../../reports/screenshots/v14/v14_06_flash_setup_clean_no_tts.png',
+        '../../reports/screenshots/v15/v15_06_studio_landscape_3d_layers.png',
       ),
     );
   });
