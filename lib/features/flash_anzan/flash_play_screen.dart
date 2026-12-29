@@ -13,10 +13,26 @@ import '../board/soroban_widget.dart';
 
 enum _FlashPhase { countdown, flashing, input, result }
 
+/// Lightweight immutable frame state emitted at display refresh rate into a
+/// [ValueNotifier] so 60/120 Hz Flash animations never rebuild the full tree.
+class _FlashFrameState {
+  const _FlashFrameState({
+    required this.termIndex,
+    required this.visible,
+    required this.phase,
+  });
+
+  final int termIndex;
+  final bool visible;
+
+  /// Normalized progress inside the visible portion of the current term `[0..1]`.
+  final double phase;
+}
+
 /// High-contrast Flash Anzan stage engineered with frame-accurate [Ticker]
-/// elapsed-duration timing (zero Timer drift & deterministic in tests),
-/// `20%` blank anti-confusion gaps, repeat-number tint pulses, synced
-/// `SoundPool` ticks, and Dual Input (Keypad OR Soroban Board).
+/// elapsed-duration timing (zero Timer drift, zero overlapping controllers),
+/// smooth Fade/Scale/Slide animations, 7 WCAG-verified palettes, `20%` blank
+/// anti-confusion gaps, synced `SoundPool` profiles & cues, and Dual Input.
 class FlashPlayScreen extends StatefulWidget {
   const FlashPlayScreen({
     super.key,
@@ -32,6 +48,10 @@ class FlashPlayScreen extends StatefulWidget {
 class _FlashPlayScreenState extends State<FlashPlayScreen>
     with SingleTickerProviderStateMixin {
   final _ruleEngine = SorobanRuleEngine();
+  final ValueNotifier<_FlashFrameState> _frameNotifier =
+      ValueNotifier<_FlashFrameState>(
+    const _FlashFrameState(termIndex: -1, visible: false, phase: 0.0),
+  );
   Ticker? _ticker;
   int _phaseStartMs = 0;
   bool _pendingPhaseReset = false;
@@ -78,6 +98,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
   void dispose() {
     _ticker?.stop();
     _ticker?.dispose();
+    _frameNotifier.dispose();
     super.dispose();
   }
 
@@ -98,6 +119,8 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
     _showReview = false;
     _flashIndex = -1;
     _inBlankGap = false;
+    _frameNotifier.value =
+        const _FlashFrameState(termIndex: -1, visible: false, phase: 0.0);
     _countdownVal = 3;
     _lastCountdownShown = -1;
     _phaseStartMs = 0;
@@ -123,6 +146,11 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
       final idx = elapsedMs ~/ stepMs;
       if (idx >= 3) {
         _phaseStartMs = nowMs;
+        if (_config.cueSoundsEnabled) {
+          AppScope.of(context).feedback.playFlashGo();
+        }
+        _frameNotifier.value =
+            const _FlashFrameState(termIndex: 0, visible: true, phase: 0.0);
         setState(() {
           _phase = _FlashPhase.flashing;
           _flashIndex = 0;
@@ -145,6 +173,11 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
       final termIdx = elapsedMs ~/ intervalMs;
       if (termIdx >= totalTerms) {
         _ticker?.stop();
+        _frameNotifier.value =
+            const _FlashFrameState(termIndex: -1, visible: false, phase: 0.0);
+        if (_config.cueSoundsEnabled) {
+          AppScope.of(context).feedback.playFlashComplete();
+        }
         setState(() {
           _phase = _FlashPhase.input;
           _inBlankGap = false;
@@ -154,16 +187,28 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
 
       final withinMs = elapsedMs % intervalMs;
       final gapMs = _config.antiConfusion ? (intervalMs * 0.20).round() : 0;
-      final nextBlank = gapMs > 0 && withinMs >= (intervalMs - gapMs);
+      final visibleMs = (intervalMs - gapMs).clamp(1, intervalMs);
+      final nextBlank = gapMs > 0 && withinMs >= visibleMs;
+      final phase = nextBlank ? 1.0 : (withinMs / visibleMs).clamp(0.0, 1.0);
 
+      // Update animation frame via ValueNotifier (zero full-tree setState!).
+      _frameNotifier.value = _FlashFrameState(
+        termIndex: termIdx,
+        visible: !nextBlank,
+        phase: phase,
+      );
+
+      // Only call setState when term index changes (for top counter text).
       if (termIdx != _flashIndex || nextBlank != _inBlankGap) {
         final enteredNewTerm = termIdx != _flashIndex;
-        setState(() {
-          _flashIndex = termIdx;
-          _inBlankGap = nextBlank;
-        });
         if (enteredNewTerm) {
+          setState(() {
+            _flashIndex = termIdx;
+            _inBlankGap = nextBlank;
+          });
           _emitFlashFeedback(termIdx);
+        } else {
+          _inBlankGap = nextBlank;
         }
       }
     }
@@ -171,8 +216,8 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
 
   void _emitFlashFeedback(int termIdx) {
     final controller = AppScope.of(context);
-    if (_config.tickSound) {
-      controller.feedback.playFlashTick();
+    if (_config.soundProfile != FlashSoundProfile.silent) {
+      controller.feedback.playFlashProfile(_config.soundProfile.name);
     }
   }
 
@@ -268,7 +313,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
             const SizedBox(height: 4),
             Text('${l10n.accuracy}: $accuracy%'),
             const SizedBox(height: 4),
-            Text('${l10n.streakCount(_streak)}'),
+            Text(l10n.streakCount(_streak)),
           ],
         ),
         actions: [
@@ -284,15 +329,14 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
     );
   }
 
+  FlashPaletteTokens get _palette =>
+      FlashPaletteTokens.forPreset(_config.colorPreset);
+
   Color _numberColor({required bool isRepeat}) {
-    final base = switch (_config.colorPreset) {
-      FlashColorPreset.neonGreen => const Color(0xFF4ADE80),
-      FlashColorPreset.crispWhite => const Color(0xFFF8FAFC),
-      FlashColorPreset.warmGold => const Color(0xFFFACC15),
-    };
+    final p = _palette;
+    final base = Color(p.numberArgb);
     if (!isRepeat || !_config.antiConfusion) return base;
-    // Subtle tint shift so consecutive identical numbers never blend together.
-    return Color.lerp(base, const Color(0xFF38BDF8), 0.35) ?? base;
+    return Color(p.repeatArgb);
   }
 
   @override
@@ -307,7 +351,9 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
 
   Widget _buildStage(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    const bg = Color(0xFF090C10);
+    final p = _palette;
+    final bg = Color(p.stageBgArgb);
+    final hudFg = Color(p.hudFgArgb);
 
     return Scaffold(
       backgroundColor: bg,
@@ -316,14 +362,14 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
           child: Column(
             children: [
-              // Ultra-slim dark top bar
+              // Ultra-slim palette-adapted top bar
               SizedBox(
                 height: 36,
                 child: Row(
                   children: [
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      color: Colors.white,
+                      color: hudFg,
                       icon: const BackButtonIcon(),
                       onPressed: () => Navigator.of(context).maybePop(),
                     ),
@@ -332,8 +378,8 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                         _config.endlessSession
                             ? l10n.flashTitle
                             : '${_questionsPlayed + (_phase == _FlashPhase.result ? 0 : 1)} / ${_config.ruleConfig.questionCount}',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: hudFg,
                           fontSize: 13.5,
                           fontWeight: FontWeight.w800,
                         ),
@@ -345,7 +391,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                       Text(
                         '${(_flashIndex + 1).clamp(1, _problem.verticalTerms.length)}/${_problem.verticalTerms.length}',
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.72),
+                          color: hudFg.withValues(alpha: 0.72),
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           fontFeatures: const [FontFeature.tabularFigures()],
@@ -353,16 +399,20 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                       ),
                     if (_streak > 0) ...[
                       const SizedBox(width: 8),
-                      const Icon(
+                      Icon(
                         LucideIcons.flame,
                         size: 14,
-                        color: Color(0xFFFACC15),
+                        color: p.stageBgArgb == 0xFFF4F1EA
+                            ? const Color(0xFFD97706)
+                            : const Color(0xFFFACC15),
                       ),
                       const SizedBox(width: 2),
                       Text(
                         '$_streak',
-                        style: const TextStyle(
-                          color: Color(0xFFFACC15),
+                        style: TextStyle(
+                          color: p.stageBgArgb == 0xFFF4F1EA
+                              ? const Color(0xFFD97706)
+                              : const Color(0xFFFACC15),
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                         ),
@@ -389,6 +439,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
   }
 
   Widget _buildCountdown(AppLocalizations l10n) {
+    final hudFg = Color(_palette.hudFgArgb);
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -396,7 +447,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
           Text(
             l10n.startReady,
             style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.65),
+              color: hudFg.withValues(alpha: 0.65),
               fontSize: 16,
               fontWeight: FontWeight.w700,
             ),
@@ -417,52 +468,108 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
   }
 
   Widget _buildFlashing() {
-    if (_inBlankGap || _flashIndex < 0 || _flashIndex >= _problem.verticalTerms.length) {
-      return const SizedBox.expand();
-    }
-    final term = _problem.verticalTerms[_flashIndex];
-    final prev = _flashIndex > 0 ? _problem.verticalTerms[_flashIndex - 1] : null;
-    final isRepeat = prev != null &&
-        prev.value == term.value &&
-        prev.isSubtract == term.isSubtract;
-    final displayText = term.isSubtract
-        ? '−${SorobanBoard.formatBigInt(term.value)}'
-        : SorobanBoard.formatBigInt(term.value);
-    final digits = displayText.length;
+    return ValueListenableBuilder<_FlashFrameState>(
+      valueListenable: _frameNotifier,
+      builder: (context, frame, _) {
+        if (!frame.visible ||
+            frame.termIndex < 0 ||
+            frame.termIndex >= _problem.verticalTerms.length) {
+          return const SizedBox.expand();
+        }
+        final term = _problem.verticalTerms[frame.termIndex];
+        final prev = frame.termIndex > 0
+            ? _problem.verticalTerms[frame.termIndex - 1]
+            : null;
+        final isRepeat = prev != null &&
+            prev.value == term.value &&
+            prev.isSubtract == term.isSubtract;
+        final displayText = term.isSubtract
+            ? '−${SorobanBoard.formatBigInt(term.value)}'
+            : SorobanBoard.formatBigInt(term.value);
+        final digits = displayText.length;
 
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Text(
-              displayText,
-              key: const Key('flash_active_number'),
-              style: TextStyle(
-                color: _numberColor(isRepeat: isRepeat),
-                fontSize: digits <= 2 ? 128 : (digits <= 4 ? 92 : 70),
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.5,
-                fontFeatures: const [FontFeature.tabularFigures()],
+        final t = frame.phase.clamp(0.0, 1.0);
+        const fadeEdge = 0.18;
+        double opacity = 1.0;
+        double scale = 1.0;
+        double translateY = 0.0;
+
+        if (_config.animationStyle != FlashAnimationStyle.instant) {
+          if (t < fadeEdge) {
+            final e = Curves.easeOutCubic.transform(t / fadeEdge);
+            opacity = e;
+            if (_config.animationStyle == FlashAnimationStyle.fadeScale) {
+              scale = 0.86 + (0.14 * e);
+            } else if (_config.animationStyle == FlashAnimationStyle.fadeSlide) {
+              translateY = (1.0 - e) * 16.0;
+            }
+          } else if (t > 1.0 - fadeEdge) {
+            final e =
+                Curves.easeInCubic.transform((t - (1.0 - fadeEdge)) / fadeEdge);
+            opacity = 1.0 - e;
+            if (_config.animationStyle == FlashAnimationStyle.fadeScale) {
+              scale = 1.0 - (0.06 * e);
+            } else if (_config.animationStyle == FlashAnimationStyle.fadeSlide) {
+              translateY = -e * 12.0;
+            }
+          }
+        }
+
+        Widget number = Text(
+          displayText,
+          key: const Key('flash_active_number'),
+          style: TextStyle(
+            color: _numberColor(isRepeat: isRepeat),
+            fontSize: digits <= 2 ? 128 : (digits <= 4 ? 92 : 70),
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.5,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        );
+        if (_config.animationStyle == FlashAnimationStyle.fadeScale) {
+          number = Transform.scale(scale: scale, child: number);
+        } else if (_config.animationStyle == FlashAnimationStyle.fadeSlide) {
+          number = Transform.translate(
+            offset: Offset(0, translateY),
+            child: number,
+          );
+        }
+
+        return Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Opacity(
+                  key: const Key('flash_active_opacity'),
+                  opacity: opacity.clamp(0.0, 1.0),
+                  child: number,
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
   Widget _buildKeypadInput(AppLocalizations l10n) {
+    final p = _palette;
     final accent = _numberColor(isRepeat: false);
+    final hudFg = Color(p.hudFgArgb);
+    final surface = Color(p.surfaceArgb);
+    final utilBg = p.stageBgArgb == 0xFFF4F1EA
+        ? const Color(0xFFDCD5C7)
+        : const Color(0xFF1F2633);
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
           l10n.enterYourAnswer,
           style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.72),
+            color: hudFg.withValues(alpha: 0.72),
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -473,7 +580,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
           constraints: const BoxConstraints(maxWidth: 340),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           decoration: BoxDecoration(
-            color: const Color(0xFF151A22),
+            color: surface,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: accent.withValues(alpha: 0.5)),
           ),
@@ -483,7 +590,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
             textAlign: TextAlign.center,
             style: TextStyle(
               color: _keypadBuffer.isEmpty
-                  ? Colors.white.withValues(alpha: 0.25)
+                  ? hudFg.withValues(alpha: 0.25)
                   : accent,
               fontSize: 34,
               fontWeight: FontWeight.w900,
@@ -515,10 +622,8 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                             child: ElevatedButton(
                               key: Key('flash_key_$k'),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: isUtil
-                                    ? const Color(0xFF1F2633)
-                                    : const Color(0xFF151A22),
-                                foregroundColor: Colors.white,
+                                backgroundColor: isUtil ? utilBg : surface,
+                                foregroundColor: hudFg,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
@@ -556,7 +661,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                   key: const Key('flash_submit_button'),
                   style: FilledButton.styleFrom(
                     backgroundColor: accent,
-                    foregroundColor: Colors.black,
+                    foregroundColor: Color(p.buttonFgArgb),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -583,7 +688,9 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
   Widget _buildSorobanInput(AppLocalizations l10n) {
     final controller = AppScope.of(context);
     final theme = controller.activeTheme;
+    final p = _palette;
     final accent = _numberColor(isRepeat: false);
+    final hudFg = Color(p.hudFgArgb);
     return Column(
       children: [
         Padding(
@@ -593,7 +700,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
               Text(
                 l10n.enterYourAnswer,
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.78),
+                  color: hudFg.withValues(alpha: 0.78),
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                 ),
@@ -613,7 +720,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                 key: const Key('flash_submit_button'),
                 style: FilledButton.styleFrom(
                   backgroundColor: accent,
-                  foregroundColor: Colors.black,
+                  foregroundColor: Color(p.buttonFgArgb),
                   visualDensity: VisualDensity.compact,
                 ),
                 onPressed: () => _submitAnswer(_board.value),
@@ -648,8 +755,13 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
   }
 
   Widget _buildResult(AppLocalizations l10n) {
-    final resultColor =
-        _lastCorrect ? const Color(0xFF4ADE80) : const Color(0xFFF87171);
+    final p = _palette;
+    final hudFg = Color(p.hudFgArgb);
+    final surface = Color(p.surfaceArgb);
+    final isPaper = p.stageBgArgb == 0xFFF4F1EA;
+    final resultColor = _lastCorrect
+        ? (isPaper ? const Color(0xFF15803D) : const Color(0xFF4ADE80))
+        : (isPaper ? const Color(0xFFB91C1C) : const Color(0xFFF87171));
     final totals = _problem.runningTotals;
     final slowerMs = (_activeSpeedMs * 1.4).round().clamp(150, 3500);
 
@@ -680,7 +792,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF151A22),
+                  color: surface,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
                     color: resultColor.withValues(alpha: 0.4),
@@ -692,11 +804,11 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                       l10n.correctAnswerIs(
                         SorobanBoard.formatBigInt(_problem.answer),
                       ),
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: hudFg,
                         fontSize: 22,
                         fontWeight: FontWeight.w900,
-                        fontFeatures: [FontFeature.tabularFigures()],
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     if (!_lastCorrect) ...[
@@ -705,8 +817,8 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                         l10n.yourAnswerIs(
                           SorobanBoard.formatBigInt(_lastSubmitted),
                         ),
-                        style: const TextStyle(
-                          color: Color(0xFFF87171),
+                        style: TextStyle(
+                          color: resultColor,
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                         ),
@@ -724,8 +836,8 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                   OutlinedButton.icon(
                     key: const Key('flash_review_toggle'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white24),
+                      foregroundColor: hudFg,
+                      side: BorderSide(color: hudFg.withValues(alpha: 0.28)),
                     ),
                     onPressed: () => setState(() => _showReview = !_showReview),
                     icon: Icon(
@@ -736,8 +848,8 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                   ),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white24),
+                      foregroundColor: hudFg,
+                      side: BorderSide(color: hudFg.withValues(alpha: 0.28)),
                     ),
                     onPressed: () => _startNewProblem(
                       isReplay: true,
@@ -750,7 +862,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                     key: const Key('flash_next_button'),
                     style: FilledButton.styleFrom(
                       backgroundColor: _numberColor(isRepeat: false),
-                      foregroundColor: Colors.black,
+                      foregroundColor: Color(p.buttonFgArgb),
                     ),
                     onPressed: _handleNextOrFinish,
                     icon: const Icon(LucideIcons.arrowRight, size: 16),
@@ -771,9 +883,9 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF151A22),
+                    color: surface,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.white12),
+                    border: Border.all(color: hudFg.withValues(alpha: 0.14)),
                   ),
                   child: Column(
                     children: [
@@ -787,8 +899,10 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                                 '#${i + 1}   ${i == 0 ? '' : (_problem.verticalTerms[i].isSubtract ? '− ' : '+ ')}${SorobanBoard.formatBigInt(_problem.verticalTerms[i].value)}',
                                 style: TextStyle(
                                   color: _problem.verticalTerms[i].isSubtract
-                                      ? const Color(0xFFF87171)
-                                      : Colors.white,
+                                      ? (isPaper
+                                          ? const Color(0xFFB91C1C)
+                                          : const Color(0xFFF87171))
+                                      : hudFg,
                                   fontWeight: FontWeight.w800,
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
@@ -801,7 +915,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                                     SorobanBoard.formatBigInt(totals[i]),
                                   ),
                                   style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.6),
+                                    color: hudFg.withValues(alpha: 0.65),
                                     fontSize: 12,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),

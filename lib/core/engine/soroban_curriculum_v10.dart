@@ -212,7 +212,7 @@ List<SorobanChapter> _buildCurriculum110() {
         rule: SorobanRuleConfig(
           digits: 1,
           ruleMode: SorobanRuleMode.directOnly,
-          allowSubtraction: i >= 3,
+          allowSubtraction: i.isEven,
           rowCount: (i <= 3 ? 3 : (i <= 7 ? 4 : 5)),
           questionCount: 25,
         ),
@@ -317,6 +317,9 @@ List<SorobanChapter> _buildCurriculum110() {
               ? (i == 8 ? {3, 4} : {1, 2, 3, 4})
               : {sfAddData[i].$1},
           smallFriendsSub: const {},
+          requiredSmallAdd: sfAddData[i].$1 == 0
+              ? (i == 8 ? {3, 4} : {1, 2, 3, 4})
+              : {sfAddData[i].$1},
           allowSubtraction: false,
           rowCount: i < 8 ? 3 : 4,
           questionCount: 25,
@@ -383,6 +386,9 @@ List<SorobanChapter> _buildCurriculum110() {
           ruleMode: SorobanRuleMode.smallFriends5,
           smallFriendsAdd: const {1, 2, 3, 4},
           smallFriendsSub: sfSubData[i].$1 == 0
+              ? (i == 8 ? {3, 4} : {1, 2, 3, 4})
+              : {sfSubData[i].$1},
+          requiredSmallSub: sfSubData[i].$1 == 0
               ? (i == 8 ? {3, 4} : {1, 2, 3, 4})
               : {sfSubData[i].$1},
           allowSubtraction: true,
@@ -474,6 +480,9 @@ List<SorobanChapter> _buildCurriculum110() {
               ? {bfAddOrder[i]}
               : const {1, 2, 3, 4, 5, 6, 7, 8, 9},
           bigFriendsSub: const {},
+          requiredBigAdd: bfAddOrder[i] > 0
+              ? {bfAddOrder[i]}
+              : const {1, 2, 3, 4, 5, 6, 7, 8, 9},
           includeCombo510: false,
           allowSubtraction: false,
           rowCount: i < 9 ? 3 : 5,
@@ -534,6 +543,9 @@ List<SorobanChapter> _buildCurriculum110() {
           bigFriendsSub: bfSubOrder[i] > 0
               ? {bfSubOrder[i]}
               : const {1, 2, 3, 4, 5, 6, 7, 8, 9},
+          requiredBigSub: bfSubOrder[i] > 0
+              ? {bfSubOrder[i]}
+              : const {1, 2, 3, 4, 5, 6, 7, 8, 9},
           includeCombo510: false,
           allowSubtraction: true,
           rowCount: i < 9 ? 4 : 5,
@@ -551,17 +563,18 @@ List<SorobanChapter> _buildCurriculum110() {
   ));
 
   // Chapter 9: Combo 5+10 Friends (+6..+9 & −6..−9) (10 lessons)
+  // (isAdd, digit, formula, demoStart, demoMid, demoEnd)
   const comboDefs = [
-    (true, 6, '+6 = +10 − 5 + 1'),
-    (true, 7, '+7 = +10 − 5 + 2'),
-    (true, 8, '+8 = +10 − 5 + 3'),
-    (true, 9, '+9 = +10 − 5 + 4'),
-    (false, 6, '−6 = −10 + 5 − 1'),
-    (false, 7, '−7 = −10 + 5 − 2'),
-    (false, 8, '−8 = −10 + 5 − 3'),
-    (false, 9, '−9 = −10 + 5 − 4'),
-    (true, 0, 'Combo Friends Mixed 1D'),
-    (true, 0, 'Combo Friends Mixed 2D'),
+    (true, 6, '+6 = +10 − 5 + 1', 6, 16, 12),
+    (true, 7, '+7 = +10 − 5 + 2', 6, 16, 13),
+    (true, 8, '+8 = +10 − 5 + 3', 5, 15, 13),
+    (true, 9, '+9 = +10 − 5 + 4', 5, 15, 14),
+    (false, 6, '−6 = −10 + 5 − 1', 13, 3, 7),
+    (false, 7, '−7 = −10 + 5 − 2', 13, 3, 6),
+    (false, 8, '−8 = −10 + 5 − 3', 13, 3, 5),
+    (false, 9, '−9 = −10 + 5 − 4', 14, 4, 5),
+    (true, 0, 'Combo Friends Mixed 1D', 6, 16, 12),
+    (true, 0, 'Combo Friends Mixed 2D', 6, 16, 12),
   ];
   final ch9 = <SorobanLesson>[
     for (var i = 0; i < comboDefs.length; i++)
@@ -573,11 +586,11 @@ List<SorobanChapter> _buildCurriculum110() {
         formula: comboDefs[i].$2 == 0 ? '±10 ∓ 5 ± k' : comboDefs[i].$3,
         rodCount: 7,
         frames: simpleFrames(
-          comboDefs[i].$1 ? 6 : 13,
-          comboDefs[i].$1 ? 16 : 3,
-          comboDefs[i].$1 ? 12 : 7,
-          'Combine a 5-friend twist with a 10 carry/borrow.',
-          'ادمج حركة الصديق 5 مع الحمل أو الاستلاف 10.',
+          comboDefs[i].$4,
+          comboDefs[i].$5,
+          comboDefs[i].$6,
+          'Combine a 5-friend twist with a 10 carry/borrow (${comboDefs[i].$3}).',
+          'ادمج حركة الصديق 5 مع الحمل أو الاستلاف 10 (${comboDefs[i].$3}).',
           rod: 6,
         ),
         rule: SorobanRuleConfig(
@@ -589,6 +602,12 @@ List<SorobanChapter> _buildCurriculum110() {
           bigFriendsSub: comboDefs[i].$2 == 0
               ? const {6, 7, 8, 9}
               : (!comboDefs[i].$1 ? {comboDefs[i].$2} : const {1, 2, 3, 4, 5, 6, 7, 8, 9}),
+          requiredComboAdd: comboDefs[i].$2 == 0
+              ? const {6, 7, 8, 9}
+              : (comboDefs[i].$1 ? {comboDefs[i].$2} : const {}),
+          requiredComboSub: comboDefs[i].$2 == 0
+              ? const {6, 7, 8, 9}
+              : (!comboDefs[i].$1 ? {comboDefs[i].$2} : const {}),
           includeCombo510: true,
           requireCombo510Hit: true,
           allowSubtraction: true,

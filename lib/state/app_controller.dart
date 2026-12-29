@@ -6,7 +6,6 @@ import '../core/engine/soroban_problem_generator.dart';
 import '../core/engine/soroban_rule_engine.dart';
 import '../core/persistence/app_storage.dart';
 import '../core/services/feedback_service.dart';
-import '../core/theme/bead_shape.dart';
 import '../core/theme/soroban_theme.dart';
 import '../core/theme/stickers_catalog.dart';
 
@@ -29,7 +28,11 @@ class AppController extends ChangeNotifier {
     feedback = FeedbackService(
       soundEnabled: _settings.soundEnabled,
       hapticsEnabled: _settings.hapticsEnabled,
+      beadVolume: _settings.beadVolume,
+      flashVolume: _settings.flashVolume,
+      hapticIntensity: _settings.hapticIntensity,
     );
+    feedback.initCapabilities().then((_) => notifyListeners());
   }
 
   final AppStorage _storage;
@@ -158,6 +161,9 @@ class AppController extends ChangeNotifier {
     _settings = next;
     feedback.soundEnabled = next.soundEnabled;
     feedback.hapticsEnabled = next.hapticsEnabled;
+    feedback.beadVolume = next.beadVolume;
+    feedback.flashVolume = next.flashVolume;
+    feedback.hapticIntensity = next.hapticIntensity;
     await _storage.saveSettings(next);
 
     if (!_stats.themesTried.contains(next.themeId)) {
@@ -172,6 +178,21 @@ class AppController extends ChangeNotifier {
 
   Future<void> setUiTextScale(double scale) =>
       updateSettings(_settings.copyWith(uiTextScale: scale));
+
+  Future<void> setAppThemeMode(AppThemeMode mode) =>
+      updateSettings(_settings.copyWith(appThemeMode: mode));
+
+  Future<void> setAppAccentColor(int colorValue) =>
+      updateSettings(_settings.copyWith(appAccentColorValue: colorValue));
+
+  Future<void> setBeadVolume(double volume) =>
+      updateSettings(_settings.copyWith(beadVolume: volume));
+
+  Future<void> setFlashVolume(double volume) =>
+      updateSettings(_settings.copyWith(flashVolume: volume));
+
+  Future<void> setHapticIntensity(double intensity) =>
+      updateSettings(_settings.copyWith(hapticIntensity: intensity));
 
   Future<void> updateFlashConfig(FlashSessionConfig config) async {
     _flashConfig = config;
@@ -253,10 +274,11 @@ class AppController extends ChangeNotifier {
   Future<void> setTheme(String themeId) {
     final target = findSorobanTheme(themeId, customThemes: _customThemes);
     final prevCategory = activeTheme.materialCategory;
-    final nextShape = prevCategory != target.materialCategory ||
-            target.kidsEarthPalette != null
-        ? target.defaultBeadShape
-        : _settings.beadShape;
+    final nextShape = target.customBeadShape ??
+        ((prevCategory != target.materialCategory ||
+                target.kidsEarthPalette != null)
+            ? target.defaultBeadShape
+            : _settings.beadShape);
     return updateSettings(
       _settings.copyWith(themeId: target.id, beadShape: nextShape),
     );

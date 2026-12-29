@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/persistence/app_storage.dart';
 import '../../core/theme/bead_shape.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/app_scope.dart';
@@ -9,10 +10,8 @@ import '../../shared/widgets/responsive.dart';
 import '../info/info_screen.dart';
 import '../themes/themes_screen.dart';
 
-/// Clean vertical stacked Settings screen with M3 dropdowns for:
-/// - **Language** (`ar` / `en` / `fr` / `de`)
-/// - **UI Text Size** (`Small` / `Normal` / `Large` / `XL`)
-/// - **Bead Shape**
+/// Settings screen with cleanly separated **Appearance**, **Language**,
+/// **Practice & Soroban**, **Audio & Haptics**, and **Guide & Data** cards.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, this.isTab = false});
 
@@ -84,56 +83,93 @@ class SettingsScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
           children: [
-            // Section 1: Appearance & Language
+            // Section 1: Global Appearance (independent from Language & Abacus theme)
             _sectionHeader(context, l10n.settingsSectionAppearance),
             Card(
+              key: const Key('settings_appearance_card'),
               margin: EdgeInsets.zero,
               child: Column(
                 children: [
-                  ListTile(
-                    key: const Key('settings_themes_row'),
-                    leading: Icon(LucideIcons.palette, color: theme.primary),
-                    title: Text(
-                      l10n.themes,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text('${theme.name} • ${l10n.themesSubtitle}'),
-                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const ThemesScreen(),
-                      ),
-                    ),
-                  ),
-                  const Divider(height: 1),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                    child: DropdownButtonFormField<String>(
-                      key: const Key('settings_language_dropdown'),
-                      initialValue: s.localeCode,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(LucideIcons.languages, size: 19),
-                        labelText: l10n.language,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.appThemeModeTitle,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                      ),
-                      items: const ['ar', 'en', 'fr', 'de']
-                          .map(
-                            (code) => DropdownMenuItem(
-                              value: code,
-                              child: Text(languageDisplayName(code)),
+                        const SizedBox(height: 8),
+                        SegmentedButton<AppThemeMode>(
+                          key: const Key('settings_theme_mode_selector'),
+                          segments: [
+                            ButtonSegment(
+                              value: AppThemeMode.light,
+                              icon: const Icon(LucideIcons.sun, size: 15),
+                              label: Text(l10n.themeModeLight),
                             ),
-                          )
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) controller.setLocale(v);
-                      },
+                            ButtonSegment(
+                              value: AppThemeMode.dark,
+                              icon: const Icon(LucideIcons.moon, size: 15),
+                              label: Text(l10n.themeModeDark),
+                            ),
+                            ButtonSegment(
+                              value: AppThemeMode.system,
+                              icon: const Icon(LucideIcons.smartphone, size: 15),
+                              label: Text(l10n.themeModeSystem),
+                            ),
+                          ],
+                          selected: {s.appThemeMode},
+                          onSelectionChanged: (sel) =>
+                              controller.setAppThemeMode(sel.first),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          l10n.appAccentColorTitle,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: kGlobalAppAccentSwatches.map((hex) {
+                            final selected = s.appAccentColorValue == hex;
+                            final color = Color(hex);
+                            return InkWell(
+                              key: Key('accent_swatch_${hex.toRadixString(16)}'),
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: () => controller.setAppAccentColor(hex),
+                              child: Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: selected
+                                        ? cs.onSurface
+                                        : Colors.transparent,
+                                    width: 2.5,
+                                  ),
+                                ),
+                                child: selected
+                                    ? const Icon(
+                                        LucideIcons.check,
+                                        color: Colors.white,
+                                        size: 16,
+                                      )
+                                    : null,
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ],
                     ),
                   ),
                   const Divider(height: 1),
@@ -176,6 +212,69 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                   const Divider(height: 1),
+                  ListTile(
+                    key: const Key('settings_themes_row'),
+                    leading: Icon(LucideIcons.palette, color: theme.primary),
+                    title: Text(
+                      l10n.themes,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text('${theme.name} • ${l10n.themesSubtitle}'),
+                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const ThemesScreen(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Section 2: Language (dedicated & completely separate from Appearance)
+            _sectionHeader(context, l10n.settingsSectionLanguage),
+            Card(
+              key: const Key('settings_language_card'),
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: DropdownButtonFormField<String>(
+                  key: const Key('settings_language_dropdown'),
+                  initialValue: s.localeCode,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(LucideIcons.languages, size: 19),
+                    labelText: l10n.language,
+                    helperText: l10n.languageSeparateNote,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                  ),
+                  items: const ['ar', 'en', 'fr', 'de']
+                      .map(
+                        (code) => DropdownMenuItem(
+                          value: code,
+                          child: Text(languageDisplayName(code)),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) controller.setLocale(v);
+                  },
+                ),
+              ),
+            ),
+
+            // Section 3: Practice & Soroban
+            _sectionHeader(context, l10n.settingsSectionPractice),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Column(
+                children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                     child: DropdownButtonFormField<BeadShape>(
@@ -206,16 +305,7 @@ class SettingsScreen extends StatelessWidget {
                       },
                     ),
                   ),
-                ],
-              ),
-            ),
-
-            // Section 2: Practice & Soroban
-            _sectionHeader(context, l10n.settingsSectionPractice),
-            Card(
-              margin: EdgeInsets.zero,
-              child: Column(
-                children: [
+                  const Divider(height: 1),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                     child: Column(
@@ -328,13 +418,14 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
 
-            // Section 3: Audio & Haptics
+            // Section 4: Audio & Haptics (independent volumes & native intensity)
             _sectionHeader(context, l10n.settingsSectionAudio),
             Card(
               margin: EdgeInsets.zero,
               child: Column(
                 children: [
                   SwitchListTile(
+                    key: const Key('settings_sound_toggle'),
                     secondary: const Icon(LucideIcons.volume2, size: 20),
                     title: Text(l10n.soundTitle),
                     subtitle: Text(l10n.soundSubtitle),
@@ -342,14 +433,161 @@ class SettingsScreen extends StatelessWidget {
                     onChanged: (v) =>
                         controller.updateSettings(s.copyWith(soundEnabled: v)),
                   ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 10, 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${l10n.beadVolumeLabel} ${(s.beadVolume * 100).round()}%',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Slider(
+                                key: const Key('settings_bead_volume_slider'),
+                                value: s.beadVolume,
+                                min: 0.0,
+                                max: 1.0,
+                                divisions: 20,
+                                onChanged: s.soundEnabled
+                                    ? (v) => controller.setBeadVolume(v)
+                                    : null,
+                                onChangeEnd: s.soundEnabled
+                                    ? (_) =>
+                                        controller.feedback.previewBeadSound()
+                                    : null,
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          key: const Key('settings_preview_bead_sound'),
+                          tooltip: l10n.previewAction,
+                          onPressed: s.soundEnabled
+                              ? () => controller.feedback.previewBeadSound()
+                              : null,
+                          icon: const Icon(LucideIcons.play, size: 18),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 10, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${l10n.flashVolumeLabel} ${(s.flashVolume * 100).round()}%',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Slider(
+                                key: const Key('settings_flash_volume_slider'),
+                                value: s.flashVolume,
+                                min: 0.0,
+                                max: 1.0,
+                                divisions: 20,
+                                onChanged: s.soundEnabled
+                                    ? (v) => controller.setFlashVolume(v)
+                                    : null,
+                                onChangeEnd: s.soundEnabled
+                                    ? (_) => controller.feedback
+                                        .previewFlashSound(
+                                          controller
+                                              .flashConfig.soundProfile.name,
+                                        )
+                                    : null,
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          key: const Key('settings_preview_flash_sound'),
+                          tooltip: l10n.previewAction,
+                          onPressed: s.soundEnabled
+                              ? () => controller.feedback.previewFlashSound(
+                                    controller.flashConfig.soundProfile.name,
+                                  )
+                              : null,
+                          icon: const Icon(LucideIcons.play, size: 18),
+                        ),
+                      ],
+                    ),
+                  ),
                   const Divider(height: 1),
                   SwitchListTile(
+                    key: const Key('settings_haptics_toggle'),
                     secondary: const Icon(LucideIcons.vibrate, size: 20),
                     title: Text(l10n.hapticsTitle),
-                    subtitle: Text(l10n.hapticsSubtitle),
+                    subtitle: Text(
+                      !controller.feedback.hasVibrator
+                          ? l10n.hapticsUnsupportedNote
+                          : (!controller.feedback.hasAmplitudeControl &&
+                                  controller.feedback.capabilitiesLoaded
+                              ? l10n.hapticsDurationFallbackNote
+                              : l10n.hapticsSubtitle),
+                    ),
                     value: s.hapticsEnabled,
-                    onChanged: (v) => controller
-                        .updateSettings(s.copyWith(hapticsEnabled: v)),
+                    onChanged: controller.feedback.hasVibrator
+                        ? (v) => controller
+                            .updateSettings(s.copyWith(hapticsEnabled: v))
+                        : null,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 10, 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${l10n.hapticIntensityLabel} ${(s.hapticIntensity * 100).round()}%',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Slider(
+                                key:
+                                    const Key('settings_haptic_intensity_slider'),
+                                value: s.hapticIntensity.clamp(0.2, 1.0),
+                                min: 0.2,
+                                max: 1.0,
+                                divisions: 8,
+                                onChanged: s.hapticsEnabled &&
+                                        controller.feedback.hasVibrator
+                                    ? (v) => controller.setHapticIntensity(v)
+                                    : null,
+                                onChangeEnd: s.hapticsEnabled &&
+                                        controller.feedback.hasVibrator
+                                    ? (_) => controller.feedback.previewHaptic()
+                                    : null,
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          key: const Key('settings_preview_haptic'),
+                          tooltip: l10n.previewAction,
+                          onPressed: s.hapticsEnabled &&
+                                  controller.feedback.hasVibrator
+                              ? () => controller.feedback.previewHaptic()
+                              : null,
+                          icon: const Icon(LucideIcons.vibrate, size: 18),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

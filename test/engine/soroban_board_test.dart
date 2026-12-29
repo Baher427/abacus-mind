@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:simple_soroban/core/engine/soroban_board.dart';
-import 'package:simple_soroban/core/engine/soroban_rod.dart';
+import 'package:abacus_mind/core/engine/soroban_board.dart';
+import 'package:abacus_mind/core/engine/soroban_rod.dart';
 
 void main() {
   group('SorobanRod', () {

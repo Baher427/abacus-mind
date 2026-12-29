@@ -98,12 +98,54 @@ String localizedPlaceDigitsLabel(AppLocalizations l10n, int digits) {
 
 String localizedFlashColorName(AppLocalizations l10n, FlashColorPreset preset) {
   switch (preset) {
-    case FlashColorPreset.neonGreen:
-      return l10n.colorNeonGreen;
-    case FlashColorPreset.crispWhite:
-      return l10n.colorCrispWhite;
-    case FlashColorPreset.warmGold:
-      return l10n.colorWarmGold;
+    case FlashColorPreset.red:
+      return l10n.flashColorRed;
+    case FlashColorPreset.blue:
+      return l10n.flashColorBlue;
+    case FlashColorPreset.green:
+      return l10n.flashColorGreen;
+    case FlashColorPreset.purple:
+      return l10n.flashColorPurple;
+    case FlashColorPreset.yellow:
+      return l10n.flashColorYellow;
+    case FlashColorPreset.turquoise:
+      return l10n.flashColorTurquoise;
+    case FlashColorPreset.charcoal:
+      return l10n.flashColorCharcoal;
+  }
+}
+
+String localizedFlashAnimationName(
+  AppLocalizations l10n,
+  FlashAnimationStyle style,
+) {
+  switch (style) {
+    case FlashAnimationStyle.fade:
+      return l10n.flashAnimFade;
+    case FlashAnimationStyle.fadeScale:
+      return l10n.flashAnimFadeScale;
+    case FlashAnimationStyle.fadeSlide:
+      return l10n.flashAnimFadeSlide;
+    case FlashAnimationStyle.instant:
+      return l10n.flashAnimInstant;
+  }
+}
+
+String localizedFlashSoundName(
+  AppLocalizations l10n,
+  FlashSoundProfile profile,
+) {
+  switch (profile) {
+    case FlashSoundProfile.woodTick:
+      return l10n.flashSoundWood;
+    case FlashSoundProfile.digitalBeep:
+      return l10n.flashSoundBeep;
+    case FlashSoundProfile.metronomeClick:
+      return l10n.flashSoundClick;
+    case FlashSoundProfile.zenMarimba:
+      return l10n.flashSoundMarimba;
+    case FlashSoundProfile.silent:
+      return l10n.flashSoundSilent;
   }
 }
 
@@ -112,24 +154,18 @@ String localizedStickerCategoryName(
   StickerCategory category,
 ) {
   switch (category) {
-    case StickerCategory.heroesCartoon:
-      return l10n.stickerCatHeroesCartoon;
+    case StickerCategory.cartoonAnime:
+      return l10n.stickerCatCartoonAnime;
+    case StickerCategory.study:
+      return l10n.stickerCatStudy;
     case StickerCategory.motivation:
       return l10n.stickerCatMotivation;
-    case StickerCategory.mathBrain:
-      return l10n.stickerCatMathBrain;
     case StickerCategory.animals:
       return l10n.stickerCatAnimals;
     case StickerCategory.nature:
       return l10n.stickerCatNature;
-    case StickerCategory.space:
-      return l10n.stickerCatSpace;
     case StickerCategory.sweets:
       return l10n.stickerCatSweets;
-    case StickerCategory.japanese:
-      return l10n.stickerCatJapanese;
-    case StickerCategory.sportsAwards:
-      return l10n.stickerCatAwards;
   }
 }
 

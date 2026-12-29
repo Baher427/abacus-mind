@@ -105,7 +105,7 @@ abstract class AppLocalizations {
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
-  /// **'Simple Soroban'**
+  /// **'Abacus Mind'**
   String get appTitle;
 
   /// No description provided for @appSubtitle.
@@ -939,7 +939,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSectionAppearance.
   ///
   /// In en, this message translates to:
-  /// **'Appearance & Language'**
+  /// **'Appearance'**
   String get settingsSectionAppearance;
 
   /// No description provided for @settingsSectionPractice.
@@ -1497,7 +1497,7 @@ abstract class AppLocalizations {
   /// No description provided for @stickerCatSweets.
   ///
   /// In en, this message translates to:
-  /// **'Sweets'**
+  /// **'Sweets & Fruit'**
   String get stickerCatSweets;
 
   /// No description provided for @stickerCatJapanese.
@@ -1811,6 +1811,384 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Switch Portrait / Landscape'**
   String get studioToggleOrientation;
+
+  /// No description provided for @directAddOnlyCeilingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct-Only without subtraction supports at most 5 fixed-digit rows per rod mathematically. Enable Subtraction or reduce rows to 5.'**
+  String get directAddOnlyCeilingNote;
+
+  /// No description provided for @enableSubtractionAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Subtraction'**
+  String get enableSubtractionAction;
+
+  /// No description provided for @clampToFiveRowsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Set 5 rows'**
+  String get clampToFiveRowsAction;
+
+  /// No description provided for @appThemeModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App Theme Mode'**
+  String get appThemeModeTitle;
+
+  /// No description provided for @themeModeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeModeLight;
+
+  /// No description provided for @themeModeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeModeDark;
+
+  /// No description provided for @themeModeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeModeSystem;
+
+  /// No description provided for @appAccentColorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App Accent Color'**
+  String get appAccentColorTitle;
+
+  /// No description provided for @settingsSectionLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsSectionLanguage;
+
+  /// No description provided for @languageSeparateNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing language never resets your theme or abacus colors.'**
+  String get languageSeparateNote;
+
+  /// No description provided for @beadVolumeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Bead Sound Volume'**
+  String get beadVolumeLabel;
+
+  /// No description provided for @flashVolumeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Flash Sound Volume'**
+  String get flashVolumeLabel;
+
+  /// No description provided for @hapticIntensityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibration Intensity'**
+  String get hapticIntensityLabel;
+
+  /// No description provided for @hapticsUnsupportedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibration motor not available on this device.'**
+  String get hapticsUnsupportedNote;
+
+  /// No description provided for @hapticsDurationFallbackNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This device supports step-duration haptics (no amplitude control).'**
+  String get hapticsDurationFallbackNote;
+
+  /// No description provided for @previewAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get previewAction;
+
+  /// No description provided for @exitDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit Abacus Mind?'**
+  String get exitDialogTitle;
+
+  /// No description provided for @exitDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to close the app?'**
+  String get exitDialogBody;
+
+  /// No description provided for @exitAppAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit'**
+  String get exitAppAction;
+
+  /// No description provided for @controlMaintenanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Maintenance in Progress'**
+  String get controlMaintenanceTitle;
+
+  /// No description provided for @controlForceUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Required'**
+  String get controlForceUpdateTitle;
+
+  /// No description provided for @controlOptionalUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Available'**
+  String get controlOptionalUpdateTitle;
+
+  /// No description provided for @controlOfflineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Internet Check Required'**
+  String get controlOfflineTitle;
+
+  /// No description provided for @controlOfflineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'To keep your version and security settings verified, please connect to the internet at least once every 3 days, then tap Retry.'**
+  String get controlOfflineBody;
+
+  /// No description provided for @controlTamperTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unverified App Copy'**
+  String get controlTamperTitle;
+
+  /// No description provided for @controlTamperBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This copy\'s digital signature has been modified. Please install only the official release.'**
+  String get controlTamperBody;
+
+  /// No description provided for @controlUpdateNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Now'**
+  String get controlUpdateNow;
+
+  /// No description provided for @controlLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get controlLater;
+
+  /// No description provided for @controlRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get controlRetry;
+
+  /// No description provided for @controlChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking...'**
+  String get controlChecking;
+
+  /// No description provided for @controlOfficialDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Official Release'**
+  String get controlOfficialDownload;
+
+  /// No description provided for @flashColorRed.
+  ///
+  /// In en, this message translates to:
+  /// **'Red'**
+  String get flashColorRed;
+
+  /// No description provided for @flashColorBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get flashColorBlue;
+
+  /// No description provided for @flashColorGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Green'**
+  String get flashColorGreen;
+
+  /// No description provided for @flashColorPurple.
+  ///
+  /// In en, this message translates to:
+  /// **'Purple'**
+  String get flashColorPurple;
+
+  /// No description provided for @flashColorYellow.
+  ///
+  /// In en, this message translates to:
+  /// **'Yellow'**
+  String get flashColorYellow;
+
+  /// No description provided for @flashColorTurquoise.
+  ///
+  /// In en, this message translates to:
+  /// **'Turquoise'**
+  String get flashColorTurquoise;
+
+  /// No description provided for @flashColorCharcoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Charcoal'**
+  String get flashColorCharcoal;
+
+  /// No description provided for @flashAnimationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Number Animation'**
+  String get flashAnimationLabel;
+
+  /// No description provided for @flashAnimFade.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth Fade'**
+  String get flashAnimFade;
+
+  /// No description provided for @flashAnimFadeScale.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade + Scale'**
+  String get flashAnimFadeScale;
+
+  /// No description provided for @flashAnimFadeSlide.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade + Slide'**
+  String get flashAnimFadeSlide;
+
+  /// No description provided for @flashAnimInstant.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant (No Animation)'**
+  String get flashAnimInstant;
+
+  /// No description provided for @flashSoundProfileLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Flash Sound Style'**
+  String get flashSoundProfileLabel;
+
+  /// No description provided for @flashSoundWood.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic Wood Tick'**
+  String get flashSoundWood;
+
+  /// No description provided for @flashSoundBeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Digital Beep'**
+  String get flashSoundBeep;
+
+  /// No description provided for @flashSoundClick.
+  ///
+  /// In en, this message translates to:
+  /// **'Metronome Click'**
+  String get flashSoundClick;
+
+  /// No description provided for @flashSoundMarimba.
+  ///
+  /// In en, this message translates to:
+  /// **'Zen Marimba Bell'**
+  String get flashSoundMarimba;
+
+  /// No description provided for @flashSoundSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent'**
+  String get flashSoundSilent;
+
+  /// No description provided for @flashCueSoundsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Start & Finish Cues'**
+  String get flashCueSoundsTitle;
+
+  /// No description provided for @flashCueSoundsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Play a short cue when numbers begin and end.'**
+  String get flashCueSoundsSubtitle;
+
+  /// No description provided for @studioBeamDot.
+  ///
+  /// In en, this message translates to:
+  /// **'Beam Dots'**
+  String get studioBeamDot;
+
+  /// No description provided for @studioNumberText.
+  ///
+  /// In en, this message translates to:
+  /// **'Board Numbers'**
+  String get studioNumberText;
+
+  /// No description provided for @studioZeroDigit.
+  ///
+  /// In en, this message translates to:
+  /// **'Zero Digits'**
+  String get studioZeroDigit;
+
+  /// No description provided for @studioPlaceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Place Labels'**
+  String get studioPlaceLabel;
+
+  /// No description provided for @studioUnitLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Ones Label'**
+  String get studioUnitLabel;
+
+  /// No description provided for @studioBoardSurface.
+  ///
+  /// In en, this message translates to:
+  /// **'Board Surface'**
+  String get studioBoardSurface;
+
+  /// No description provided for @studioBoardSurfaceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes only the abacus backdrop, not app theme.'**
+  String get studioBoardSurfaceNote;
+
+  /// No description provided for @studioUnsavedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard unsaved edits?'**
+  String get studioUnsavedTitle;
+
+  /// No description provided for @studioUnsavedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Studio changes have not been saved yet.'**
+  String get studioUnsavedBody;
+
+  /// No description provided for @studioDiscardAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get studioDiscardAction;
+
+  /// No description provided for @stickerCatCartoonAnime.
+  ///
+  /// In en, this message translates to:
+  /// **'Cartoon & Anime'**
+  String get stickerCatCartoonAnime;
+
+  /// No description provided for @stickerCatStudy.
+  ///
+  /// In en, this message translates to:
+  /// **'Study & Math'**
+  String get stickerCatStudy;
 }
 
 class _AppLocalizationsDelegate

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app/app.dart';
+import 'core/control/control_controller.dart';
+import 'core/control/control_storage.dart';
 import 'core/persistence/app_storage.dart';
 import 'state/app_controller.dart';
 
@@ -12,5 +14,13 @@ Future<void> main() async {
   ]);
   final storage = await AppStorage.create();
   final controller = AppController(storage);
-  runApp(SimpleSorobanApp(controller: controller));
+  final controlStorage = await ControlStorage.create();
+  final controlController = AppControlController(storage: controlStorage);
+  await controlController.initialize();
+  runApp(
+    AbacusMindApp(
+      controller: controller,
+      controlController: controlController,
+    ),
+  );
 }

@@ -10,7 +10,7 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get appTitle => 'Simple Soroban';
+  String get appTitle => 'Abacus Mind';
 
   @override
   String get appSubtitle => 'معداد ياباني احترافي بدون إنترنت';
@@ -467,7 +467,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get navSettings => 'الإعدادات';
 
   @override
-  String get settingsSectionAppearance => 'المظهر واللغة';
+  String get settingsSectionAppearance => 'المظهر';
 
   @override
   String get settingsSectionPractice => 'التدريب والسوروبان';
@@ -756,7 +756,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get stickerCatSpace => 'فضاء ومغامرة';
 
   @override
-  String get stickerCatSweets => 'حلويات لطيفة';
+  String get stickerCatSweets => 'الحلويات والفواكه';
 
   @override
   String get stickerCatJapanese => 'فن ياباني';
@@ -919,4 +919,200 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get studioToggleOrientation => 'تبديل طولي / عرضي';
+
+  @override
+  String get directAddOnlyCeilingNote =>
+      'الوضع المباشر بدون طرح يدعم رياضياً 5 صفوف فقط لكل عمود بثبات الخانات. فعّل الطرح أو اختر 5 صفوف.';
+
+  @override
+  String get enableSubtractionAction => 'تفعيل الطرح';
+
+  @override
+  String get clampToFiveRowsAction => 'ضبط على 5 صفوف';
+
+  @override
+  String get appThemeModeTitle => 'مظهر التطبيق العام';
+
+  @override
+  String get themeModeLight => 'فاتح';
+
+  @override
+  String get themeModeDark => 'داكن';
+
+  @override
+  String get themeModeSystem => 'النظام';
+
+  @override
+  String get appAccentColorTitle => 'اللون الأساسي للتطبيق';
+
+  @override
+  String get settingsSectionLanguage => 'اللغة';
+
+  @override
+  String get languageSeparateNote =>
+      'تغيير اللغة لا يؤثر على مظهر التطبيق أو ألوان المعداد.';
+
+  @override
+  String get beadVolumeLabel => 'مستوى صوت الخرزات';
+
+  @override
+  String get flashVolumeLabel => 'مستوى صوت الفلاش';
+
+  @override
+  String get hapticIntensityLabel => 'شدة الاهتزاز';
+
+  @override
+  String get hapticsUnsupportedNote => 'هذا الجهاز لا يحتوي على محرك اهتزاز.';
+
+  @override
+  String get hapticsDurationFallbackNote =>
+      'يدعم جهازك اهتزازاً متدرج المدة فقط بدون تحكم بالشدة.';
+
+  @override
+  String get previewAction => 'معاينة';
+
+  @override
+  String get exitDialogTitle => 'الخروج من التطبيق؟';
+
+  @override
+  String get exitDialogBody => 'هل أنت متأكد أنك تريد إغلاق Abacus Mind؟';
+
+  @override
+  String get exitAppAction => 'خروج';
+
+  @override
+  String get controlMaintenanceTitle => 'التطبيق تحت الصيانة';
+
+  @override
+  String get controlForceUpdateTitle => 'تحديث إجباري مطلوب';
+
+  @override
+  String get controlOptionalUpdateTitle => 'يتوفر تحديث جديد';
+
+  @override
+  String get controlOfflineTitle => 'يلزم التحقق عبر الإنترنت';
+
+  @override
+  String get controlOfflineBody =>
+      'لضمان حصولك على أحدث إصدار وإعدادات الأمان، يرجى الاتصال بالإنترنت مرة واحدة على الأقل كل 3 أيام ثم الضغط على إعادة المحاولة.';
+
+  @override
+  String get controlTamperTitle => 'نسخة غير أصلية';
+
+  @override
+  String get controlTamperBody =>
+      'تم تعديل توقيع هذه النسخة من التطبيق. لحماية جهازك، يرجى تحميل النسخة الرسمية فقط.';
+
+  @override
+  String get controlUpdateNow => 'تحديث الآن';
+
+  @override
+  String get controlLater => 'لاحقاً';
+
+  @override
+  String get controlRetry => 'إعادة المحاولة';
+
+  @override
+  String get controlChecking => 'جارٍ التحقق...';
+
+  @override
+  String get controlOfficialDownload => 'تحميل النسخة الرسمية';
+
+  @override
+  String get flashColorRed => 'أحمر';
+
+  @override
+  String get flashColorBlue => 'أزرق';
+
+  @override
+  String get flashColorGreen => 'أخضر';
+
+  @override
+  String get flashColorPurple => 'بنفسجي';
+
+  @override
+  String get flashColorYellow => 'أصفر';
+
+  @override
+  String get flashColorTurquoise => 'تركواز';
+
+  @override
+  String get flashColorCharcoal => 'فحمي';
+
+  @override
+  String get flashAnimationLabel => 'حركة الأرقام';
+
+  @override
+  String get flashAnimFade => 'تلاشي ناعم';
+
+  @override
+  String get flashAnimFadeScale => 'تلاشي مع تكبير';
+
+  @override
+  String get flashAnimFadeSlide => 'تلاشي مع انزلاق';
+
+  @override
+  String get flashAnimInstant => 'فوري (بدون حركة)';
+
+  @override
+  String get flashSoundProfileLabel => 'نمط صوت الفلاش';
+
+  @override
+  String get flashSoundWood => 'نقرة خشب كلاسيكية';
+
+  @override
+  String get flashSoundBeep => 'نغمة رقمية سريعة';
+
+  @override
+  String get flashSoundClick => 'نقرة ميترونوم دقيقة';
+
+  @override
+  String get flashSoundMarimba => 'جرس ماريمبا هادئ';
+
+  @override
+  String get flashSoundSilent => 'صامت';
+
+  @override
+  String get flashCueSoundsTitle => 'نغمة البداية والنهاية';
+
+  @override
+  String get flashCueSoundsSubtitle =>
+      'تشغيل صوت قصير عند بدء الأرقام وعند الانتهاء.';
+
+  @override
+  String get studioBeamDot => 'نقاط العارضة';
+
+  @override
+  String get studioNumberText => 'أرقام المعداد';
+
+  @override
+  String get studioZeroDigit => 'أرقام الصفر';
+
+  @override
+  String get studioPlaceLabel => 'أسماء الخانات';
+
+  @override
+  String get studioUnitLabel => 'خانة الآحاد';
+
+  @override
+  String get studioBoardSurface => 'خلفية المعداد';
+
+  @override
+  String get studioBoardSurfaceNote =>
+      'تُغيّر خلفية المعداد فقط دون التأثير على التطبيق.';
+
+  @override
+  String get studioUnsavedTitle => 'تجاهل التعديلات غير المحفوظة؟';
+
+  @override
+  String get studioUnsavedBody => 'لم يتم حفظ تعديلاتك في الاستوديو بعد.';
+
+  @override
+  String get studioDiscardAction => 'تجاهل';
+
+  @override
+  String get stickerCatCartoonAnime => 'الكرتون والأنمي';
+
+  @override
+  String get stickerCatStudy => 'الدراسة والرياضيات';
 }

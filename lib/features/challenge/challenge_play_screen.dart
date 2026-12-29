@@ -78,10 +78,13 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
     _timer?.cancel();
     _autoCheckTimer?.cancel();
     if (widget.ruleConfig != null) {
+      final rc = widget.ruleConfig!;
       _problems = _ruleEngine.generateDrillBatch(
-        widget.ruleConfig!,
+        rc,
         count: widget.questionCount,
         maxRods: kMaxSorobanRods,
+        requireTargetRuleHit: rc.ruleMode != SorobanRuleMode.allRules &&
+            rc.ruleMode != SorobanRuleMode.directOnly,
       );
     } else {
       _problems = _generator.generateBatch(

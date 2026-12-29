@@ -51,15 +51,84 @@ class SorobanBackdrop extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Organic Hinoki wood texture modulated directly via GPU shader (no ColorFiltered).
-          Image.asset(
-            'assets/images/wood_texture.jpg',
-            fit: BoxFit.cover,
-            color: backingTint,
-            colorBlendMode: BlendMode.modulate,
-            filterQuality: FilterQuality.low,
-            gaplessPlayback: true,
-          ),
+          // Material-authentic backing finish:
+          // - Wood: Hinoki wood texture modulated directly via GPU shader.
+          // - Glass: Frosted translucent crystal sheen (zero wood grain).
+          // - Ceramic: Smooth matte-satin glazed porcelain (zero wood grain).
+          if (theme.materialCategory == MaterialCategory.wood)
+            Image.asset(
+              'assets/images/wood_texture.jpg',
+              fit: BoxFit.cover,
+              color: backingTint,
+              colorBlendMode: BlendMode.modulate,
+              filterQuality: FilterQuality.low,
+              gaplessPlayback: true,
+            )
+          else if (theme.materialCategory == MaterialCategory.glass) ...[
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color.lerp(theme.boardBackingTop, Colors.white, 0.22)!,
+                    theme.boardBackingTop,
+                    theme.boardBackingBottom,
+                  ],
+                  stops: const [0.0, 0.48, 1.0],
+                ),
+              ),
+            ),
+            // Diagonal crystalline specular reflection sweep.
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: const Alignment(-1.0, -0.85),
+                  end: const Alignment(0.85, 1.0),
+                  colors: [
+                    Colors.white.withValues(alpha: 0.24),
+                    Colors.white.withValues(alpha: 0.04),
+                    Colors.white.withValues(alpha: 0.16),
+                    Colors.transparent,
+                  ],
+                  stops: const [0.0, 0.34, 0.56, 0.78],
+                ),
+              ),
+            ),
+            // Crisp frosted inner rim highlight.
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.36),
+                  width: compact ? 1.0 : 1.6,
+                ),
+              ),
+            ),
+          ] else ...[
+            // Glazed satin ceramic porcelain finish.
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0.0, -0.35),
+                  radius: 1.25,
+                  colors: [
+                    Color.lerp(theme.boardBackingTop, Colors.white, 0.14)!,
+                    theme.boardBackingTop,
+                    Color.lerp(theme.boardBackingBottom, Colors.black, 0.06)!,
+                  ],
+                  stops: const [0.0, 0.55, 1.0],
+                ),
+              ),
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.22),
+                  width: compact ? 0.8 : 1.2,
+                ),
+              ),
+            ),
+          ],
           // Recessed inner bevel vignette.
           DecoratedBox(
             decoration: BoxDecoration(

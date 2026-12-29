@@ -50,6 +50,12 @@ class SorobanThemeData {
     this.neonActiveCore = false,
     this.woodGrainOpacity = 0.16,
     this.kidsEarthPalette,
+    this.numberTextColor,
+    this.zeroDigitColor,
+    this.placeLabelColor,
+    this.unitLabelColor,
+    this.boardSurfaceColor,
+    this.customBeadShape,
   });
 
   final String id;
@@ -83,7 +89,26 @@ class SorobanThemeData {
   final double woodGrainOpacity;
   final List<Color>? kidsEarthPalette;
 
+  /// Optional per-board customizable text & outer surface colors (never mutate
+  /// the global Material app theme).
+  final Color? numberTextColor;
+  final Color? zeroDigitColor;
+  final Color? placeLabelColor;
+  final Color? unitLabelColor;
+  final Color? boardSurfaceColor;
+
+  /// Optional saved bead shape persisted with a custom Studio design.
+  final BeadShape? customBeadShape;
+
   bool get isDark => brightness == Brightness.dark;
+
+  Color get effectiveNumberTextColor => numberTextColor ?? primary;
+  Color get effectiveZeroDigitColor =>
+      zeroDigitColor ?? (isDark ? Colors.white38 : Colors.black38);
+  Color get effectivePlaceLabelColor =>
+      placeLabelColor ?? (isDark ? Colors.white60 : Colors.black54);
+  Color get effectiveUnitLabelColor => unitLabelColor ?? primary;
+  Color get effectiveBoardSurfaceColor => boardSurfaceColor ?? scaffoldBg;
 
   Color get inactiveHeavenTint => heavenBeadTop;
 
@@ -132,11 +157,24 @@ class SorobanThemeData {
         'beadBorder': beadBorder.toARGB32(),
         'activeGlow': activeGlow.toARGB32(),
         'neonActiveCore': neonActiveCore,
+        if (numberTextColor != null)
+          'numberTextColor': numberTextColor!.toARGB32(),
+        if (zeroDigitColor != null)
+          'zeroDigitColor': zeroDigitColor!.toARGB32(),
+        if (placeLabelColor != null)
+          'placeLabelColor': placeLabelColor!.toARGB32(),
+        if (unitLabelColor != null)
+          'unitLabelColor': unitLabelColor!.toARGB32(),
+        if (boardSurfaceColor != null)
+          'boardSurfaceColor': boardSurfaceColor!.toARGB32(),
+        if (customBeadShape != null) 'customBeadShape': customBeadShape!.name,
       };
 
   factory SorobanThemeData.fromJson(Map<String, dynamic> json) {
     Color c(String key, int fallback) =>
         Color((json[key] as num?)?.toInt() ?? fallback);
+    Color? cOpt(String key) =>
+        json[key] is num ? Color((json[key] as num).toInt()) : null;
     final matName = json['materialCategory'] as String?;
     final mat = MaterialCategory.values.firstWhere(
       (e) => e.name == matName,
@@ -173,6 +211,14 @@ class SorobanThemeData {
       beadBorder: c('beadBorder', 0xFF3B200B),
       activeGlow: c('activeGlow', 0xFFF5B63B),
       neonActiveCore: (json['neonActiveCore'] as bool?) ?? false,
+      numberTextColor: cOpt('numberTextColor'),
+      zeroDigitColor: cOpt('zeroDigitColor'),
+      placeLabelColor: cOpt('placeLabelColor'),
+      unitLabelColor: cOpt('unitLabelColor'),
+      boardSurfaceColor: cOpt('boardSurfaceColor'),
+      customBeadShape: json['customBeadShape'] is String
+          ? beadShapeFromName(json['customBeadShape'] as String)
+          : null,
     );
   }
 

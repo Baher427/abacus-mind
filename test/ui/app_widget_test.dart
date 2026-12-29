@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:simple_soroban/app/app.dart';
-import 'package:simple_soroban/core/engine/soroban_board.dart';
-import 'package:simple_soroban/core/engine/soroban_problem_generator.dart';
-import 'package:simple_soroban/core/persistence/app_storage.dart';
-import 'package:simple_soroban/core/theme/bead_shape.dart';
-import 'package:simple_soroban/features/board/soroban_widget.dart';
-import 'package:simple_soroban/features/challenge/challenge_play_screen.dart';
-import 'package:simple_soroban/features/themes/live_theme_stage.dart';
-import 'package:simple_soroban/shared/widgets/orientation_guard.dart';
-import 'package:simple_soroban/state/app_controller.dart';
+import 'package:abacus_mind/app/app.dart';
+import 'package:abacus_mind/core/engine/soroban_board.dart';
+import 'package:abacus_mind/core/engine/soroban_problem_generator.dart';
+import 'package:abacus_mind/core/persistence/app_storage.dart';
+import 'package:abacus_mind/core/theme/bead_shape.dart';
+import 'package:abacus_mind/features/board/soroban_widget.dart';
+import 'package:abacus_mind/features/challenge/challenge_play_screen.dart';
+import 'package:abacus_mind/features/themes/live_theme_stage.dart';
+import 'package:abacus_mind/shared/widgets/orientation_guard.dart';
+import 'package:abacus_mind/state/app_controller.dart';
 
 Future<AppController> _createController() async {
   SharedPreferences.setMockInitialValues({});
@@ -117,7 +117,7 @@ void main() {
     });
 
     final controller = await _createController();
-    await tester.pumpWidget(SimpleSorobanApp(controller: controller));
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
     expect(controller.settings.questionSide, QuestionSide.left);
@@ -166,7 +166,7 @@ void main() {
     });
 
     final controller = await _createController();
-    await tester.pumpWidget(SimpleSorobanApp(controller: controller));
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
@@ -238,7 +238,7 @@ void main() {
     });
 
     final controller = await _createController();
-    await tester.pumpWidget(SimpleSorobanApp(controller: controller));
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
@@ -313,7 +313,7 @@ void main() {
     });
 
     final controller = await _createController();
-    await tester.pumpWidget(SimpleSorobanApp(controller: controller));
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
     // 4-tab bottom bar exists, Customize & Progress removed from Home.
@@ -331,6 +331,13 @@ void main() {
 
     // Navigate to Settings tab -> open Themes.
     await tester.tap(find.byKey(const Key('bottom_nav_settings')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('settings_themes_row')),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.byKey(const Key('settings_themes_row')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings_themes_row')));
     await tester.pumpAndSettle();
@@ -434,10 +441,17 @@ void main() {
         ),
       ),
     );
-    await tester.pumpWidget(SimpleSorobanApp(controller: controller));
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('bottom_nav_flash')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('start_flash_button')),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.byKey(const Key('start_flash_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('start_flash_button')));
     await tester.pump();
@@ -469,7 +483,7 @@ void main() {
     });
 
     final controller = await _createController();
-    await tester.pumpWidget(SimpleSorobanApp(controller: controller));
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
@@ -511,10 +525,17 @@ void main() {
     });
 
     final controller = await _createController();
-    await tester.pumpWidget(SimpleSorobanApp(controller: controller));
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('bottom_nav_settings')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('settings_themes_row')),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.byKey(const Key('settings_themes_row')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings_themes_row')));
     await tester.pumpAndSettle();
@@ -531,10 +552,10 @@ void main() {
     await tester.tap(find.byKey(const Key('pro_picker_confirm')));
     await tester.pumpAndSettle();
 
-    // Add first sticker from All/Mixed (hc_1)
+    // Add first sticker from All/Mixed (ca_1)
     await tester.tap(find.byKey(const Key('studio_add_sticker_button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('picker_sticker_hc_1')));
+    await tester.tap(find.byKey(const Key('picker_sticker_ca_1')));
     await tester.pumpAndSettle();
 
     // Undo removes sticker; Redo brings it back!
@@ -571,7 +592,7 @@ void main() {
     await controller.updateSettings(
       controller.settings.copyWith(confirmAnswerWithButton: true),
     );
-    await tester.pumpWidget(SimpleSorobanApp(controller: controller));
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
     // Open a 1-question Challenge directly via Navigator
@@ -614,10 +635,17 @@ void main() {
     });
 
     final controller = await _createController();
-    await tester.pumpWidget(SimpleSorobanApp(controller: controller));
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('bottom_nav_settings')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('settings_themes_row')),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.byKey(const Key('settings_themes_row')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings_themes_row')));
     await tester.pumpAndSettle();
@@ -659,7 +687,7 @@ void main() {
     });
 
     final controller = await _createController();
-    await tester.pumpWidget(SimpleSorobanApp(controller: controller));
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
@@ -779,7 +807,7 @@ void main() {
     });
 
     final controller = await _createController();
-    await tester.pumpWidget(SimpleSorobanApp(controller: controller));
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
     // Settings has NO number-reading / TTS switch

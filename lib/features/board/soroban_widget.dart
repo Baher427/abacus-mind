@@ -500,10 +500,8 @@ class _SorobanWidgetState extends State<SorobanWidget> {
                                 fontWeight:
                                     isUnit ? FontWeight.w800 : FontWeight.w600,
                                 color: isUnit
-                                    ? theme.primary
-                                    : theme.isDark
-                                        ? Colors.white60
-                                        : Colors.black54,
+                                    ? theme.effectiveUnitLabelColor
+                                    : theme.effectivePlaceLabelColor,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.visible,
@@ -586,10 +584,8 @@ class _SorobanWidgetState extends State<SorobanWidget> {
                                   fontSize: rodW < 30 ? 10.5 : 12.5,
                                   fontWeight: FontWeight.w800,
                                   color: digit == 0
-                                      ? (theme.isDark
-                                          ? Colors.white38
-                                          : Colors.black38)
-                                      : theme.primary,
+                                      ? theme.effectiveZeroDigitColor
+                                      : theme.effectiveNumberTextColor,
                                 ),
                               ),
                             ),

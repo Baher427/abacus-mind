@@ -2,18 +2,17 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:simple_soroban/core/persistence/app_storage.dart';
-import 'package:simple_soroban/core/theme/bead_shape.dart';
-import 'package:simple_soroban/core/theme/stickers_catalog.dart';
-import 'package:simple_soroban/features/board/soroban_widget.dart';
-import 'package:simple_soroban/features/themes/abacus_studio_screen.dart';
-import 'package:simple_soroban/features/themes/themes_screen.dart';
-import 'package:simple_soroban/l10n/app_localizations.dart';
-import 'package:simple_soroban/shared/widgets/app_scope.dart';
-import 'package:simple_soroban/state/app_controller.dart';
+import 'package:abacus_mind/app/app.dart';
+import 'package:abacus_mind/core/engine/soroban_rule_engine.dart';
+import 'package:abacus_mind/core/persistence/app_storage.dart';
+import 'package:abacus_mind/core/theme/soroban_theme.dart';
+import 'package:abacus_mind/features/board/soroban_widget.dart';
+import 'package:abacus_mind/features/challenge/challenge_setup_screen.dart';
+import 'package:abacus_mind/features/flash_anzan/flash_play_screen.dart';
+import 'package:abacus_mind/features/themes/abacus_studio_screen.dart';
+import 'package:abacus_mind/state/app_controller.dart';
 
 const _materialFontDir =
     r'C:\Users\berob\develop\flutter\bin\cache\artifacts\material_fonts';
@@ -27,6 +26,7 @@ Future<void> _loadRealFonts() async {
     return ByteData.view(bytes.buffer);
   }
 
+  // Use Segoe UI / Segoe UI Bold so Arabic & Latin render crisply in goldens.
   final roboto = FontLoader('Roboto')
     ..addFont(readAbs('$_winFontDir\\segoeui.ttf'))
     ..addFont(readAbs('$_winFontDir\\segoeuib.ttf'));
@@ -53,66 +53,46 @@ Future<void> _precacheVisibleImages(WidgetTester tester) async {
     }
   });
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 50));
+  await tester.pump(const Duration(milliseconds: 60));
 }
 
-Future<AppController> _createSeededController({
+Future<AppController> _createController({
+  AppThemeMode themeMode = AppThemeMode.light,
+  int accentColorValue = 0xFF3F51B5,
   String themeId = 'wood_unshu_tsuge',
   BeadShape beadShape = BeadShape.biconical,
-  String localeCode = 'en',
-  List<PlacedSticker> placed = const [],
+  String localeCode = 'ar',
+  double beadVolume = 0.90,
+  double flashVolume = 0.85,
+  double hapticIntensity = 0.70,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final storage = await AppStorage.create();
   final controller = AppController(storage);
   await controller.updateSettings(
     controller.settings.copyWith(
+      appThemeMode: themeMode,
+      appAccentColorValue: accentColorValue,
       themeId: themeId,
       beadShape: beadShape,
       localeCode: localeCode,
+      beadVolume: beadVolume,
+      flashVolume: flashVolume,
+      hapticIntensity: hapticIntensity,
       questionSide: QuestionSide.left,
       rodCount: 9,
-      placedStickers: placed,
     ),
   );
   return controller;
 }
 
-Widget _wrapScreen(AppController controller, Widget home) {
-  return AppScope(
-    controller: controller,
-    child: AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) => MaterialApp(
-        title: 'Simple Soroban',
-        debugShowCheckedModeBanner: false,
-        locale: Locale(controller.settings.localeCode),
-        supportedLocales: const [
-          Locale('en'),
-          Locale('ar'),
-          Locale('fr'),
-          Locale('de'),
-        ],
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        theme: controller.activeTheme.toMaterialTheme(),
-        home: home,
-      ),
-    ),
-  );
-}
-
 void main() {
   setUpAll(() async {
     await _loadRealFonts();
-    await Directory(r'..\..\reports\screenshots\v15').create(recursive: true);
+    await Directory(r'..\..\reports\screenshots\v16').create(recursive: true);
   });
 
-  testWidgets('v15_01_stickers_3d_all_mixed', (tester) async {
+  testWidgets('v16_01_settings_theme_language_ar', (tester) async {
     tester.view.physicalSize = const Size(824, 1830);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() {
@@ -120,23 +100,27 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    final controller = await _createSeededController(localeCode: 'ar');
-    await tester.pumpWidget(
-      _wrapScreen(controller, const ThemesScreen(initialTabIndex: 3)),
+    final controller = await _createController(
+      themeMode: AppThemeMode.dark,
+      accentColorValue: 0xFF00796B,
+      themeId: 'wood_unshu_tsuge',
+      localeCode: 'ar',
     );
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
-    await _precacheVisibleImages(tester);
+
+    await tester.tap(find.byKey(const Key('bottom_nav_settings')));
     await tester.pumpAndSettle();
 
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile(
-        '../../reports/screenshots/v15/v15_01_stickers_3d_all_mixed.png',
+        '../../reports/screenshots/v16/v16_01_settings_theme_language_ar.png',
       ),
     );
   });
 
-  testWidgets('v15_02_stickers_3d_heroes_cartoon', (tester) async {
+  testWidgets('v16_02_settings_audio_haptics_ar', (tester) async {
     tester.view.physicalSize = const Size(824, 1830);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() {
@@ -144,28 +128,38 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    final controller = await _createSeededController(localeCode: 'en');
-    await tester.pumpWidget(
-      _wrapScreen(controller, const ThemesScreen(initialTabIndex: 3)),
+    final controller = await _createController(
+      themeMode: AppThemeMode.light,
+      accentColorValue: 0xFF3F51B5,
+      localeCode: 'ar',
+      beadVolume: 0.75,
+      flashVolume: 0.85,
+      hapticIntensity: 0.70,
     );
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
-    final hcChip = find.byKey(const Key('gallery_cat_heroesCartoon'));
-    await tester.ensureVisible(hcChip);
+
+    await tester.tap(find.byKey(const Key('bottom_nav_settings')));
     await tester.pumpAndSettle();
-    await tester.tap(hcChip);
-    await tester.pumpAndSettle();
-    await _precacheVisibleImages(tester);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('settings_haptic_intensity_slider')),
+      260,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(
+      find.byKey(const Key('settings_haptic_intensity_slider')),
+    );
     await tester.pumpAndSettle();
 
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile(
-        '../../reports/screenshots/v15/v15_02_stickers_3d_heroes_cartoon.png',
+        '../../reports/screenshots/v16/v16_02_settings_audio_haptics_ar.png',
       ),
     );
   });
 
-  testWidgets('v15_03_stickers_3d_math_abacus', (tester) async {
+  testWidgets('v16_03_flash_setup_7colors_audio_ar', (tester) async {
     tester.view.physicalSize = const Size(824, 1830);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() {
@@ -173,28 +167,38 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    final controller = await _createSeededController(localeCode: 'ar');
-    await tester.pumpWidget(
-      _wrapScreen(controller, const ThemesScreen(initialTabIndex: 3)),
+    final controller = await _createController(localeCode: 'ar');
+    await controller.updateFlashConfig(
+      controller.flashConfig.copyWith(
+        colorPreset: FlashColorPreset.turquoise,
+        animationStyle: FlashAnimationStyle.fadeScale,
+        soundProfile: FlashSoundProfile.zenMarimba,
+      ),
     );
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
-    final mathChip = find.byKey(const Key('gallery_cat_mathBrain'));
-    await tester.ensureVisible(mathChip);
+
+    await tester.tap(find.byKey(const Key('bottom_nav_flash')));
     await tester.pumpAndSettle();
-    await tester.tap(mathChip);
-    await tester.pumpAndSettle();
-    await _precacheVisibleImages(tester);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('flash_cue_sounds_toggle')),
+      280,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(
+      find.byKey(const Key('flash_color_preview_box')),
+    );
     await tester.pumpAndSettle();
 
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile(
-        '../../reports/screenshots/v15/v15_03_stickers_3d_math_abacus.png',
+        '../../reports/screenshots/v16/v16_03_flash_setup_7colors_audio_ar.png',
       ),
     );
   });
 
-  testWidgets('v15_04_stickers_3d_animals_sweets', (tester) async {
+  testWidgets('v16_04_flash_play_charcoal_anim_ar', (tester) async {
     tester.view.physicalSize = const Size(824, 1830);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() {
@@ -202,83 +206,62 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    final controller = await _createSeededController(localeCode: 'en');
-    await tester.pumpWidget(
-      _wrapScreen(controller, const ThemesScreen(initialTabIndex: 3)),
-    );
-    await tester.pumpAndSettle();
-    final animalChip = find.byKey(const Key('gallery_cat_animals'));
-    await tester.ensureVisible(animalChip);
-    await tester.pumpAndSettle();
-    await tester.tap(animalChip);
-    await tester.pumpAndSettle();
-    await _precacheVisibleImages(tester);
+    final controller = await _createController(localeCode: 'ar');
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile(
-        '../../reports/screenshots/v15/v15_04_stickers_3d_animals_sweets.png',
-      ),
-    );
-  });
-
-  testWidgets('v15_05_studio_portrait_3d_layers', (tester) async {
-    tester.view.physicalSize = const Size(824, 1830);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
-
-    final controller = await _createSeededController(
-      themeId: 'ceramic_cobalt',
-      beadShape: BeadShape.modernCeramic,
-      placed: const [
-        PlacedSticker(
-          instanceId: 's1',
-          stickerId: 'hc_1',
-          x: 0.19,
-          y: 0.36,
-          scale: 1.08,
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.push(
+      MaterialPageRoute(
+        builder: (_) => const FlashPlayScreen(
+          initialConfig: FlashSessionConfig(
+            colorPreset: FlashColorPreset.charcoal,
+            animationStyle: FlashAnimationStyle.fadeScale,
+            speedMs: 600,
+            ruleConfig: SorobanRuleConfig(digits: 2, rowCount: 5),
+          ),
         ),
-        PlacedSticker(
-          instanceId: 's2',
-          stickerId: 'math_1',
-          x: 0.44,
-          y: 0.64,
-          scale: 1.05,
-        ),
-        PlacedSticker(
-          instanceId: 's3',
-          stickerId: 'animal_1',
-          x: 0.66,
-          y: 0.36,
-          scale: 1.04,
-        ),
-        PlacedSticker(
-          instanceId: 's4',
-          stickerId: 'mot_2',
-          x: 0.84,
-          y: 0.62,
-          scale: 1.05,
-        ),
-      ],
+      ),
     );
-    await tester.pumpWidget(_wrapScreen(controller, const AbacusStudioScreen()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 1700));
+    await tester.pump(const Duration(milliseconds: 220));
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        '../../reports/screenshots/v16/v16_04_flash_play_charcoal_anim_ar.png',
+      ),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('v16_05_challenge_setup_clean_ar', (tester) async {
+    tester.view.physicalSize = const Size(824, 1830);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final controller = await _createController(localeCode: 'ar');
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
-    await _precacheVisibleImages(tester);
+
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.push(MaterialPageRoute(builder: (_) => const ChallengeSetupScreen()));
     await tester.pumpAndSettle();
 
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile(
-        '../../reports/screenshots/v15/v15_05_studio_portrait_3d_layers.png',
+        '../../reports/screenshots/v16/v16_05_challenge_setup_clean_ar.png',
       ),
     );
   });
 
-  testWidgets('v15_06_studio_landscape_3d_layers', (tester) async {
+  testWidgets('v16_06_studio_beamdot_text_glass_ar', (tester) async {
     tester.view.physicalSize = const Size(1830, 824);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() {
@@ -286,41 +269,27 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    final controller = await _createSeededController(
-      themeId: 'ceramic_cobalt',
-      beadShape: BeadShape.modernCeramic,
-      placed: const [
-        PlacedSticker(
-          instanceId: 's1',
-          stickerId: 'hc_1',
-          x: 0.19,
-          y: 0.36,
-          scale: 1.08,
-        ),
-        PlacedSticker(
-          instanceId: 's2',
-          stickerId: 'math_1',
-          x: 0.44,
-          y: 0.64,
-          scale: 1.05,
-        ),
-        PlacedSticker(
-          instanceId: 's3',
-          stickerId: 'animal_1',
-          x: 0.66,
-          y: 0.36,
-          scale: 1.04,
-        ),
-        PlacedSticker(
-          instanceId: 's4',
-          stickerId: 'mot_2',
-          x: 0.84,
-          y: 0.62,
-          scale: 1.05,
-        ),
-      ],
+    final controller = await _createController(
+      themeId: 'glass_sapphire',
+      beadShape: BeadShape.glassCrystal,
+      localeCode: 'ar',
     );
-    await tester.pumpWidget(_wrapScreen(controller, const AbacusStudioScreen()));
+    final customGlass = controller.activeTheme.toJson();
+    customGlass['unitDotColor'] = 0xFF00E5FF;
+    customGlass['numberTextColor'] = 0xFF2DD4BF;
+    customGlass['placeLabelColor'] = 0xFF93C5FD;
+    customGlass['boardSurfaceColor'] = 0xFF0F172A;
+    final seededTheme = SorobanThemeData.fromJson(customGlass);
+
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.push(
+      MaterialPageRoute(
+        builder: (_) => AbacusStudioScreen(editingTheme: seededTheme),
+      ),
+    );
     await tester.pumpAndSettle();
     await _precacheVisibleImages(tester);
     await tester.pumpAndSettle();
@@ -328,7 +297,35 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile(
-        '../../reports/screenshots/v15/v15_06_studio_landscape_3d_layers.png',
+        '../../reports/screenshots/v16/v16_06_studio_beamdot_text_glass_ar.png',
+      ),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('v16_07_home_exit_dialog_ar', (tester) async {
+    tester.view.physicalSize = const Size(824, 1830);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final controller = await _createController(
+      themeMode: AppThemeMode.light,
+      accentColorValue: 0xFF00796B,
+      localeCode: 'ar',
+    );
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        '../../reports/screenshots/v16/v16_07_home_exit_dialog_ar.png',
       ),
     );
   });

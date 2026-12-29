@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/responsive.dart';
+import '../../shared/widgets/soroban_logo.dart';
 
 /// Localized reference guide explaining Soroban anatomy and complement rules.
 class InfoScreen extends StatelessWidget {
@@ -19,6 +20,69 @@ class InfoScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: const Color(0xFF161E26),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: const Color(0x55E5B869),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const AbacusMindLogo(size: 72),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.appTitle,
+                          style: const TextStyle(
+                            color: Color(0xFFF6E7C8),
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          l10n.appSubtitle,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.78),
+                            fontSize: 12.5,
+                            height: 1.3,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0x224ECDC4),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: const Color(0x664ECDC4),
+                            ),
+                          ),
+                          child: const Text(
+                            'v1.0.0',
+                            style: TextStyle(
+                              color: Color(0xFF4ECDC4),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
             Card(
               margin: EdgeInsets.zero,
               child: Padding(

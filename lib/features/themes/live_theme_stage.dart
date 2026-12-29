@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/engine/soroban_board.dart';
 import '../../core/theme/soroban_theme.dart';
+import '../../shared/widgets/app_scope.dart';
 import '../board/soroban_widget.dart';
 
 /// Unified preview board state shared across ALL theme tabs, Custom Studio,
@@ -149,6 +150,16 @@ class _LiveThemeStageState extends State<LiveThemeStage> {
                   compact: true,
                   showPlaceValues: false,
                   showRodDigits: false,
+                  placedStickersOverride:
+                      AppScope.of(context).settings.placedStickers,
+                  stickerIdOverride:
+                      AppScope.of(context).settings.placedStickers.isEmpty
+                          ? AppScope.of(context).settings.activeStickerId
+                          : null,
+                  stickerPlacementOverride:
+                      AppScope.of(context).settings.stickerPlacement,
+                  stickerOpacityOverride:
+                      AppScope.of(context).settings.stickerOpacity,
                   onBeadMovedDirection: widget.onBeadMovedDirection,
                   onBoardChanged: (next) => setState(() => _board = next),
                   maxHeight: 158,

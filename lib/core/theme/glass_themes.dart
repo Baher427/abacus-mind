@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'bead_shape.dart';
 import 'soroban_theme.dart';
 
 /// **10** translucent crystal glass Soroban themes sorted harmoniously along

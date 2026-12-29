@@ -287,8 +287,15 @@ class _FreeModeScreenState extends State<FreeModeScreen> {
             ? {currentStep.rodIndex}
             : const <int>{};
 
-    return LandscapeGuard(
-      child: Scaffold(
+    return PopScope(
+      canPop: !_rodMenuOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _rodMenuOpen) {
+          setState(() => _rodMenuOpen = false);
+        }
+      },
+      child: LandscapeGuard(
+        child: Scaffold(
         body: SafeArea(
           child: Stack(
             children: [
@@ -632,6 +639,7 @@ class _FreeModeScreenState extends State<FreeModeScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

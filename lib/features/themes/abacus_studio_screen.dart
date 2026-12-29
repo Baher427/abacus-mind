@@ -26,12 +26,18 @@ class _StudioSnapshot {
     required this.backingTop,
     required this.backingBottom,
     required this.beamColor,
+    required this.unitDotColor,
     required this.rodColor,
     required this.heavenOff,
     required this.earthOff,
     required this.heavenOn,
     required this.earthOn,
     required this.touchColor,
+    required this.numberTextColor,
+    required this.zeroDigitColor,
+    required this.placeLabelColor,
+    required this.unitLabelColor,
+    required this.boardSurfaceColor,
     required this.stickers,
   });
 
@@ -43,12 +49,18 @@ class _StudioSnapshot {
   final Color backingTop;
   final Color backingBottom;
   final Color beamColor;
+  final Color unitDotColor;
   final Color rodColor;
   final Color heavenOff;
   final Color earthOff;
   final Color heavenOn;
   final Color earthOn;
   final Color touchColor;
+  final Color numberTextColor;
+  final Color zeroDigitColor;
+  final Color placeLabelColor;
+  final Color unitLabelColor;
+  final Color boardSurfaceColor;
   final List<PlacedSticker> stickers;
 }
 
@@ -100,16 +112,23 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
   late Color _backingTop;
   late Color _backingBottom;
   late Color _beamColor;
+  late Color _unitDotColor;
   late Color _rodColor;
   late Color _heavenOff;
   late Color _earthOff;
   late Color _heavenOn;
   late Color _earthOn;
   late Color _touchColor;
+  late Color _numberTextColor;
+  late Color _zeroDigitColor;
+  late Color _placeLabelColor;
+  late Color _unitLabelColor;
+  late Color _boardSurfaceColor;
 
   List<PlacedSticker> _stickers = [];
   String? _selectedInstanceId;
   bool _seeded = false;
+  bool _isDirty = false;
   bool? _forcedLandscape;
 
   final List<_StudioSnapshot> _undoStack = [];
@@ -163,12 +182,18 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
       _backingTop = src.boardBackingTop;
       _backingBottom = src.boardBackingBottom;
       _beamColor = src.beamColor;
+      _unitDotColor = src.unitDotColor;
       _rodColor = src.rodColor;
       _heavenOff = src.heavenBeadTop;
       _earthOff = src.earthBeadTop;
       _heavenOn = src.activeHeavenBead;
       _earthOn = src.activeEarthBead;
       _touchColor = src.touchBeadColor;
+      _numberTextColor = src.effectiveNumberTextColor;
+      _zeroDigitColor = src.effectiveZeroDigitColor;
+      _placeLabelColor = src.effectivePlaceLabelColor;
+      _unitLabelColor = src.effectiveUnitLabelColor;
+      _boardSurfaceColor = src.effectiveBoardSurfaceColor;
       _stickers = List<PlacedSticker>.from(controller.settings.placedStickers);
       if (_stickers.isNotEmpty) {
         _selectedInstanceId = _stickers.last.instanceId;
@@ -196,12 +221,18 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
         backingTop: _backingTop,
         backingBottom: _backingBottom,
         beamColor: _beamColor,
+        unitDotColor: _unitDotColor,
         rodColor: _rodColor,
         heavenOff: _heavenOff,
         earthOff: _earthOff,
         heavenOn: _heavenOn,
         earthOn: _earthOn,
         touchColor: _touchColor,
+        numberTextColor: _numberTextColor,
+        zeroDigitColor: _zeroDigitColor,
+        placeLabelColor: _placeLabelColor,
+        unitLabelColor: _unitLabelColor,
+        boardSurfaceColor: _boardSurfaceColor,
         stickers: List<PlacedSticker>.from(_stickers),
       );
 
@@ -215,12 +246,18 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
       _backingTop = s.backingTop;
       _backingBottom = s.backingBottom;
       _beamColor = s.beamColor;
+      _unitDotColor = s.unitDotColor;
       _rodColor = s.rodColor;
       _heavenOff = s.heavenOff;
       _earthOff = s.earthOff;
       _heavenOn = s.heavenOn;
       _earthOn = s.earthOn;
       _touchColor = s.touchColor;
+      _numberTextColor = s.numberTextColor;
+      _zeroDigitColor = s.zeroDigitColor;
+      _placeLabelColor = s.placeLabelColor;
+      _unitLabelColor = s.unitLabelColor;
+      _boardSurfaceColor = s.boardSurfaceColor;
       _stickers = List<PlacedSticker>.from(s.stickers);
       if (_selectedInstanceId == null ||
           !_stickers.any((e) => e.instanceId == _selectedInstanceId)) {
@@ -233,6 +270,7 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
     _undoStack.add(_captureSnapshot());
     if (_undoStack.length > 35) _undoStack.removeAt(0);
     _redoStack.clear();
+    _isDirty = true;
   }
 
   void _undo() {
@@ -260,6 +298,12 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
         'frameOuter' => _frameOuter,
         'frameInner' => _frameInner,
         'beam' => _beamColor,
+        'unitDot' => _unitDotColor,
+        'numberText' => _numberTextColor,
+        'zeroDigit' => _zeroDigitColor,
+        'placeLabel' => _placeLabelColor,
+        'unitLabel' => _unitLabelColor,
+        'boardSurface' => _boardSurfaceColor,
         _ => _rodColor,
       };
 
@@ -287,6 +331,18 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
           _frameInner = c;
         case 'beam':
           _beamColor = c;
+        case 'unitDot':
+          _unitDotColor = c;
+        case 'numberText':
+          _numberTextColor = c;
+        case 'zeroDigit':
+          _zeroDigitColor = c;
+        case 'placeLabel':
+          _placeLabelColor = c;
+        case 'unitLabel':
+          _unitLabelColor = c;
+        case 'boardSurface':
+          _boardSurfaceColor = c;
         default:
           _rodColor = c;
       }
@@ -303,10 +359,11 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
       subtitle: 'Pro Studio Design',
       materialCategory: _material,
       defaultBeadShape: _beadShape,
+      customBeadShape: _beadShape,
       brightness: _isDark ? Brightness.dark : Brightness.light,
       primary: _heavenOn,
       secondary: _earthOn,
-      scaffoldBg: _isDark ? const Color(0xFF101318) : const Color(0xFFF6F4F0),
+      scaffoldBg: _boardSurfaceColor,
       surfaceColor: _isDark ? const Color(0xFF1A1F28) : Colors.white,
       boardBackingTop: _backingTop,
       boardBackingBottom: _backingBottom,
@@ -314,7 +371,7 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
       frameInner: _frameInner,
       beamColor: _beamColor,
       beamHighlight: Color.lerp(_beamColor, Colors.white, 0.28)!,
-      unitDotColor: _isDark ? _heavenOn : Colors.white,
+      unitDotColor: _unitDotColor,
       rodColor: _rodColor,
       heavenBeadTop: _heavenOff,
       heavenBeadBottom: Color.lerp(_heavenOff, Colors.black, 0.30)!,
@@ -326,6 +383,11 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
       beadBorder: Color.lerp(_frameOuter, Colors.black, 0.25)!,
       activeGlow: _heavenOn,
       neonActiveCore: _material == MaterialCategory.glass,
+      numberTextColor: _numberTextColor,
+      zeroDigitColor: _zeroDigitColor,
+      placeLabelColor: _placeLabelColor,
+      unitLabelColor: _unitLabelColor,
+      boardSurfaceColor: _boardSurfaceColor,
     );
   }
 
@@ -542,11 +604,49 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
     await controller.saveCustomTheme(built, activate: true);
     await controller.setBeadShape(_beadShape);
     await controller.setPlacedStickers(_stickers);
-    setState(() => _editingId = built.id);
+    setState(() {
+      _editingId = built.id;
+      _isDirty = false;
+    });
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l10n.studioSavedToast)),
       );
+    }
+  }
+
+  Future<void> _confirmDiscardAndClose() async {
+    if (!_isDirty) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    final l10n = AppLocalizations.of(context)!;
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text(
+          l10n.studioUnsavedTitle,
+          style: const TextStyle(color: Colors.white),
+        ),
+        content: Text(
+          l10n.studioUnsavedBody,
+          style: const TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.studioDiscardAction),
+          ),
+        ],
+      ),
+    );
+    if (discard == true && mounted) {
+      Navigator.of(context).pop();
     }
   }
 
@@ -635,7 +735,13 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
         ('frameOuter', l10n.studioFrameOuter),
         ('frameInner', l10n.studioFrameInner),
         ('beam', l10n.studioBeam),
+        ('unitDot', l10n.studioBeamDot),
         ('rods', l10n.studioRods),
+        ('numberText', l10n.studioNumberText),
+        ('zeroDigit', l10n.studioZeroDigit),
+        ('placeLabel', l10n.studioPlaceLabel),
+        ('unitLabel', l10n.studioUnitLabel),
+        ('boardSurface', l10n.studioBoardSurface),
       ];
 
   @override
@@ -645,15 +751,22 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
     final size = MediaQuery.sizeOf(context);
     final isLandscape = size.width >= 600 || size.width > size.height;
 
-    return Theme(
-      data: ThemeData.dark(useMaterial3: true).copyWith(
-        scaffoldBackgroundColor: _bg,
-        colorScheme: const ColorScheme.dark(
-          primary: _accent,
-          surface: _panel,
+    return PopScope(
+      canPop: !_isDirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _confirmDiscardAndClose();
+        }
+      },
+      child: Theme(
+        data: ThemeData.dark(useMaterial3: true).copyWith(
+          scaffoldBackgroundColor: _bg,
+          colorScheme: const ColorScheme.dark(
+            primary: _accent,
+            surface: _panel,
+          ),
         ),
-      ),
-      child: Scaffold(
+        child: Scaffold(
         backgroundColor: _bg,
         body: SafeArea(
           child: Column(
@@ -701,6 +814,7 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -720,7 +834,7 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             visualDensity: VisualDensity.compact,
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: _confirmDiscardAndClose,
             icon: const Icon(LucideIcons.x, color: Colors.white70, size: 19),
           ),
           IconButton(
@@ -1119,10 +1233,16 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
                           builder: (context, constraints) {
                             final canvasW = constraints.maxWidth;
                             final canvasH = constraints.maxHeight;
-                            final baseSize = (canvasH * 0.36).clamp(24.0, 74.0);
+                            // Exact frame padding used by SorobanWidget when compact: true.
+                            const framePad = 5.0;
+                            final innerW = (canvasW - framePad * 2).clamp(60.0, 1400.0);
+                            final innerH = (canvasH - framePad * 2).clamp(40.0, 420.0);
+                            final baseSize = (innerH * 0.36).clamp(20.0, 92.0);
                             return Stack(
                               fit: StackFit.expand,
                               children: [
+                                // Stickers render live INSIDE SorobanBackdrop strictly
+                                // BEHIND the rods, reckoning beam, unit dots, and beads!
                                 SorobanWidget(
                                   board: _unifiedBoard,
                                   theme: preview,
@@ -1132,71 +1252,73 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
                                   showRodDigits: false,
                                   interactive: false,
                                   maxHeight: canvasH < 96.0 ? 96.0 : canvasH,
-                                  placedStickersOverride: const [],
+                                  placedStickersOverride: _stickers,
                                 ),
-                                // Interactive draggable free-form kid-safe stickers
-                                for (final item in _stickers)
-                                  if (item.visible)
-                                    if (findStickerById(item.stickerId) case final st?)
-                                      Positioned(
-                                        left: (item.x * canvasW) -
-                                            (baseSize * item.scale) / 2,
-                                        top: (item.y * canvasH) -
-                                            (baseSize * item.scale) / 2,
-                                        width: baseSize * item.scale,
-                                        height: baseSize * item.scale,
-                                        child: GestureDetector(
-                                          key: Key('canvas_sticker_${item.instanceId}'),
-                                          onTap: () => setState(() {
-                                            _selectedInstanceId = item.instanceId;
-                                            _activeTool = _StudioTool.transform;
-                                          }),
-                                          onPanStart: (_) {
-                                            _recordHistory();
-                                            setState(() {
-                                              _selectedInstanceId = item.instanceId;
-                                              _activeTool = _StudioTool.transform;
-                                            });
-                                          },
-                                          onPanUpdate: (d) {
-                                            final nx = ((item.x * canvasW +
-                                                        d.delta.dx) /
-                                                    canvasW)
-                                                .clamp(0.06, 0.94);
-                                            final ny = ((item.y * canvasH +
-                                                        d.delta.dy) /
-                                                    canvasH)
-                                                .clamp(0.08, 0.92);
-                                            _updateSelected(
-                                              item.copyWith(x: nx, y: ny),
-                                            );
-                                          },
-                                          child: Container(
-                                            decoration: BoxDecoration(
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                              border: item.instanceId ==
-                                                      _selectedInstanceId
-                                                  ? Border.all(
-                                                      color: _accent,
-                                                      width: 1.8,
-                                                    )
-                                                  : null,
-                                            ),
-                                            child: Opacity(
-                                              opacity:
-                                                  item.opacity.clamp(0.20, 1.0),
-                                              child: Transform.rotate(
-                                                angle: item.rotation,
-                                                child: StickerPicture(
-                                                  sticker: st,
-                                                  fit: BoxFit.contain,
+                                // Transparent drag/select hit layer aligned 1:1 with the
+                                // inner Soroban playfield — NO StickerPicture drawn on top!
+                                Positioned.fill(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(framePad),
+                                    child: Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        for (final item in _stickers)
+                                          if (item.visible)
+                                            if (findStickerById(item.stickerId) != null)
+                                              Positioned(
+                                                left: (item.x * innerW) -
+                                                    (baseSize * item.scale) / 2,
+                                                top: (item.y * innerH) -
+                                                    (baseSize * item.scale) / 2,
+                                                width: baseSize * item.scale,
+                                                height: baseSize * item.scale,
+                                                child: GestureDetector(
+                                                  key: Key('canvas_sticker_${item.instanceId}'),
+                                                  behavior: HitTestBehavior.translucent,
+                                                  onTap: () => setState(() {
+                                                    _selectedInstanceId = item.instanceId;
+                                                    _activeTool = _StudioTool.transform;
+                                                  }),
+                                                  onPanStart: (_) {
+                                                    _recordHistory();
+                                                    setState(() {
+                                                      _selectedInstanceId = item.instanceId;
+                                                      _activeTool = _StudioTool.transform;
+                                                    });
+                                                  },
+                                                  onPanUpdate: (d) {
+                                                    final nx = ((item.x * innerW +
+                                                                d.delta.dx) /
+                                                            innerW)
+                                                        .clamp(0.06, 0.94);
+                                                    final ny = ((item.y * innerH +
+                                                                d.delta.dy) /
+                                                            innerH)
+                                                        .clamp(0.08, 0.92);
+                                                    _updateSelected(
+                                                      item.copyWith(x: nx, y: ny),
+                                                    );
+                                                  },
+                                                  child: DecoratedBox(
+                                                    decoration: BoxDecoration(
+                                                      borderRadius:
+                                                          BorderRadius.circular(10),
+                                                      border: item.instanceId ==
+                                                              _selectedInstanceId
+                                                          ? Border.all(
+                                                              color: _accent
+                                                                  .withValues(alpha: 0.85),
+                                                              width: 1.6,
+                                                            )
+                                                          : null,
+                                                    ),
+                                                  ),
                                                 ),
                                               ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ],
                             );
                           },
@@ -1559,16 +1681,32 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
           },
         ),
         const SizedBox(height: 12),
-        SwitchListTile.adaptive(
+        ListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text(
-            'Dark UI Surface',
-            style: TextStyle(color: Colors.white, fontSize: 13),
+          dense: true,
+          leading: const Icon(LucideIcons.palette, color: _accent, size: 18),
+          title: Text(
+            l10n.studioBoardSurface,
+            style: const TextStyle(color: Colors.white, fontSize: 13),
           ),
-          value: _isDark,
-          onChanged: (v) {
-            _recordHistory();
-            setState(() => _isDark = v);
+          subtitle: Text(
+            l10n.studioBoardSurfaceNote,
+            style: const TextStyle(color: Colors.white54, fontSize: 11),
+          ),
+          trailing: Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: _boardSurfaceColor,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white54, width: 1.2),
+            ),
+          ),
+          onTap: () {
+            setState(() {
+              _selectedSlot = 'boardSurface';
+              _activeTool = _StudioTool.color;
+            });
           },
         ),
       ],

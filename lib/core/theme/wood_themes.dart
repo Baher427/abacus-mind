@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'bead_shape.dart';
 import 'soroban_theme.dart';
 
 /// **10** organic wood Soroban themes sorted harmoniously from light honey

@@ -5,15 +5,44 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../engine/achievements_catalog.dart';
 import '../engine/soroban_board.dart';
 import '../engine/soroban_rule_engine.dart';
-import '../theme/bead_shape.dart';
 import '../theme/soroban_theme.dart';
 import '../theme/stickers_catalog.dart';
+
+/// Global application brightness mode (independent from Abacus board themes).
+enum AppThemeMode {
+  system,
+  light,
+  dark,
+}
+
+AppThemeMode appThemeModeFromName(String? name) =>
+    AppThemeMode.values.firstWhere(
+      (e) => e.name == name,
+      orElse: () => AppThemeMode.light,
+    );
+
+/// Curated global Material 3 accent colors independent from Abacus themes.
+const List<int> kGlobalAppAccentSwatches = [
+  0xFF3F51B5, // Indigo
+  0xFF00796B, // Teal
+  0xFF2E7D32, // Emerald
+  0xFF1565C0, // Cobalt
+  0xFF6A1B9A, // Plum
+  0xFFC85A32, // Terracotta
+  0xFFD97706, // Amber
+  0xFF455A64, // Slate
+];
 
 /// User-configurable preferences persisted locally on device.
 class AppSettings {
   const AppSettings({
     this.soundEnabled = true,
     this.hapticsEnabled = true,
+    this.beadVolume = 0.90,
+    this.flashVolume = 0.85,
+    this.hapticIntensity = 0.70,
+    this.appThemeMode = AppThemeMode.light,
+    this.appAccentColorValue = 0xFF3F51B5,
     this.showNumericReadout = true,
     this.showPlaceValues = true,
     this.rodCount = kDefaultSorobanRods,
@@ -34,6 +63,11 @@ class AppSettings {
 
   final bool soundEnabled;
   final bool hapticsEnabled;
+  final double beadVolume;
+  final double flashVolume;
+  final double hapticIntensity;
+  final AppThemeMode appThemeMode;
+  final int appAccentColorValue;
   final bool showNumericReadout;
   final bool showPlaceValues;
   final int rodCount;
@@ -54,6 +88,11 @@ class AppSettings {
   AppSettings copyWith({
     bool? soundEnabled,
     bool? hapticsEnabled,
+    double? beadVolume,
+    double? flashVolume,
+    double? hapticIntensity,
+    AppThemeMode? appThemeMode,
+    int? appAccentColorValue,
     bool? showNumericReadout,
     bool? showPlaceValues,
     int? rodCount,
@@ -75,6 +114,11 @@ class AppSettings {
       AppSettings(
         soundEnabled: soundEnabled ?? this.soundEnabled,
         hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+        beadVolume: (beadVolume ?? this.beadVolume).clamp(0.0, 1.0),
+        flashVolume: (flashVolume ?? this.flashVolume).clamp(0.0, 1.0),
+        hapticIntensity: (hapticIntensity ?? this.hapticIntensity).clamp(0.2, 1.0),
+        appThemeMode: appThemeMode ?? this.appThemeMode,
+        appAccentColorValue: appAccentColorValue ?? this.appAccentColorValue,
         showNumericReadout: showNumericReadout ?? this.showNumericReadout,
         showPlaceValues: showPlaceValues ?? this.showPlaceValues,
         rodCount: rodCount ?? this.rodCount,
@@ -99,6 +143,11 @@ class AppSettings {
   Map<String, dynamic> toJson() => {
         'soundEnabled': soundEnabled,
         'hapticsEnabled': hapticsEnabled,
+        'beadVolume': beadVolume,
+        'flashVolume': flashVolume,
+        'hapticIntensity': hapticIntensity,
+        'appThemeMode': appThemeMode.name,
+        'appAccentColorValue': appAccentColorValue,
         'showNumericReadout': showNumericReadout,
         'showPlaceValues': showPlaceValues,
         'rodCount': rodCount,
@@ -153,6 +202,13 @@ class AppSettings {
     return AppSettings(
       soundEnabled: (json['soundEnabled'] as bool?) ?? true,
       hapticsEnabled: (json['hapticsEnabled'] as bool?) ?? true,
+      beadVolume: ((json['beadVolume'] as num?)?.toDouble() ?? 0.90).clamp(0.0, 1.0),
+      flashVolume: ((json['flashVolume'] as num?)?.toDouble() ?? 0.85).clamp(0.0, 1.0),
+      hapticIntensity:
+          ((json['hapticIntensity'] as num?)?.toDouble() ?? 0.70).clamp(0.2, 1.0),
+      appThemeMode: appThemeModeFromName(json['appThemeMode'] as String?),
+      appAccentColorValue:
+          (json['appAccentColorValue'] as num?)?.toInt() ?? 0xFF3F51B5,
       showNumericReadout: (json['showNumericReadout'] as bool?) ?? true,
       showPlaceValues: (json['showPlaceValues'] as bool?) ?? true,
       rodCount: clampedRods,

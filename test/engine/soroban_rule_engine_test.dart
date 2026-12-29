@@ -1,8 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:simple_soroban/core/engine/soroban_board.dart';
-import 'package:simple_soroban/core/engine/soroban_rule_engine.dart';
+import 'package:abacus_mind/core/engine/soroban_board.dart';
+import 'package:abacus_mind/core/engine/soroban_rule_engine.dart';
 
 void _verifyProblemStrictly(SorobanProblemLike p, SorobanRuleConfig cfg) {
   var running = BigInt.zero;
@@ -235,7 +235,10 @@ void main() {
         speedMs: 650,
         endlessSession: false,
         inputMode: FlashInputMode.soroban,
-        colorPreset: FlashColorPreset.warmGold,
+        colorPreset: FlashColorPreset.yellow,
+        animationStyle: FlashAnimationStyle.fadeScale,
+        soundProfile: FlashSoundProfile.digitalBeep,
+        cueSoundsEnabled: true,
         antiConfusion: false,
         tickSound: false,
       );
@@ -243,7 +246,10 @@ void main() {
       expect(restored.speedMs, 650);
       expect(restored.endlessSession, isFalse);
       expect(restored.inputMode, FlashInputMode.soroban);
-      expect(restored.colorPreset, FlashColorPreset.warmGold);
+      expect(restored.colorPreset, FlashColorPreset.yellow);
+      expect(restored.animationStyle, FlashAnimationStyle.fadeScale);
+      expect(restored.soundProfile, FlashSoundProfile.digitalBeep);
+      expect(restored.cueSoundsEnabled, isTrue);
       expect(restored.antiConfusion, isFalse);
       expect(restored.tickSound, isFalse);
       expect(restored.ruleConfig.digits, 3);
@@ -254,6 +260,70 @@ void main() {
       expect(restored.ruleConfig.includeCombo510, isFalse);
       expect(restored.ruleConfig.rowCount, 15);
       expect(restored.ruleConfig.questionCount, 20);
+    });
+
+    test('V15 legacy FlashColorPreset names migrate cleanly to 7-palette enum', () {
+      expect(flashColorPresetFromName('neonGreen'), FlashColorPreset.green);
+      expect(flashColorPresetFromName('warmGold'), FlashColorPreset.yellow);
+      expect(flashColorPresetFromName('crispWhite'), FlashColorPreset.charcoal);
+      expect(FlashColorPreset.values.length, 7);
+      expect(
+        FlashPaletteTokens.forPreset(FlashColorPreset.charcoal).stageBgArgb,
+        0xFFF4F1EA,
+      );
+    });
+
+    test('V16 large numbers (1..7D) & long floors (3..20 rows): zero +0 rows, exact digit bounds, zero leaks', () {
+      final engine = SorobanRuleEngine(Random(2026));
+      for (final mode in SorobanRuleMode.values) {
+        for (final digits in [1, 2, 4, 6, 7]) {
+          for (final rows in [3, 5, 10, 15, 20]) {
+            for (final allowSub in [true, false]) {
+              if (mode == SorobanRuleMode.directOnly &&
+                  !allowSub &&
+                  rows > SorobanRuleEngine.maxStrictDirectAddOnlyRows) {
+                // Verify helper flags theoretical ceiling instead of silently emitting +0 rows.
+                final cfg = SorobanRuleConfig(
+                  digits: digits,
+                  mixedDigits: false,
+                  allowSubtraction: false,
+                  ruleMode: mode,
+                  rowCount: rows,
+                );
+                expect(SorobanRuleEngine.exceedsStrictDirectAddOnlyCeiling(cfg), isTrue);
+                final clamped = engine.generateRuleProblem(cfg);
+                expect(
+                  clamped.verticalTerms.length,
+                  SorobanRuleEngine.maxStrictDirectAddOnlyRows,
+                );
+                expect(
+                  clamped.verticalTerms.every((t) => t.value > BigInt.zero),
+                  isTrue,
+                );
+                continue;
+              }
+              if (mode == SorobanRuleMode.smallFriends5 && !allowSub && rows > 9) {
+                continue;
+              }
+              if (mode == SorobanRuleMode.bigFriends10 && !allowSub && rows > 8) {
+                // In strict bigFriends10 without subtraction or small5 carries, add-only hits
+                // the carry-rod=4 wall (4+1 requires smallFriend5) around 9 rows for any digit count.
+                continue;
+              }
+              final cfg = SorobanRuleConfig(
+                digits: digits,
+                mixedDigits: false,
+                allowSubtraction: allowSub,
+                ruleMode: mode,
+                rowCount: rows,
+              );
+              final p = engine.generateRuleProblem(cfg);
+              final err = SorobanProblemValidator.validate(p, cfg);
+              expect(err, isNull, reason: 'Failed for $mode d=$digits r=$rows sub=$allowSub: $err');
+            }
+          }
+        }
+      }
     });
   });
 }

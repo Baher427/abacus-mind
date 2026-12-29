@@ -198,6 +198,51 @@ class RuleConfigSection extends StatelessWidget {
                 onChanged(config.copyWith(includeCombo510: v ?? true)),
           ),
         ],
+        if (SorobanRuleEngine.exceedsStrictDirectAddOnlyCeiling(config)) ...[
+          const SizedBox(height: 10),
+          Container(
+            key: const Key('direct_add_only_ceiling_banner'),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: cs.tertiaryContainer.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: cs.tertiary.withValues(alpha: 0.45)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.directAddOnlyCeilingNote,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onTertiaryContainer,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    ActionChip(
+                      label: Text(l10n.enableSubtractionAction),
+                      onPressed: () =>
+                          onChanged(config.copyWith(allowSubtraction: true)),
+                    ),
+                    ActionChip(
+                      label: Text(l10n.clampToFiveRowsAction),
+                      onPressed: () => onChanged(
+                        config.copyWith(
+                          rowCount: SorobanRuleEngine.maxStrictDirectAddOnlyRows,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }

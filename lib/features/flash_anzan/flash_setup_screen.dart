@@ -9,11 +9,12 @@ import '../../shared/widgets/responsive.dart';
 import '../../shared/widgets/rule_config_section.dart';
 import 'flash_play_screen.dart';
 
-/// Persisted Flash Anzan setup screen with clean M3 Dropdown menus for:
+/// Persisted Flash Anzan setup screen with clean M3 controls for:
 /// - Digits (`1..7` Millions) & Calculation Rules (`+`/`−` friends)
-/// - Numbers per Flash (`3..30`)
-/// - Session Type (`Endless` / `Fixed: 5, 10, 15, 20, 30, 50`)
-/// - Number Color (`Neon Green`, `Crisp White`, `Warm Gold`)
+/// - Numbers per Flash (`3..30`), Speed (`0.15s..3.0s`), Session Type
+/// - Animation style (`Fade`, `Fade + Scale`, `Fade + Slide`, `Instant`)
+/// - 7 WCAG-verified Number Color Palettes with live miniature stage preview
+/// - 5 Sound profiles with instant preview & independent Flash volume slider
 class FlashSetupScreen extends StatefulWidget {
   const FlashSetupScreen({super.key, this.isTab = false});
 
@@ -26,10 +27,6 @@ class FlashSetupScreen extends StatefulWidget {
 class _FlashSetupScreenState extends State<FlashSetupScreen> {
   static const _countOptions = [3, 5, 7, 10, 12, 15, 20, 25, 30];
   static const _sessionSizeOptions = [5, 10, 15, 20, 30, 50];
-
-  void _applyPreset(BuildContext context, FlashSessionConfig next) {
-    AppScope.of(context).updateFlashConfig(next);
-  }
 
   void _start(BuildContext context) {
     final config = AppScope.of(context).flashConfig;
@@ -47,7 +44,7 @@ class _FlashSetupScreenState extends State<FlashSetupScreen> {
     final cfg = controller.flashConfig;
     final rule = cfg.ruleConfig;
     final cs = Theme.of(context).colorScheme;
-    final theme = controller.activeTheme;
+    final palette = FlashPaletteTokens.forPreset(cfg.colorPreset);
 
     void update(FlashSessionConfig next) => controller.updateFlashConfig(next);
 
@@ -66,191 +63,8 @@ class _FlashSetupScreenState extends State<FlashSetupScreen> {
       ),
       body: AdaptivePageContainer(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
           children: [
-            // Hero summary card with quick launch
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFF090C10),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: _previewColor(cfg.colorPreset).withValues(alpha: 0.45),
-                ),
-              ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final compact = constraints.maxWidth < 330;
-                  final info = Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: _previewColor(cfg.colorPreset)
-                              .withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(
-                          LucideIcons.zap,
-                          color: _previewColor(cfg.colorPreset),
-                          size: 22,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${rule.rowCount} × ${localizedPlaceDigitsLabel(l10n, rule.digits)}',
-                              style: TextStyle(
-                                color: _previewColor(cfg.colorPreset),
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w900,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${(cfg.speedMs / 1000).toStringAsFixed(2)}s • ${localizedRuleModeName(l10n, rule.ruleMode)}',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.78),
-                                fontSize: 12,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                  final btn = FilledButton.icon(
-                    key: const Key('start_flash_button'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _previewColor(cfg.colorPreset),
-                      foregroundColor: Colors.black,
-                    ),
-                    onPressed: () => _start(context),
-                    icon: const Icon(LucideIcons.play, size: 16),
-                    label: Text(
-                      l10n.startFlash.split(' ').first,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                  );
-                  if (compact) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [info, const SizedBox(height: 10), btn],
-                    );
-                  }
-                  return Row(
-                    children: [
-                      Expanded(child: info),
-                      const SizedBox(width: 8),
-                      btn,
-                    ],
-                  );
-                },
-              ),
-            ),
-
-            const SizedBox(height: 14),
-            Text(
-              l10n.flashPresets,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: cs.primary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _PresetChip(
-                    label: l10n.presetBeginner,
-                    sub: '1D • 5 • 1.2s',
-                    color: const Color(0xFF2E7D32),
-                    onTap: () => _applyPreset(
-                      context,
-                      cfg.copyWith(
-                        speedMs: 1200,
-                        ruleConfig: rule.copyWith(
-                          digits: 1,
-                          mixedDigits: false,
-                          rowCount: 5,
-                          allowSubtraction: false,
-                          ruleMode: SorobanRuleMode.directOnly,
-                        ),
-                      ),
-                    ),
-                  ),
-                  _PresetChip(
-                    label: l10n.presetIntermediate,
-                    sub: '1D • 8 • 0.8s',
-                    color: theme.primary,
-                    onTap: () => _applyPreset(
-                      context,
-                      cfg.copyWith(
-                        speedMs: 800,
-                        ruleConfig: rule.copyWith(
-                          digits: 1,
-                          mixedDigits: false,
-                          rowCount: 8,
-                          allowSubtraction: true,
-                          ruleMode: SorobanRuleMode.smallFriends5,
-                        ),
-                      ),
-                    ),
-                  ),
-                  _PresetChip(
-                    label: l10n.presetPro,
-                    sub: '2D • 10 • 0.6s',
-                    color: const Color(0xFFC65D1B),
-                    onTap: () => _applyPreset(
-                      context,
-                      cfg.copyWith(
-                        speedMs: 600,
-                        ruleConfig: rule.copyWith(
-                          digits: 2,
-                          mixedDigits: false,
-                          rowCount: 10,
-                          allowSubtraction: true,
-                          ruleMode: SorobanRuleMode.bigFriends10,
-                        ),
-                      ),
-                    ),
-                  ),
-                  _PresetChip(
-                    label: l10n.presetMaster,
-                    sub: '3D • 15 • 0.35s',
-                    color: const Color(0xFF6A1B9A),
-                    onTap: () => _applyPreset(
-                      context,
-                      cfg.copyWith(
-                        speedMs: 350,
-                        ruleConfig: rule.copyWith(
-                          digits: 3,
-                          mixedDigits: false,
-                          rowCount: 15,
-                          allowSubtraction: true,
-                          ruleMode: SorobanRuleMode.allRules,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 14),
             Card(
               margin: EdgeInsets.zero,
               child: Padding(
@@ -309,13 +123,18 @@ class _FlashSetupScreenState extends State<FlashSetupScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          l10n.flashSpeedLabel,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
+                        Expanded(
+                          child: Text(
+                            l10n.flashSpeedLabel,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           l10n.flashSpeedValue(
                             (cfg.speedMs / 1000).toStringAsFixed(2),
@@ -358,12 +177,20 @@ class _FlashSetupScreenState extends State<FlashSetupScreen> {
                       items: [
                         DropdownMenuItem(
                           value: 0,
-                          child: Text(l10n.sessionEndless),
+                          child: Text(
+                            l10n.sessionEndless,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                         for (final c in _sessionSizeOptions)
                           DropdownMenuItem(
                             value: c,
-                            child: Text('${l10n.sessionFixed}: $c'),
+                            child: Text(
+                              '${l10n.sessionFixed}: $c',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                       ],
                       onChanged: (v) {
@@ -427,13 +254,74 @@ class _FlashSetupScreenState extends State<FlashSetupScreen> {
                           update(cfg.copyWith(inputMode: sel.first)),
                     ),
                     const SizedBox(height: 14),
-                    // Number Color Dropdown
-                    DropdownButtonFormField<FlashColorPreset>(
-                      key: const Key('flash_color_dropdown'),
-                      initialValue: cfg.colorPreset,
+                    // 7-Palette Color Picker + Live Stage Preview
+                    Text(
+                      l10n.flashColorLabel,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      key: const Key('flash_color_preview_box'),
+                      width: double.infinity,
+                      height: 68,
+                      decoration: BoxDecoration(
+                        color: Color(palette.stageBgArgb),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: Color(palette.numberArgb).withValues(alpha: 0.45),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Center(
+                        child: Text(
+                          '482',
+                          style: TextStyle(
+                            color: Color(palette.numberArgb),
+                            fontSize: 34,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 2,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: FlashColorPreset.values.map((preset) {
+                        final pTokens = FlashPaletteTokens.forPreset(preset);
+                        final selected = cfg.colorPreset == preset;
+                        return ChoiceChip(
+                          key: Key('flash_palette_${preset.name}'),
+                          selected: selected,
+                          avatar: CircleAvatar(
+                            radius: 7,
+                            backgroundColor: Color(pTokens.numberArgb),
+                          ),
+                          label: Text(
+                            localizedFlashColorName(l10n, preset),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          onSelected: (_) =>
+                              update(cfg.copyWith(colorPreset: preset)),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 14),
+                    // Animation Style Dropdown
+                    DropdownButtonFormField<FlashAnimationStyle>(
+                      key: const Key('flash_animation_dropdown'),
+                      initialValue: cfg.animationStyle,
                       isExpanded: true,
                       decoration: InputDecoration(
-                        labelText: l10n.flashColorLabel,
+                        labelText: l10n.flashAnimationLabel,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -442,26 +330,23 @@ class _FlashSetupScreenState extends State<FlashSetupScreen> {
                           vertical: 10,
                         ),
                       ),
-                      items: FlashColorPreset.values.map((preset) {
-                        return DropdownMenuItem(
-                          value: preset,
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 7,
-                                backgroundColor: _previewColor(preset),
+                      items: FlashAnimationStyle.values
+                          .map(
+                            (style) => DropdownMenuItem(
+                              value: style,
+                              child: Text(
+                                localizedFlashAnimationName(l10n, style),
                               ),
-                              const SizedBox(width: 10),
-                              Text(localizedFlashColorName(l10n, preset)),
-                            ],
-                          ),
-                        );
-                      }).toList(),
+                            ),
+                          )
+                          .toList(),
                       onChanged: (v) {
-                        if (v != null) update(cfg.copyWith(colorPreset: v));
+                        if (v != null) {
+                          update(cfg.copyWith(animationStyle: v));
+                        }
                       },
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       secondary: const Icon(LucideIcons.sparkles, size: 19),
@@ -471,13 +356,103 @@ class _FlashSetupScreenState extends State<FlashSetupScreen> {
                       onChanged: (v) => update(cfg.copyWith(antiConfusion: v)),
                     ),
                     const Divider(height: 1),
+                    const SizedBox(height: 12),
+                    // Flash Sound Profile + Preview Button
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<FlashSoundProfile>(
+                            key: const Key('flash_sound_profile_dropdown'),
+                            initialValue: cfg.soundProfile,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: l10n.flashSoundProfileLabel,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                            ),
+                            items: FlashSoundProfile.values
+                                .map(
+                                  (p) => DropdownMenuItem(
+                                    value: p,
+                                    child: Text(
+                                      localizedFlashSoundName(l10n, p),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              if (v == null) return;
+                              update(
+                                cfg.copyWith(
+                                  soundProfile: v,
+                                  tickSound: v != FlashSoundProfile.silent,
+                                ),
+                              );
+                              controller.feedback.previewFlashSound(v.name);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton.filledTonal(
+                          key: const Key('flash_preview_sound_button'),
+                          tooltip: l10n.previewAction,
+                          onPressed: () => controller.feedback
+                              .previewFlashSound(cfg.soundProfile.name),
+                          icon: const Icon(LucideIcons.play, size: 18),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${l10n.flashVolumeLabel} ${(controller.settings.flashVolume * 100).round()}%',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Slider(
+                                key: const Key('flash_volume_slider'),
+                                value: controller.settings.flashVolume,
+                                min: 0.0,
+                                max: 1.0,
+                                divisions: 20,
+                                onChanged: controller.settings.soundEnabled
+                                    ? (v) => controller.setFlashVolume(v)
+                                    : null,
+                                onChangeEnd: controller.settings.soundEnabled
+                                    ? (_) => controller.feedback
+                                        .previewFlashSound(
+                                          cfg.soundProfile.name,
+                                        )
+                                    : null,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                     SwitchListTile(
+                      key: const Key('flash_cue_sounds_toggle'),
                       contentPadding: EdgeInsets.zero,
-                      secondary: const Icon(LucideIcons.volume2, size: 19),
-                      title: Text(l10n.flashTickTitle),
-                      subtitle: Text(l10n.flashTickSubtitle),
-                      value: cfg.tickSound,
-                      onChanged: (v) => update(cfg.copyWith(tickSound: v)),
+                      secondary: const Icon(LucideIcons.bell, size: 19),
+                      title: Text(l10n.flashCueSoundsTitle),
+                      subtitle: Text(l10n.flashCueSoundsSubtitle),
+                      value: cfg.cueSoundsEnabled,
+                      onChanged: (v) =>
+                          update(cfg.copyWith(cueSoundsEnabled: v)),
                     ),
                   ],
                 ),
@@ -489,6 +464,7 @@ class _FlashSetupScreenState extends State<FlashSetupScreen> {
               width: double.infinity,
               height: 50,
               child: FilledButton.icon(
+                key: const Key('start_flash_button'),
                 onPressed: () => _start(context),
                 icon: const Icon(LucideIcons.zap, size: 18),
                 label: Text(
@@ -502,60 +478,6 @@ class _FlashSetupScreenState extends State<FlashSetupScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  static Color _previewColor(FlashColorPreset preset) {
-    switch (preset) {
-      case FlashColorPreset.neonGreen:
-        return const Color(0xFF4ADE80);
-      case FlashColorPreset.crispWhite:
-        return const Color(0xFFF8FAFC);
-      case FlashColorPreset.warmGold:
-        return const Color(0xFFFACC15);
-    }
-  }
-}
-
-class _PresetChip extends StatelessWidget {
-  const _PresetChip({
-    required this.label,
-    required this.sub,
-    required this.color,
-    required this.onTap,
-  });
-
-  final String label;
-  final String sub;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ActionChip(
-        avatar: CircleAvatar(radius: 5, backgroundColor: color),
-        label: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-            ),
-            Text(
-              sub,
-              style: TextStyle(
-                fontSize: 10,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        onPressed: onTap,
       ),
     );
   }

@@ -10,7 +10,7 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
-  String get appTitle => 'Simple Soroban';
+  String get appTitle => 'Abacus Mind';
 
   @override
   String get appSubtitle => 'Japanischer Abakus • Offline';
@@ -467,7 +467,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get navSettings => 'Optionen';
 
   @override
-  String get settingsSectionAppearance => 'Darstellung & Sprache';
+  String get settingsSectionAppearance => 'Erscheinungsbild';
 
   @override
   String get settingsSectionPractice => 'Training & Soroban';
@@ -756,7 +756,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get stickerCatSpace => 'Weltraum';
 
   @override
-  String get stickerCatSweets => 'Süßes';
+  String get stickerCatSweets => 'Süßes & Obst';
 
   @override
   String get stickerCatJapanese => 'Japan';
@@ -919,4 +919,200 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get studioToggleOrientation => 'Hoch- / Querformat wechseln';
+
+  @override
+  String get directAddOnlyCeilingNote =>
+      'Direkt ohne Subtraktion erlaubt maximal 5 feste Zeilen pro Stab. Aktivieren Sie Subtraktion oder wählen Sie 5 Zeilen.';
+
+  @override
+  String get enableSubtractionAction => 'Subtraktion aktivieren';
+
+  @override
+  String get clampToFiveRowsAction => '5 Zeilen';
+
+  @override
+  String get appThemeModeTitle => 'App-Designmodus';
+
+  @override
+  String get themeModeLight => 'Hell';
+
+  @override
+  String get themeModeDark => 'Dunkel';
+
+  @override
+  String get themeModeSystem => 'System';
+
+  @override
+  String get appAccentColorTitle => 'App-Akzentfarbe';
+
+  @override
+  String get settingsSectionLanguage => 'Sprache';
+
+  @override
+  String get languageSeparateNote =>
+      'Ein Sprachwechsel setzt das Design nicht zurück.';
+
+  @override
+  String get beadVolumeLabel => 'Perlen-Lautstärke';
+
+  @override
+  String get flashVolumeLabel => 'Flash-Lautstärke';
+
+  @override
+  String get hapticIntensityLabel => 'Vibrationsstärke';
+
+  @override
+  String get hapticsUnsupportedNote => 'Kein Vibrationsmotor auf diesem Gerät.';
+
+  @override
+  String get hapticsDurationFallbackNote =>
+      'Nur abgestufte Dauer möglich (keine Amplitudensteuerung).';
+
+  @override
+  String get previewAction => 'Testen';
+
+  @override
+  String get exitDialogTitle => 'Abacus Mind beenden?';
+
+  @override
+  String get exitDialogBody => 'Möchten Sie die App wirklich schließen?';
+
+  @override
+  String get exitAppAction => 'Beenden';
+
+  @override
+  String get controlMaintenanceTitle => 'Wartung läuft';
+
+  @override
+  String get controlForceUpdateTitle => 'Update erforderlich';
+
+  @override
+  String get controlOptionalUpdateTitle => 'Update verfügbar';
+
+  @override
+  String get controlOfflineTitle => 'Internetprüfung erforderlich';
+
+  @override
+  String get controlOfflineBody =>
+      'Bitte verbinden Sie sich mindestens alle 3 Tage einmal mit dem Internet, um Ihre Version zu prüfen, und tippen Sie dann auf Erneut versuchen.';
+
+  @override
+  String get controlTamperTitle => 'Nicht verifizierte Kopie';
+
+  @override
+  String get controlTamperBody =>
+      'Die digitale Signatur dieser App wurde verändert. Bitte installieren Sie nur die offizielle Version.';
+
+  @override
+  String get controlUpdateNow => 'Jetzt aktualisieren';
+
+  @override
+  String get controlLater => 'Später';
+
+  @override
+  String get controlRetry => 'Erneut versuchen';
+
+  @override
+  String get controlChecking => 'Wird geprüft...';
+
+  @override
+  String get controlOfficialDownload => 'Offizielle Version laden';
+
+  @override
+  String get flashColorRed => 'Rot';
+
+  @override
+  String get flashColorBlue => 'Blau';
+
+  @override
+  String get flashColorGreen => 'Grün';
+
+  @override
+  String get flashColorPurple => 'Lila';
+
+  @override
+  String get flashColorYellow => 'Gelb';
+
+  @override
+  String get flashColorTurquoise => 'Türkis';
+
+  @override
+  String get flashColorCharcoal => 'Anthrazit';
+
+  @override
+  String get flashAnimationLabel => 'Zahlenanimation';
+
+  @override
+  String get flashAnimFade => 'Sanftes Ausblenden';
+
+  @override
+  String get flashAnimFadeScale => 'Fade + Skalierung';
+
+  @override
+  String get flashAnimFadeSlide => 'Fade + Verschieben';
+
+  @override
+  String get flashAnimInstant => 'Sofort (Keine Animation)';
+
+  @override
+  String get flashSoundProfileLabel => 'Flash-Klangprofil';
+
+  @override
+  String get flashSoundWood => 'Klassischer Holz-Tick';
+
+  @override
+  String get flashSoundBeep => 'Digitaler Piepton';
+
+  @override
+  String get flashSoundClick => 'Metronom-Klick';
+
+  @override
+  String get flashSoundMarimba => 'Zen-Marimba';
+
+  @override
+  String get flashSoundSilent => 'Stumm';
+
+  @override
+  String get flashCueSoundsTitle => 'Start- & Endsignal';
+
+  @override
+  String get flashCueSoundsSubtitle =>
+      'Kurzer Ton zu Beginn und Ende der Sequenz.';
+
+  @override
+  String get studioBeamDot => 'Balkenpunkte';
+
+  @override
+  String get studioNumberText => 'Abakus-Zahlen';
+
+  @override
+  String get studioZeroDigit => 'Nullziffern';
+
+  @override
+  String get studioPlaceLabel => 'Stellenlabels';
+
+  @override
+  String get studioUnitLabel => 'Einer-Label';
+
+  @override
+  String get studioBoardSurface => 'Abakus-Hintergrund';
+
+  @override
+  String get studioBoardSurfaceNote => 'Ändert nur den Hintergrund des Abakus.';
+
+  @override
+  String get studioUnsavedTitle => 'Ungespeicherte Änderungen verwerfen?';
+
+  @override
+  String get studioUnsavedBody =>
+      'Ihre Studio-Änderungen wurden noch nicht gespeichert.';
+
+  @override
+  String get studioDiscardAction => 'Verwerfen';
+
+  @override
+  String get stickerCatCartoonAnime => 'Cartoon & Anime';
+
+  @override
+  String get stickerCatStudy => 'Lernen & Mathe';
 }

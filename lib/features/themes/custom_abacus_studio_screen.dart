@@ -41,12 +41,18 @@ class _CustomAbacusStudioViewState extends State<CustomAbacusStudioView> {
   late Color _backingTop;
   late Color _backingBottom;
   late Color _beamColor;
+  late Color _unitDotColor;
   late Color _rodColor;
   late Color _heavenOff;
   late Color _earthOff;
   late Color _heavenOn;
   late Color _earthOn;
   late Color _touchColor;
+  late Color _numberTextColor;
+  late Color _zeroDigitColor;
+  late Color _placeLabelColor;
+  late Color _unitLabelColor;
+  late Color _boardSurfaceColor;
   String? _stickerId;
   StickerPlacement _placement = StickerPlacement.backingCenter;
   double _opacity = 0.65;
@@ -96,12 +102,18 @@ class _CustomAbacusStudioViewState extends State<CustomAbacusStudioView> {
     _backingTop = t.boardBackingTop;
     _backingBottom = t.boardBackingBottom;
     _beamColor = t.beamColor;
+    _unitDotColor = t.unitDotColor;
     _rodColor = t.rodColor;
     _heavenOff = t.heavenBeadTop;
     _earthOff = t.earthBeadTop;
     _heavenOn = t.activeHeavenBead;
     _earthOn = t.activeEarthBead;
     _touchColor = t.touchBeadColor;
+    _numberTextColor = t.effectiveNumberTextColor;
+    _zeroDigitColor = t.effectiveZeroDigitColor;
+    _placeLabelColor = t.effectivePlaceLabelColor;
+    _unitLabelColor = t.effectiveUnitLabelColor;
+    _boardSurfaceColor = t.effectiveBoardSurfaceColor;
   }
 
   SorobanThemeData _buildPreviewTheme() {
@@ -114,10 +126,11 @@ class _CustomAbacusStudioViewState extends State<CustomAbacusStudioView> {
       subtitle: 'Custom Studio Design',
       materialCategory: _material,
       defaultBeadShape: _beadShape,
+      customBeadShape: _beadShape,
       brightness: _isDark ? Brightness.dark : Brightness.light,
       primary: _heavenOn,
       secondary: _earthOn,
-      scaffoldBg: _isDark ? const Color(0xFF101318) : const Color(0xFFF6F4F0),
+      scaffoldBg: _boardSurfaceColor,
       surfaceColor: _isDark ? const Color(0xFF1A1F28) : Colors.white,
       boardBackingTop: _backingTop,
       boardBackingBottom: _backingBottom,
@@ -125,7 +138,7 @@ class _CustomAbacusStudioViewState extends State<CustomAbacusStudioView> {
       frameInner: _frameInner,
       beamColor: _beamColor,
       beamHighlight: Color.lerp(_beamColor, Colors.white, 0.25)!,
-      unitDotColor: _isDark ? _heavenOn : Colors.white,
+      unitDotColor: _unitDotColor,
       rodColor: _rodColor,
       heavenBeadTop: _heavenOff,
       heavenBeadBottom: Color.lerp(_heavenOff, Colors.black, 0.30)!,
@@ -137,6 +150,11 @@ class _CustomAbacusStudioViewState extends State<CustomAbacusStudioView> {
       beadBorder: Color.lerp(_frameOuter, Colors.black, 0.25)!,
       activeGlow: _heavenOn,
       neonActiveCore: _material == MaterialCategory.glass,
+      numberTextColor: _numberTextColor,
+      zeroDigitColor: _zeroDigitColor,
+      placeLabelColor: _placeLabelColor,
+      unitLabelColor: _unitLabelColor,
+      boardSurfaceColor: _boardSurfaceColor,
     );
   }
 
@@ -169,6 +187,7 @@ class _CustomAbacusStudioViewState extends State<CustomAbacusStudioView> {
     final l10n = AppLocalizations.of(context)!;
     final built = _buildPreviewTheme();
     await controller.saveCustomTheme(built, activate: true);
+    await controller.setBeadShape(_beadShape);
     await controller.setSticker(_stickerId);
     await controller.setStickerPlacement(_placement);
     await controller.setStickerOpacity(_opacity);
@@ -276,6 +295,7 @@ class _CustomAbacusStudioViewState extends State<CustomAbacusStudioView> {
                                     ? BeadShape.modernCeramic
                                     : BeadShape.biconical);
                           });
+                          _notifyPreview();
                         },
                       ),
                     ),
@@ -306,19 +326,14 @@ class _CustomAbacusStudioViewState extends State<CustomAbacusStudioView> {
                             )
                             .toList(),
                         onChanged: (v) {
-                          if (v != null) setState(() => _beadShape = v);
+                          if (v != null) {
+                            setState(() => _beadShape = v);
+                            _notifyPreview();
+                          }
                         },
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 6),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  title: Text(l10n.studioDarkMode),
-                  value: _isDark,
-                  onChanged: (v) => setState(() => _isDark = v),
                 ),
               ],
             ),
@@ -376,6 +391,60 @@ class _CustomAbacusStudioViewState extends State<CustomAbacusStudioView> {
                     l10n.studioBeam,
                     _beamColor,
                     (c) => _beamColor = c,
+                  ),
+                ),
+                _ColorChip(
+                  label: l10n.studioBeamDot,
+                  color: _unitDotColor,
+                  onTap: () => _pickColor(
+                    l10n.studioBeamDot,
+                    _unitDotColor,
+                    (c) => _unitDotColor = c,
+                  ),
+                ),
+                _ColorChip(
+                  label: l10n.studioNumberText,
+                  color: _numberTextColor,
+                  onTap: () => _pickColor(
+                    l10n.studioNumberText,
+                    _numberTextColor,
+                    (c) => _numberTextColor = c,
+                  ),
+                ),
+                _ColorChip(
+                  label: l10n.studioZeroDigit,
+                  color: _zeroDigitColor,
+                  onTap: () => _pickColor(
+                    l10n.studioZeroDigit,
+                    _zeroDigitColor,
+                    (c) => _zeroDigitColor = c,
+                  ),
+                ),
+                _ColorChip(
+                  label: l10n.studioPlaceLabel,
+                  color: _placeLabelColor,
+                  onTap: () => _pickColor(
+                    l10n.studioPlaceLabel,
+                    _placeLabelColor,
+                    (c) => _placeLabelColor = c,
+                  ),
+                ),
+                _ColorChip(
+                  label: l10n.studioUnitLabel,
+                  color: _unitLabelColor,
+                  onTap: () => _pickColor(
+                    l10n.studioUnitLabel,
+                    _unitLabelColor,
+                    (c) => _unitLabelColor = c,
+                  ),
+                ),
+                _ColorChip(
+                  label: l10n.studioBoardSurface,
+                  color: _boardSurfaceColor,
+                  onTap: () => _pickColor(
+                    l10n.studioBoardSurface,
+                    _boardSurfaceColor,
+                    (c) => _boardSurfaceColor = c,
                   ),
                 ),
                 _ColorChip(
@@ -555,8 +624,8 @@ class _ColorChip extends StatelessWidget {
   }
 }
 
-/// Interactive **258 Free-Form Die-Cut 3D Stickers** gallery organized into
-/// **All / Mixed** (default) + **9 categories** with placement & opacity controls.
+/// Interactive **496 Free-Form Stickers** gallery organized into
+/// **All / Mixed** (default) + **6 clean categories** with placement & opacity controls.
 class StickersGalleryView extends StatefulWidget {
   const StickersGalleryView({super.key});
 
@@ -565,19 +634,16 @@ class StickersGalleryView extends StatefulWidget {
 }
 
 class _StickersGalleryViewState extends State<StickersGalleryView> {
-  /// `null` = All / Mixed interleaved across all 9 categories.
+  /// `null` = All / Mixed interleaved across all 6 categories.
   StickerCategory? _category;
 
   IconData _categoryIcon(StickerCategory cat) => switch (cat) {
-        StickerCategory.heroesCartoon => LucideIcons.shield,
+        StickerCategory.cartoonAnime => LucideIcons.sparkles,
+        StickerCategory.study => LucideIcons.bookOpen,
         StickerCategory.motivation => LucideIcons.award,
-        StickerCategory.mathBrain => LucideIcons.brain,
         StickerCategory.animals => LucideIcons.pawPrint,
         StickerCategory.nature => LucideIcons.flower2,
-        StickerCategory.space => LucideIcons.rocket,
         StickerCategory.sweets => LucideIcons.cakeSlice,
-        StickerCategory.japanese => LucideIcons.landmark,
-        StickerCategory.sportsAwards => LucideIcons.trophy,
       };
 
   @override

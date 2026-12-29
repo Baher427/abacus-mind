@@ -46,3 +46,15 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Signing secrets & release debug symbols
+*.jks
+*.keystore
+android/key.properties
+android/keystore/
+/build/debug-info/
+android/app/google-services.json
+tools/secrets/
+*firebase-adminsdk*.json
+*-service-account*.json
+

@@ -1,76 +1,155 @@
 import 'package:flutter/services.dart';
 
-/// Ultra-low-latency wooden soroban tactile sound and haptic feedback service.
+/// Ultra-low-latency wooden soroban tactile sound and native Android haptic
+/// feedback service.
 ///
-/// Uses native Android `SoundPool` (`bead_up`, `bead_down`, multi-bead
-/// `bead_sweep` blended directly from real bead clicks, and `flash_tick`)
-/// over `MethodChannel`. No speech or number-reading TTS is included.
+/// Uses native Android `SoundPool` (`bead_up`, `bead_down`, `bead_sweep`, plus
+/// 4 selectable Flash Anzan sound profiles and Start/Complete cues) and
+/// `VibratorManager`/`Vibrator` (`VibrationEffect` with amplitude control where
+/// hardware supports it) over `MethodChannel`. No speech or TTS is included.
 class FeedbackService {
   FeedbackService({
     this.soundEnabled = true,
     this.hapticsEnabled = true,
+    this.beadVolume = 0.90,
+    this.flashVolume = 0.85,
+    this.hapticIntensity = 0.70,
   });
 
-  static const _channel = MethodChannel('com.simplesoroban.app/sound');
+  static const _channel = MethodChannel('com.abacusmind.app/sound');
 
   bool soundEnabled;
   bool hapticsEnabled;
+  double beadVolume;
+  double flashVolume;
+  double hapticIntensity;
 
-  void playBeadUp() {
-    if (soundEnabled) {
-      _invoke('playBeadUp');
-    }
-    if (hapticsEnabled) {
-      HapticFeedback.selectionClick();
+  bool hasVibrator = true;
+  bool hasAmplitudeControl = true;
+  bool capabilitiesLoaded = false;
+
+  Future<void> initCapabilities() async {
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        'getHapticCapabilities',
+      );
+      if (result != null) {
+        hasVibrator = (result['hasVibrator'] as bool?) ?? true;
+        hasAmplitudeControl = (result['hasAmplitudeControl'] as bool?) ?? false;
+        capabilitiesLoaded = true;
+      }
+    } catch (_) {
+      // Keep safe defaults in tests or non-Android hosts.
+      capabilitiesLoaded = false;
     }
   }
 
+  void playBeadUp() {
+    if (soundEnabled && beadVolume > 0.001) {
+      _invoke('playBeadUp', {'volume': beadVolume.clamp(0.0, 1.0)});
+    }
+    _vibrate(baseDurationMs: 14, amplitudeFactor: 0.75);
+  }
+
   void playBeadDown() {
-    if (soundEnabled) {
-      _invoke('playBeadDown');
+    if (soundEnabled && beadVolume > 0.001) {
+      _invoke('playBeadDown', {'volume': beadVolume.clamp(0.0, 1.0)});
     }
-    if (hapticsEnabled) {
-      HapticFeedback.selectionClick();
-    }
+    _vibrate(baseDurationMs: 12, amplitudeFactor: 0.65);
   }
 
   void playBeadClick() => playBeadUp();
 
-  /// Pleasant bamboo/marimba metronome pip for Flash Anzan frames.
-  void playFlashTick() {
-    if (soundEnabled) {
-      _invoke('playFlashTick');
-    }
+  void previewBeadSound() {
+    if (beadVolume <= 0.001) return;
+    _invoke('playBeadUp', {'volume': beadVolume.clamp(0.0, 1.0)});
+  }
+
+  /// Legacy Flash tick helper.
+  void playFlashTick() => playFlashProfile('woodTick');
+
+  /// Plays one of: `woodTick`, `digitalBeep`, `metronomeClick`, `zenMarimba`,
+  /// or `silent`. Uses independent [flashVolume].
+  void playFlashProfile(String profile) {
+    if (!soundEnabled || profile == 'silent' || flashVolume <= 0.001) return;
+    _invoke('playFlashProfile', {
+      'profile': profile,
+      'volume': flashVolume.clamp(0.0, 1.0),
+    });
+  }
+
+  void previewFlashSound(String profile) {
+    if (profile == 'silent' || flashVolume <= 0.001) return;
+    _invoke('playFlashProfile', {
+      'profile': profile,
+      'volume': flashVolume.clamp(0.0, 1.0),
+    });
+  }
+
+  void playFlashGo() {
+    if (!soundEnabled || flashVolume <= 0.001) return;
+    _invoke('playFlashGo', {'volume': flashVolume.clamp(0.0, 1.0)});
+  }
+
+  void playFlashComplete() {
+    if (!soundEnabled || flashVolume <= 0.001) return;
+    _invoke('playFlashComplete', {'volume': flashVolume.clamp(0.0, 1.0)});
   }
 
   void playSweep() {
-    if (soundEnabled) {
-      _invoke('playSweep');
+    if (soundEnabled && beadVolume > 0.001) {
+      _invoke('playSweep', {'volume': beadVolume.clamp(0.0, 1.0)});
     }
-    if (hapticsEnabled) {
-      HapticFeedback.lightImpact();
-    }
+    _vibrate(baseDurationMs: 22, amplitudeFactor: 0.85);
   }
 
   void playReset() => playSweep();
 
   void playSuccess() {
-    if (soundEnabled) {
-      _invoke('playBeadUp');
+    if (soundEnabled && beadVolume > 0.001) {
+      _invoke('playBeadUp', {'volume': beadVolume.clamp(0.0, 1.0)});
     }
-    if (hapticsEnabled) {
-      HapticFeedback.mediumImpact();
-    }
+    _vibrate(baseDurationMs: 26, amplitudeFactor: 0.95);
   }
 
   void playError() {
-    if (hapticsEnabled) {
-      HapticFeedback.heavyImpact();
-    }
+    _vibrate(baseDurationMs: 42, amplitudeFactor: 1.0);
   }
 
-  void _invoke(String method) {
-    _channel.invokeMethod<void>(method).catchError((_) {
+  void previewHaptic() {
+    if (!hasVibrator) return;
+    final intensity = hapticIntensity.clamp(0.2, 1.0);
+    final duration = hasAmplitudeControl ? 22 : (10 + (intensity * 26)).round();
+    final amp = (intensity * 255).round().clamp(25, 255);
+    _channel.invokeMethod<void>('vibrate', {
+      'durationMs': duration,
+      'amplitude': amp,
+    }).catchError((_) {
+      HapticFeedback.mediumImpact();
+    });
+  }
+
+  void _vibrate({required int baseDurationMs, required double amplitudeFactor}) {
+    if (!hapticsEnabled || !hasVibrator) return;
+    final intensity = hapticIntensity.clamp(0.2, 1.0);
+    final duration = hasAmplitudeControl
+        ? baseDurationMs
+        : (baseDurationMs * (0.65 + intensity * 0.85)).round().clamp(8, 60);
+    final amp = (intensity * amplitudeFactor * 255).round().clamp(25, 255);
+    _channel.invokeMethod<void>('vibrate', {
+      'durationMs': duration,
+      'amplitude': amp,
+    }).catchError((_) {
+      if (amplitudeFactor >= 0.95) {
+        HapticFeedback.mediumImpact();
+      } else {
+        HapticFeedback.selectionClick();
+      }
+    });
+  }
+
+  void _invoke(String method, [Map<String, dynamic>? args]) {
+    _channel.invokeMethod<void>(method, args).catchError((_) {
       SystemSound.play(SystemSoundType.click);
     });
   }

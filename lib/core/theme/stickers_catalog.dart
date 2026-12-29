@@ -87,7 +87,7 @@ class PlacedSticker {
   factory PlacedSticker.fromJson(Map<String, dynamic> json) => PlacedSticker(
         instanceId: (json['instanceId'] as String?) ??
             'st_${DateTime.now().microsecondsSinceEpoch}',
-        stickerId: (json['stickerId'] as String?) ?? 'hc_1',
+        stickerId: (json['stickerId'] as String?) ?? 'ca_1',
         x: ((json['x'] as num?)?.toDouble() ?? 0.5).clamp(0.05, 0.95),
         y: ((json['y'] as num?)?.toDouble() ?? 0.5).clamp(0.05, 0.95),
         scale: ((json['scale'] as num?)?.toDouble() ?? 1.0).clamp(0.35, 2.40),
@@ -98,26 +98,27 @@ class PlacedSticker {
       );
 }
 
-/// **9 strictly family-safe 3D sticker categories totaling 450 unique stickers**
-/// (`50` studio-lit MIT Microsoft Fluent 3D WebP renders per category;
-/// ZERO anime, ZERO flat SVGs, ZERO circles, ZERO LGBT/rainbow, ZERO 18+).
+/// **6 strictly organized, family-safe sticker categories (496 total WebP stickers)**:
+/// - `cartoonAnime`: **230** user-provided Cartoon & Anime character stickers
+/// - `study`: **80** user-provided Study, Math & Numbers stickers
+/// - `motivation`: **50** 3D encouragement & achievement badges
+/// - `animals`: **50** 3D animals
+/// - `nature`: **46** pure 3D flowers, plants, weather & landscape
+/// - `sweets`: **40** pure 3D desserts, fruits & sweet drinks
 enum StickerCategory {
-  heroesCartoon,
+  cartoonAnime,
+  study,
   motivation,
-  mathBrain,
   animals,
   nature,
-  space,
   sweets,
-  japanese,
-  sportsAwards,
 }
 
 StickerCategory _categoryFromName(String name) {
   for (final c in StickerCategory.values) {
     if (c.name == name) return c;
   }
-  return StickerCategory.heroesCartoon;
+  return StickerCategory.cartoonAnime;
 }
 
 /// Definition of one studio-lit 3D transparent WebP sticker (`assetPath`).
@@ -156,7 +157,7 @@ const _accentPalettes = [
   (Color(0xFFF97316), Color(0xFFFFEDD5)),
 ];
 
-/// All **450 strictly kid-safe 3D WebP stickers** (`9 × 50` categories).
+/// All **496 strictly kid-safe WebP stickers** across **6 clean categories**.
 final List<SorobanSticker> kSorobanStickers = [
   for (var i = 0; i < kStickers3dManifest.length; i++)
     SorobanSticker(
@@ -170,9 +171,9 @@ final List<SorobanSticker> kSorobanStickers = [
     ),
 ];
 
-/// Interleaved mixed order across all **9 categories** so the default `"All / Mixed"`
-/// gallery view blends 3D Heroes, Motivation, Math/Abacus, Animals, Nature,
-/// Space, Sweets, Japanese, and Sports/Awards smoothly.
+/// Interleaved mixed order across all **6 categories** so the default `"All / Mixed"`
+/// gallery view blends Cartoon & Anime, Study & Math, Motivation, Animals,
+/// Nature, and Sweets smoothly.
 final List<SorobanSticker> kMixedStickers = (() {
   final buckets = [
     for (final c in StickerCategory.values)
@@ -198,21 +199,37 @@ SorobanSticker? findStickerById(String? id) {
     if (s.id == id) return s;
   }
   // Safe migration fallbacks for removed legacy IDs.
+  if (id.startsWith('hc_')) {
+    final n = int.tryParse(id.substring(3)) ?? 1;
+    return findStickerById('ca_${((n - 1) % 230) + 1}');
+  }
   if (id.startsWith('hero_')) {
     final n = int.tryParse(id.substring(5)) ?? 1;
-    return findStickerById('hc_${((n - 1) % 50) + 1}');
+    return findStickerById('ca_${((n - 1) % 230) + 1}');
   }
   if (id.startsWith('cartoon_')) {
     final n = int.tryParse(id.substring(8)) ?? 1;
-    return findStickerById('hc_${((n - 1) % 50) + 1}');
+    return findStickerById('ca_${((n - 1) % 230) + 1}');
   }
   if (id.startsWith('anime_')) {
     final n = int.tryParse(id.substring(6)) ?? 1;
-    return findStickerById('hc_${((n - 1) % 50) + 1}');
+    return findStickerById('ca_${((n - 1) % 230) + 1}');
   }
-  if (id.startsWith('study_')) {
+  if (id.startsWith('math_')) {
+    final n = int.tryParse(id.substring(5)) ?? 1;
+    return findStickerById('study_${((n - 1) % 80) + 1}');
+  }
+  if (id.startsWith('space_')) {
     final n = int.tryParse(id.substring(6)) ?? 1;
-    return findStickerById('math_${((n - 1) % 50) + 1}');
+    return findStickerById('mot_${((n - 1) % 50) + 1}');
+  }
+  if (id.startsWith('jp_')) {
+    final n = int.tryParse(id.substring(3)) ?? 1;
+    return findStickerById('mot_${((n - 1) % 50) + 1}');
+  }
+  if (id.startsWith('award_')) {
+    final n = int.tryParse(id.substring(6)) ?? 1;
+    return findStickerById('mot_${((n - 1) % 50) + 1}');
   }
   return null;
 }
