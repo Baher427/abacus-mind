@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -7,14 +10,23 @@ import '../../core/engine/soroban_problem_generator.dart';
 import '../../core/engine/soroban_rule_engine.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/app_scope.dart';
+import '../../shared/widgets/numeric_bottom_keyboard.dart';
 import '../../shared/widgets/orientation_guard.dart';
 import '../../shared/widgets/quick_clear_button.dart';
+import '../../shared/widgets/soroban_walkthrough_view.dart';
 import '../board/soroban_widget.dart';
 
-enum _FlashPhase { countdown, flashing, input, result }
+enum _FlashPhase {
+  countdown,
+  flashing,
+  revealPrompt,
+  revealAnswer,
+  input,
+  correctFlash,
+  result,
+  walkthrough,
+}
 
-/// Lightweight immutable frame state emitted at display refresh rate into a
-/// [ValueNotifier] so 60/120 Hz Flash animations never rebuild the full tree.
 class _FlashFrameState {
   const _FlashFrameState({
     required this.termIndex,
@@ -24,15 +36,66 @@ class _FlashFrameState {
 
   final int termIndex;
   final bool visible;
-
-  /// Normalized progress inside the visible portion of the current term `[0..1]`.
   final double phase;
 }
 
-/// High-contrast Flash Anzan stage engineered with frame-accurate [Ticker]
-/// elapsed-duration timing (zero Timer drift, zero overlapping controllers),
-/// smooth Fade/Scale/Slide animations, 7 WCAG-verified palettes, `20%` blank
-/// anti-confusion gaps, synced `SoundPool` profiles & cues, and Dual Input.
+class _HoldProgressRingPainter extends CustomPainter {
+  const _HoldProgressRingPainter({
+    required this.progress,
+    required this.color,
+    required this.trackColor,
+  });
+
+  final double progress;
+  final Color color;
+  final Color trackColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final baseRadius = math.min(size.width, size.height) * 0.34;
+    final radius = baseRadius + progress * (math.min(size.width, size.height) * 0.14);
+
+    if (progress > 0.0) {
+      final glowPaint = Paint()
+        ..color = color.withValues(alpha: 0.10 + progress * 0.14)
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(center, radius, glowPaint);
+    }
+
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5.0;
+    canvas.drawCircle(center, radius, trackPaint);
+
+    if (progress > 0.0) {
+      final sweepPaint = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 6.5
+        ..strokeCap = StrokeCap.round;
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        -math.pi / 2,
+        2 * math.pi * progress.clamp(0.0, 1.0),
+        false,
+        sweepPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HoldProgressRingPainter old) =>
+      old.progress != progress || old.color != color;
+}
+
+/// High-contrast Flash Anzan stage supporting both dedicated modes:
+/// - **Training Mode**: flash -> `?` prompt -> tap to reveal answer -> press & hold
+///   2.0s with growing circular progress ring to advance to next problem.
+/// - **Challenge Mode**: flash -> bottom-docked keyboard or Soroban -> instant
+///   auto-advance on correct answer; wrong answer displays answer breakdown +
+///   step-by-step Soroban walkthrough + immediate Skip button.
 class FlashPlayScreen extends StatefulWidget {
   const FlashPlayScreen({
     super.key,
@@ -46,13 +109,15 @@ class FlashPlayScreen extends StatefulWidget {
 }
 
 class _FlashPlayScreenState extends State<FlashPlayScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final _ruleEngine = SorobanRuleEngine();
   final ValueNotifier<_FlashFrameState> _frameNotifier =
       ValueNotifier<_FlashFrameState>(
     const _FlashFrameState(termIndex: -1, visible: false, phase: 0.0),
   );
   Ticker? _ticker;
+  late final AnimationController _holdController;
+  Timer? _advanceTimer;
   int _phaseStartMs = 0;
   bool _pendingPhaseReset = false;
 
@@ -64,12 +129,10 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
   int _countdownVal = 3;
   int _lastCountdownShown = -1;
   int _flashIndex = -1;
-  bool _inBlankGap = false;
   int _activeSpeedMs = 1000;
   bool _isReplay = false;
 
   String _keypadBuffer = '';
-  bool _lastCorrect = false;
   BigInt _lastSubmitted = BigInt.zero;
   int _questionsPlayed = 0;
   int _correctTotal = 0;
@@ -77,12 +140,26 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
   bool _showReview = false;
   bool _initialized = false;
 
+  bool get _isTraining => _config.playMode == FlashPlayMode.training;
+
   @override
   void initState() {
     super.initState();
     _config = widget.initialConfig;
     _activeSpeedMs = _config.speedMs;
     _ticker = createTicker(_onTick);
+    _holdController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2000),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed &&
+            mounted &&
+            _phase == _FlashPhase.revealAnswer) {
+          AppScope.of(context).feedback.playSuccess();
+          _questionsPlayed++;
+          _handleNextOrFinish();
+        }
+      });
   }
 
   @override
@@ -96,6 +173,8 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
 
   @override
   void dispose() {
+    _advanceTimer?.cancel();
+    _holdController.dispose();
     _ticker?.stop();
     _ticker?.dispose();
     _frameNotifier.dispose();
@@ -103,11 +182,16 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
   }
 
   void _startNewProblem({required bool isReplay, int? speedOverrideMs}) {
+    _advanceTimer?.cancel();
+    _holdController.reset();
     _ticker?.stop();
     if (!isReplay) {
+      final rc = _config.ruleConfig;
       _problem = _ruleEngine.generateRuleProblem(
-        _config.ruleConfig,
+        rc,
         maxRods: kMaxSorobanRods,
+        requireTargetRuleHit: rc.ruleMode != SorobanRuleMode.allRules &&
+            rc.ruleMode != SorobanRuleMode.directOnly,
       );
       _activeSpeedMs = _config.speedMs;
     } else {
@@ -118,7 +202,6 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
     _keypadBuffer = '';
     _showReview = false;
     _flashIndex = -1;
-    _inBlankGap = false;
     _frameNotifier.value =
         const _FlashFrameState(termIndex: -1, visible: false, phase: 0.0);
     _countdownVal = 3;
@@ -141,7 +224,6 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
     final elapsedMs = nowMs - _phaseStartMs;
 
     if (_phase == _FlashPhase.countdown) {
-      // 3 ticks of 550ms each (1.65s total lead-in)
       const stepMs = 550;
       final idx = elapsedMs ~/ stepMs;
       if (idx >= 3) {
@@ -154,9 +236,8 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
         setState(() {
           _phase = _FlashPhase.flashing;
           _flashIndex = 0;
-          _inBlankGap = false;
         });
-        _emitFlashFeedback(0);
+        _emitFlashFeedback();
         return;
       }
       final nextVal = 3 - idx;
@@ -179,42 +260,32 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
           AppScope.of(context).feedback.playFlashComplete();
         }
         setState(() {
-          _phase = _FlashPhase.input;
-          _inBlankGap = false;
+          _phase =
+              _isTraining ? _FlashPhase.revealPrompt : _FlashPhase.input;
         });
         return;
       }
 
       final withinMs = elapsedMs % intervalMs;
-      final gapMs = _config.antiConfusion ? (intervalMs * 0.20).round() : 0;
+      final gapMs = (intervalMs * 0.16).round().clamp(45, 180);
       final visibleMs = (intervalMs - gapMs).clamp(1, intervalMs);
-      final nextBlank = gapMs > 0 && withinMs >= visibleMs;
+      final nextBlank = withinMs >= visibleMs;
       final phase = nextBlank ? 1.0 : (withinMs / visibleMs).clamp(0.0, 1.0);
 
-      // Update animation frame via ValueNotifier (zero full-tree setState!).
       _frameNotifier.value = _FlashFrameState(
         termIndex: termIdx,
         visible: !nextBlank,
         phase: phase,
       );
 
-      // Only call setState when term index changes (for top counter text).
-      if (termIdx != _flashIndex || nextBlank != _inBlankGap) {
-        final enteredNewTerm = termIdx != _flashIndex;
-        if (enteredNewTerm) {
-          setState(() {
-            _flashIndex = termIdx;
-            _inBlankGap = nextBlank;
-          });
-          _emitFlashFeedback(termIdx);
-        } else {
-          _inBlankGap = nextBlank;
-        }
+      if (termIdx != _flashIndex) {
+        _flashIndex = termIdx;
+        _emitFlashFeedback();
       }
     }
   }
 
-  void _emitFlashFeedback(int termIdx) {
+  void _emitFlashFeedback() {
     final controller = AppScope.of(context);
     if (_config.soundProfile != FlashSoundProfile.silent) {
       controller.feedback.playFlashProfile(_config.soundProfile.name);
@@ -225,7 +296,6 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
     final controller = AppScope.of(context);
     final isCorrect = entered == _problem.answer;
     _lastSubmitted = entered;
-    _lastCorrect = isCorrect;
 
     if (!_isReplay) {
       _questionsPlayed++;
@@ -255,7 +325,17 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
           : controller.feedback.playError();
     }
 
-    setState(() => _phase = _FlashPhase.result);
+    if (isCorrect) {
+      // Instant green confirmation then auto-advance immediately!
+      setState(() => _phase = _FlashPhase.correctFlash);
+      _advanceTimer?.cancel();
+      _advanceTimer = Timer(const Duration(milliseconds: 420), () {
+        if (!mounted) return;
+        _handleNextOrFinish();
+      });
+    } else {
+      setState(() => _phase = _FlashPhase.result);
+    }
   }
 
   void _onKeypadKey(String key) {
@@ -309,11 +389,14 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${l10n.score}: $_correctTotal / $_questionsPlayed'),
-            const SizedBox(height: 4),
-            Text('${l10n.accuracy}: $accuracy%'),
-            const SizedBox(height: 4),
-            Text(l10n.streakCount(_streak)),
+            if (!_isTraining) ...[
+              Text('${l10n.score}: $_correctTotal / $_questionsPlayed'),
+              const SizedBox(height: 4),
+              Text('${l10n.accuracy}: $accuracy%'),
+              const SizedBox(height: 4),
+              Text(l10n.streakCount(_streak)),
+            ] else
+              Text('${l10n.flashTabTraining}: $_questionsPlayed'),
           ],
         ),
         actions: [
@@ -332,18 +415,15 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
   FlashPaletteTokens get _palette =>
       FlashPaletteTokens.forPreset(_config.colorPreset);
 
-  Color _numberColor({required bool isRepeat}) {
-    final p = _palette;
-    final base = Color(p.numberArgb);
-    if (!isRepeat || !_config.antiConfusion) return base;
-    return Color(p.repeatArgb);
-  }
+  Color _numberColor() => Color(_palette.numberArgb);
 
   @override
   Widget build(BuildContext context) {
-    final isSoroban = _config.inputMode == FlashInputMode.soroban;
+    final needsLandscape = (!_isTraining &&
+            _config.inputMode == FlashInputMode.soroban) ||
+        _phase == _FlashPhase.walkthrough;
     final content = _buildStage(context);
-    if (isSoroban) {
+    if (needsLandscape) {
       return LandscapeGuard(child: content);
     }
     return content;
@@ -358,77 +438,117 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
     return Scaffold(
       backgroundColor: bg,
       body: SafeArea(
+        bottom: _phase != _FlashPhase.input ||
+            _config.inputMode == FlashInputMode.soroban,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+          padding: EdgeInsets.fromLTRB(
+            _phase == _FlashPhase.input &&
+                    _config.inputMode == FlashInputMode.keypad
+                ? 0
+                : 12,
+            6,
+            _phase == _FlashPhase.input &&
+                    _config.inputMode == FlashInputMode.keypad
+                ? 0
+                : 12,
+            _phase == _FlashPhase.input &&
+                    _config.inputMode == FlashInputMode.keypad
+                ? 0
+                : 10,
+          ),
           child: Column(
             children: [
-              // Ultra-slim palette-adapted top bar
-              SizedBox(
-                height: 36,
-                child: Row(
-                  children: [
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      color: hudFg,
-                      icon: const BackButtonIcon(),
-                      onPressed: () => Navigator.of(context).maybePop(),
-                    ),
-                    Expanded(
-                      child: Text(
-                        _config.endlessSession
-                            ? l10n.flashTitle
-                            : '${_questionsPlayed + (_phase == _FlashPhase.result ? 0 : 1)} / ${_config.ruleConfig.questionCount}',
-                        style: TextStyle(
-                          color: hudFg,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: _phase == _FlashPhase.input &&
+                          _config.inputMode == FlashInputMode.keypad
+                      ? 12
+                      : 0,
+                ),
+                child: SizedBox(
+                  height: 36,
+                  child: Row(
+                    children: [
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        color: hudFg,
+                        icon: const BackButtonIcon(),
+                        onPressed: () => Navigator.of(context).maybePop(),
                       ),
-                    ),
-                    if (_phase == _FlashPhase.flashing)
-                      Text(
-                        '${(_flashIndex + 1).clamp(1, _problem.verticalTerms.length)}/${_problem.verticalTerms.length}',
-                        style: TextStyle(
-                          color: hudFg.withValues(alpha: 0.72),
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                      Expanded(
+                        child: Text(
+                          _config.endlessSession
+                              ? (_isTraining
+                                  ? l10n.flashTabTraining
+                                  : l10n.flashTabChallenge)
+                              : '${_questionsPlayed + (_phase == _FlashPhase.result || _phase == _FlashPhase.correctFlash || _phase == _FlashPhase.walkthrough ? 0 : 1)} / ${_config.ruleConfig.questionCount}',
+                          style: TextStyle(
+                            color: hudFg,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                    if (_streak > 0) ...[
-                      const SizedBox(width: 8),
-                      Icon(
-                        LucideIcons.flame,
-                        size: 14,
-                        color: p.stageBgArgb == 0xFFF4F1EA
-                            ? const Color(0xFFD97706)
-                            : const Color(0xFFFACC15),
-                      ),
-                      const SizedBox(width: 2),
-                      Text(
-                        '$_streak',
-                        style: TextStyle(
+                      if (_phase == _FlashPhase.flashing)
+                        ValueListenableBuilder<_FlashFrameState>(
+                          valueListenable: _frameNotifier,
+                          builder: (context, frame, _) => Text(
+                            '${(frame.termIndex + 1).clamp(1, _problem.verticalTerms.length)}/${_problem.verticalTerms.length}',
+                            key: const Key('flash_step_counter'),
+                            style: TextStyle(
+                              color: hudFg.withValues(alpha: 0.78),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ),
+                      if (!_isTraining && _streak > 0) ...[
+                        const SizedBox(width: 8),
+                        Icon(
+                          LucideIcons.flame,
+                          size: 14,
                           color: p.stageBgArgb == 0xFFF4F1EA
                               ? const Color(0xFFD97706)
                               : const Color(0xFFFACC15),
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
                         ),
-                      ),
+                        const SizedBox(width: 2),
+                        Text(
+                          '$_streak',
+                          style: TextStyle(
+                            color: p.stageBgArgb == 0xFFF4F1EA
+                                ? const Color(0xFFD97706)
+                                : const Color(0xFFFACC15),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
               Expanded(
                 child: switch (_phase) {
                   _FlashPhase.countdown => _buildCountdown(l10n),
                   _FlashPhase.flashing => _buildFlashing(),
-                  _FlashPhase.input => _config.inputMode == FlashInputMode.soroban
-                      ? _buildSorobanInput(l10n)
-                      : _buildKeypadInput(l10n),
+                  _FlashPhase.revealPrompt => _buildRevealPrompt(l10n),
+                  _FlashPhase.revealAnswer => _buildRevealAnswer(l10n),
+                  _FlashPhase.input =>
+                    _config.inputMode == FlashInputMode.soroban
+                        ? _buildSorobanInput(l10n)
+                        : _buildKeypadInput(l10n),
+                  _FlashPhase.correctFlash => _buildCorrectFlash(l10n),
                   _FlashPhase.result => _buildResult(l10n),
+                  _FlashPhase.walkthrough => SorobanWalkthroughView(
+                      problem: _problem,
+                      accentColor: _numberColor(),
+                      foregroundColor: hudFg,
+                      skipLabel: l10n.walkthroughSkipNext,
+                      onSkip: _handleNextOrFinish,
+                    ),
                 },
               ),
             ],
@@ -456,7 +576,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
           Text(
             '$_countdownVal',
             style: TextStyle(
-              color: _numberColor(isRepeat: false),
+              color: _numberColor(),
               fontSize: 96,
               fontWeight: FontWeight.w900,
               fontFeatures: const [FontFeature.tabularFigures()],
@@ -468,220 +588,290 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
   }
 
   Widget _buildFlashing() {
-    return ValueListenableBuilder<_FlashFrameState>(
-      valueListenable: _frameNotifier,
-      builder: (context, frame, _) {
-        if (!frame.visible ||
-            frame.termIndex < 0 ||
-            frame.termIndex >= _problem.verticalTerms.length) {
-          return const SizedBox.expand();
-        }
-        final term = _problem.verticalTerms[frame.termIndex];
-        final prev = frame.termIndex > 0
-            ? _problem.verticalTerms[frame.termIndex - 1]
-            : null;
-        final isRepeat = prev != null &&
-            prev.value == term.value &&
-            prev.isSubtract == term.isSubtract;
-        final displayText = term.isSubtract
-            ? '−${SorobanBoard.formatBigInt(term.value)}'
-            : SorobanBoard.formatBigInt(term.value);
-        final digits = displayText.length;
+    final baseColor = _numberColor();
+    final totalTerms = _problem.verticalTerms.length;
+    final hudFg = Color(_palette.hudFgArgb);
 
-        final t = frame.phase.clamp(0.0, 1.0);
-        const fadeEdge = 0.18;
-        double opacity = 1.0;
-        double scale = 1.0;
-        double translateY = 0.0;
+    return RepaintBoundary(
+      child: ValueListenableBuilder<_FlashFrameState>(
+        valueListenable: _frameNotifier,
+        builder: (context, frame, _) {
+          final currentIdx = frame.termIndex;
+          final showDots = totalTerms <= 15;
+          final barFraction = totalTerms == 0
+              ? 0.0
+              : ((currentIdx + 1).clamp(0, totalTerms) / totalTerms);
 
-        if (_config.animationStyle != FlashAnimationStyle.instant) {
-          if (t < fadeEdge) {
-            final e = Curves.easeOutCubic.transform(t / fadeEdge);
-            opacity = e;
-            if (_config.animationStyle == FlashAnimationStyle.fadeScale) {
-              scale = 0.86 + (0.14 * e);
-            } else if (_config.animationStyle == FlashAnimationStyle.fadeSlide) {
-              translateY = (1.0 - e) * 16.0;
+          Widget numberStage = const SizedBox.expand();
+          if (frame.visible && currentIdx >= 0 && currentIdx < totalTerms) {
+            final term = _problem.verticalTerms[currentIdx];
+            final displayText = term.isSubtract
+                ? '−${SorobanBoard.formatBigInt(term.value)}'
+                : SorobanBoard.formatBigInt(term.value);
+            final digits = displayText.length;
+
+            final t = frame.phase.clamp(0.0, 1.0);
+            const fadeEdge = 0.14;
+            double opacity = 1.0;
+            double scale = 1.0;
+            double translateY = 0.0;
+
+            if (_config.animationStyle != FlashAnimationStyle.instant) {
+              if (t < fadeEdge) {
+                final e = Curves.easeOutQuart.transform(t / fadeEdge);
+                opacity = e;
+                if (_config.animationStyle == FlashAnimationStyle.fadeScale) {
+                  scale = 0.88 + (0.12 * e);
+                } else if (_config.animationStyle ==
+                    FlashAnimationStyle.fadeSlide) {
+                  translateY = (1.0 - e) * 14.0;
+                }
+              } else if (t > 1.0 - fadeEdge) {
+                final e = Curves.easeInQuad
+                    .transform((t - (1.0 - fadeEdge)) / fadeEdge);
+                opacity = 1.0 - e;
+                if (_config.animationStyle == FlashAnimationStyle.fadeScale) {
+                  scale = 1.0 - (0.05 * e);
+                } else if (_config.animationStyle ==
+                    FlashAnimationStyle.fadeSlide) {
+                  translateY = -e * 10.0;
+                }
+              }
             }
-          } else if (t > 1.0 - fadeEdge) {
-            final e =
-                Curves.easeInCubic.transform((t - (1.0 - fadeEdge)) / fadeEdge);
-            opacity = 1.0 - e;
+
+            final fadedColor = baseColor.withValues(
+              alpha: opacity.clamp(0.0, 1.0),
+            );
+            Widget number = Text(
+              displayText,
+              key: const Key('flash_active_number'),
+              style: TextStyle(
+                color: fadedColor,
+                fontSize: digits <= 2 ? 128 : (digits <= 4 ? 92 : 70),
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.5,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            );
             if (_config.animationStyle == FlashAnimationStyle.fadeScale) {
-              scale = 1.0 - (0.06 * e);
-            } else if (_config.animationStyle == FlashAnimationStyle.fadeSlide) {
-              translateY = -e * 12.0;
+              number = Transform.scale(scale: scale, child: number);
+            } else if (_config.animationStyle ==
+                FlashAnimationStyle.fadeSlide) {
+              number = Transform.translate(
+                offset: Offset(0, translateY),
+                child: number,
+              );
             }
+
+            numberStage = Directionality(
+              textDirection: TextDirection.ltr,
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: number,
+                  ),
+                ),
+              ),
+            );
           }
-        }
 
-        Widget number = Text(
-          displayText,
-          key: const Key('flash_active_number'),
-          style: TextStyle(
-            color: _numberColor(isRepeat: isRepeat),
-            fontSize: digits <= 2 ? 128 : (digits <= 4 ? 92 : 70),
-            fontWeight: FontWeight.w900,
-            letterSpacing: 1.5,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        );
-        if (_config.animationStyle == FlashAnimationStyle.fadeScale) {
-          number = Transform.scale(scale: scale, child: number);
-        } else if (_config.animationStyle == FlashAnimationStyle.fadeSlide) {
-          number = Transform.translate(
-            offset: Offset(0, translateY),
-            child: number,
+          return Column(
+            children: [
+              Padding(
+                key: const Key('flash_step_indicator'),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: SizedBox(
+                        height: 4,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ColoredBox(color: hudFg.withValues(alpha: 0.14)),
+                            FractionallySizedBox(
+                              alignment: AlignmentDirectional.centerStart,
+                              widthFactor: barFraction,
+                              child: ColoredBox(
+                                color: baseColor.withValues(
+                                  alpha: frame.visible ? 0.90 : 0.32,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (showDots) ...[
+                      const SizedBox(height: 7),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(totalTerms, (i) {
+                          final active = i == currentIdx && frame.visible;
+                          final past = i < currentIdx;
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: active
+                                    ? baseColor
+                                    : (past
+                                        ? baseColor.withValues(alpha: 0.45)
+                                        : hudFg.withValues(alpha: 0.16)),
+                              ),
+                              child: SizedBox(
+                                width: active ? 9 : 6,
+                                height: active ? 9 : 6,
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Expanded(child: numberStage),
+            ],
           );
-        }
+        },
+      ),
+    );
+  }
 
-        return Directionality(
-          textDirection: TextDirection.ltr,
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Opacity(
-                  key: const Key('flash_active_opacity'),
-                  opacity: opacity.clamp(0.0, 1.0),
-                  child: number,
+  Widget _buildRevealPrompt(AppLocalizations l10n) {
+    final accent = _numberColor();
+    final hudFg = Color(_palette.hudFgArgb);
+
+    return GestureDetector(
+      key: const Key('flash_training_tap_reveal'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        AppScope.of(context).feedback.playBeadUp();
+        setState(() => _phase = _FlashPhase.revealAnswer);
+      },
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '?',
+              key: const Key('flash_training_question_mark'),
+              style: TextStyle(
+                color: accent,
+                fontSize: 138,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              l10n.flashTapToReveal,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: hudFg.withValues(alpha: 0.78),
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRevealAnswer(AppLocalizations l10n) {
+    final accent = _numberColor();
+    final hudFg = Color(_palette.hudFgArgb);
+    final answerText = _problem.formattedAnswer;
+
+    return Listener(
+      key: const Key('flash_training_hold_area'),
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) => _holdController.forward(),
+      onPointerUp: (_) {
+        if (!_holdController.isCompleted) {
+          _holdController.reverse();
+        }
+      },
+      onPointerCancel: (_) {
+        if (!_holdController.isCompleted) {
+          _holdController.reverse();
+        }
+      },
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 260,
+              height: 260,
+              child: AnimatedBuilder(
+                animation: _holdController,
+                builder: (_, child) => CustomPaint(
+                  key: const Key('flash_hold_ring'),
+                  painter: _HoldProgressRingPainter(
+                    progress: _holdController.value,
+                    color: accent,
+                    trackColor: hudFg.withValues(alpha: 0.16),
+                  ),
+                  child: child,
+                ),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        answerText,
+                        key: const Key('flash_training_revealed_answer'),
+                        style: TextStyle(
+                          color: accent,
+                          fontSize: answerText.length <= 3 ? 96 : 64,
+                          fontWeight: FontWeight.w900,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        );
-      },
+            const SizedBox(height: 16),
+            Text(
+              l10n.flashHoldTwoSecondsNext,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: hudFg.withValues(alpha: 0.80),
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildKeypadInput(AppLocalizations l10n) {
     final p = _palette;
-    final accent = _numberColor(isRepeat: false);
-    final hudFg = Color(p.hudFgArgb);
-    final surface = Color(p.surfaceArgb);
     final utilBg = p.stageBgArgb == 0xFFF4F1EA
         ? const Color(0xFFDCD5C7)
         : const Color(0xFF1F2633);
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(
-          l10n.enterYourAnswer,
-          style: TextStyle(
-            color: hudFg.withValues(alpha: 0.72),
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Container(
-          width: double.infinity,
-          constraints: const BoxConstraints(maxWidth: 340),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-          decoration: BoxDecoration(
-            color: surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: accent.withValues(alpha: 0.5)),
-          ),
-          child: Text(
-            _keypadBuffer.isEmpty ? '—' : _keypadBuffer,
-            key: const Key('flash_keypad_display'),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: _keypadBuffer.isEmpty
-                  ? hudFg.withValues(alpha: 0.25)
-                  : accent,
-              fontSize: 34,
-              fontWeight: FontWeight.w900,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 320),
-          child: Column(
-            children: [
-              for (final row in const [
-                ['7', '8', '9'],
-                ['4', '5', '6'],
-                ['1', '2', '3'],
-                ['clear', '0', 'del'],
-              ])
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: row.map((k) {
-                      final isUtil = k == 'clear' || k == 'del';
-                      return Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: SizedBox(
-                            height: 54,
-                            child: ElevatedButton(
-                              key: Key('flash_key_$k'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: isUtil ? utilBg : surface,
-                                foregroundColor: hudFg,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                              onPressed: () => _onKeypadKey(k),
-                              child: k == 'del'
-                                  ? const Icon(LucideIcons.delete, size: 20)
-                                  : (k == 'clear'
-                                      ? const Text(
-                                          'C',
-                                          style: TextStyle(
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        )
-                                      : Text(
-                                          k,
-                                          style: const TextStyle(
-                                            fontSize: 22,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        )),
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              const SizedBox(height: 4),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: FilledButton.icon(
-                  key: const Key('flash_submit_button'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: accent,
-                    foregroundColor: Color(p.buttonFgArgb),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed:
-                      _keypadBuffer.isEmpty ? null : () => _onKeypadKey('submit'),
-                  icon: const Icon(LucideIcons.check, size: 20),
-                  label: Text(
-                    l10n.checkAnswer,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+    return NumericBottomKeyboard(
+      value: _keypadBuffer,
+      promptLabel: l10n.enterYourAnswer,
+      submitLabel: l10n.checkAnswer,
+      accentColor: _numberColor(),
+      surfaceColor: Color(p.surfaceArgb),
+      foregroundColor: Color(p.hudFgArgb),
+      buttonForegroundColor: Color(p.buttonFgArgb),
+      utilityBackgroundColor: utilBg,
+      onKeyPressed: _onKeypadKey,
     );
   }
 
@@ -689,7 +879,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
     final controller = AppScope.of(context);
     final theme = controller.activeTheme;
     final p = _palette;
-    final accent = _numberColor(isRepeat: false);
+    final accent = _numberColor();
     final hudFg = Color(p.hudFgArgb);
     return Column(
       children: [
@@ -746,11 +936,36 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                   : controller.feedback.playBeadDown(),
               onQuickClear: controller.feedback.playSweep,
               onBoardChanged: (next) => setState(() => _board = next),
-              maxHeight: 420,
+              maxHeight: (MediaQuery.sizeOf(context).height * 0.74)
+                  .clamp(260.0, 540.0),
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildCorrectFlash(AppLocalizations l10n) {
+    final isPaper = _palette.stageBgArgb == 0xFFF4F1EA;
+    final okColor =
+        isPaper ? const Color(0xFF15803D) : const Color(0xFF4ADE80);
+    return Center(
+      key: const Key('flash_correct_auto_advance'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(LucideIcons.circleCheck, size: 84, color: okColor),
+          const SizedBox(height: 12),
+          Text(
+            l10n.correctWellDone,
+            style: TextStyle(
+              color: okColor,
+              fontSize: 24,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -759,9 +974,8 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
     final hudFg = Color(p.hudFgArgb);
     final surface = Color(p.surfaceArgb);
     final isPaper = p.stageBgArgb == 0xFFF4F1EA;
-    final resultColor = _lastCorrect
-        ? (isPaper ? const Color(0xFF15803D) : const Color(0xFF4ADE80))
-        : (isPaper ? const Color(0xFFB91C1C) : const Color(0xFFF87171));
+    final resultColor =
+        isPaper ? const Color(0xFFB91C1C) : const Color(0xFFF87171);
     final totals = _problem.runningTotals;
     final slowerMs = (_activeSpeedMs * 1.4).round().clamp(150, 3500);
 
@@ -773,14 +987,10 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                _lastCorrect ? LucideIcons.circleCheck : LucideIcons.circleX,
-                size: 56,
-                color: resultColor,
-              ),
+              Icon(LucideIcons.circleX, size: 56, color: resultColor),
               const SizedBox(height: 8),
               Text(
-                _lastCorrect ? l10n.correctWellDone : l10n.tryAgain,
+                l10n.tryAgain,
                 style: TextStyle(
                   color: resultColor,
                   fontSize: 20,
@@ -801,9 +1011,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                 child: Column(
                   children: [
                     Text(
-                      l10n.correctAnswerIs(
-                        SorobanBoard.formatBigInt(_problem.answer),
-                      ),
+                      l10n.correctAnswerIs(_problem.formattedAnswer),
                       style: TextStyle(
                         color: hudFg,
                         fontSize: 22,
@@ -811,19 +1019,17 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
-                    if (!_lastCorrect) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        l10n.yourAnswerIs(
-                          SorobanBoard.formatBigInt(_lastSubmitted),
-                        ),
-                        style: TextStyle(
-                          color: resultColor,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.yourAnswerIs(
+                        SorobanBoard.formatBigInt(_lastSubmitted),
                       ),
-                    ],
+                      style: TextStyle(
+                        color: resultColor,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -833,6 +1039,13 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                 runSpacing: 8,
                 alignment: WrapAlignment.center,
                 children: [
+                  FilledButton.tonalIcon(
+                    key: const Key('flash_watch_walkthrough_button'),
+                    onPressed: () =>
+                        setState(() => _phase = _FlashPhase.walkthrough),
+                    icon: const Icon(LucideIcons.playCircle, size: 17),
+                    label: Text(l10n.watchWalkthrough),
+                  ),
                   OutlinedButton.icon(
                     key: const Key('flash_review_toggle'),
                     style: OutlinedButton.styleFrom(
@@ -861,7 +1074,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                   FilledButton.icon(
                     key: const Key('flash_next_button'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: _numberColor(isRepeat: false),
+                      backgroundColor: _numberColor(),
                       foregroundColor: Color(p.buttonFgArgb),
                     ),
                     onPressed: _handleNextOrFinish,
@@ -885,7 +1098,6 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                   decoration: BoxDecoration(
                     color: surface,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: hudFg.withValues(alpha: 0.14)),
                   ),
                   child: Column(
                     children: [
@@ -896,14 +1108,10 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                '#${i + 1}   ${i == 0 ? '' : (_problem.verticalTerms[i].isSubtract ? '− ' : '+ ')}${SorobanBoard.formatBigInt(_problem.verticalTerms[i].value)}',
+                                '${i + 1}. ${_problem.verticalTerms[i].signLabel}${SorobanBoard.formatBigInt(_problem.verticalTerms[i].value)}',
                                 style: TextStyle(
-                                  color: _problem.verticalTerms[i].isSubtract
-                                      ? (isPaper
-                                          ? const Color(0xFFB91C1C)
-                                          : const Color(0xFFF87171))
-                                      : hudFg,
-                                  fontWeight: FontWeight.w800,
+                                  color: hudFg,
+                                  fontWeight: FontWeight.w700,
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
                                   ],
@@ -911,12 +1119,10 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                               ),
                               if (i < totals.length)
                                 Text(
-                                  l10n.flashRunningTotal(
-                                    SorobanBoard.formatBigInt(totals[i]),
-                                  ),
+                                  '= ${SorobanBoard.formatBigInt(totals[i])}',
                                   style: TextStyle(
                                     color: hudFg.withValues(alpha: 0.65),
-                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
                                     ],

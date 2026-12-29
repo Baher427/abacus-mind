@@ -1121,4 +1121,87 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stickerCatStudy => 'Study & Math';
+
+  @override
+  String get onboardingWelcomeTitle => 'Welcome to Abacus Mind';
+
+  @override
+  String get onboardingStep1Subtitle =>
+      'Pick your language and favorite abacus look before you start.';
+
+  @override
+  String get onboardingChooseAbacus => 'Choose Bead Shape & Abacus Colors';
+
+  @override
+  String get onboardingNext => 'Next';
+
+  @override
+  String get onboardingStickersTitle => 'Add Stickers to Your Abacus?';
+
+  @override
+  String get onboardingStickersBody =>
+      'Open the Studio to pick and place stickers behind the rods, or skip and start right away.';
+
+  @override
+  String get onboardingOpenStudioStickers => 'Add Stickers in Studio';
+
+  @override
+  String get onboardingSkipAndStart => 'Skip & Start Now';
+
+  @override
+  String get flashTabTraining => 'Training';
+
+  @override
+  String get flashTabChallenge => 'Challenge';
+
+  @override
+  String get flashTrainingModeHint =>
+      'Mental flash: a ? appears after numbers. Tap to reveal the answer, then hold 2s for the next question.';
+
+  @override
+  String get flashChallengeModeHint =>
+      'Answer with the bottom keyboard or Soroban. Correct auto-advances; wrong offers step-by-step walkthrough.';
+
+  @override
+  String get startFlashTraining => 'Start Mental Training';
+
+  @override
+  String get flashTapToReveal => 'Tap anywhere to reveal the answer';
+
+  @override
+  String get flashHoldTwoSecondsNext => 'Hold for 2 seconds for next problem';
+
+  @override
+  String get watchWalkthrough => 'Watch on Abacus';
+
+  @override
+  String get walkthroughSkipNext => 'Skip → Next';
+
+  @override
+  String get opGroupAddSubRules => 'Add / Sub (Rules)';
+
+  @override
+  String get opGroupMultiply => 'Multiply';
+
+  @override
+  String get opGroupDivide => 'Divide';
+
+  @override
+  String get multFirstDigitsLabel => 'First number digits';
+
+  @override
+  String get multSecondDigitsLabel => 'Second number digits';
+
+  @override
+  String get divDividendDigitsLabel => 'Dividend digits';
+
+  @override
+  String get divDivisorDigitsLabel => 'Divisor digits';
+
+  @override
+  String get divAllowDecimalsTitle => 'Allow Decimals';
+
+  @override
+  String get divAllowDecimalsSubtitle =>
+      'Clean terminating decimals (1–2 places) with decimal dot marker on the abacus.';
 }

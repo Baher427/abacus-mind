@@ -30,6 +30,7 @@ class ChallengePlayScreen extends StatefulWidget {
     required this.questionCount,
     this.rowCount = 2,
     this.ruleConfig,
+    this.multDivConfig,
     this.perQuestionSeconds,
   });
 
@@ -40,6 +41,7 @@ class ChallengePlayScreen extends StatefulWidget {
   final int questionCount;
   final int rowCount;
   final SorobanRuleConfig? ruleConfig;
+  final MultDivConfig? multDivConfig;
   final int? perQuestionSeconds;
 
   @override
@@ -85,6 +87,24 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
         maxRods: kMaxSorobanRods,
         requireTargetRuleHit: rc.ruleMode != SorobanRuleMode.allRules &&
             rc.ruleMode != SorobanRuleMode.directOnly,
+      );
+    } else if (widget.multDivConfig != null) {
+      final md = widget.multDivConfig!;
+      final isDiv = widget.operations.contains(SorobanOperation.division);
+      _problems = List<SorobanProblem>.generate(
+        widget.questionCount,
+        (_) => isDiv
+            ? _generator.generateCustomDivision(
+                dividendDigits: md.divDividendDigits,
+                divisorDigits: md.divDivisorDigits,
+                allowDecimals: md.divAllowDecimals,
+                rodCount: kMaxSorobanRods,
+              )
+            : _generator.generateCustomMultiplication(
+                firstDigits: md.multFirstDigits,
+                secondDigits: md.multSecondDigits,
+                rodCount: kMaxSorobanRods,
+              ),
       );
     } else {
       _problems = _generator.generateBatch(
@@ -530,12 +550,14 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
                         beadShape: controller.settings.beadShape,
                         showPlaceValues: controller.settings.showPlaceValues,
                         showRodDigits: controller.settings.showNumericReadout,
+                        decimalPlaces: _current.decimalPlaces,
                         onBeadMovedDirection: (towardBeam) => towardBeam
                             ? controller.feedback.playBeadUp()
                             : controller.feedback.playBeadDown(),
                         onQuickClear: controller.feedback.playSweep,
                         onBoardChanged: _onBoardChanged,
-                        maxHeight: 460,
+                        maxHeight: (MediaQuery.sizeOf(context).height * 0.78)
+                            .clamp(280.0, 580.0),
                       );
 
                       final railPane = VerticalQuestionRail(

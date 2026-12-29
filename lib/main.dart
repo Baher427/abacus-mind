@@ -21,6 +21,7 @@ Future<void> main() async {
     AbacusMindApp(
       controller: controller,
       controlController: controlController,
+      enableOnboarding: true,
     ),
   );
 }

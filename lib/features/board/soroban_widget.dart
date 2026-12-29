@@ -62,13 +62,16 @@ class _PointerBeadSession {
   bool committedOnImpact = false;
 }
 
-/// High-performance 60–120 FPS Japanese Soroban board:
-/// - **Zero `saveLayer`**: direct GPU-shader sprite tinting in [SorobanBeadSprite].
-/// - **Isolated repaints**: static [SorobanBackdrop] sits in its own [RepaintBoundary],
-///   and finger-drag motion updates only the beads overlay via [_dragTick].
-/// - **Realistic continuous slide physics**: no tap-to-toggle, strict single-rod
-///   finger lock, `>= 32%` / `240 px/s` auto-glide on release, `>= 90%` beam impact
-///   commit with seamless pull-back, and multi-finger `_latestBoard` tracking.
+/// High-performance 60–120 FPS Japanese Soroban board engineered for both older
+/// phones and large tablets:
+/// - **Per-rod [RepaintBoundary] & [ValueNotifier] isolation**: dragging rod `r`
+///   rebuilds ONLY the 5 beads on rod `r` — zero work on the other 12 rods and
+///   zero invalidation of the cached [SorobanBackdrop].
+/// - **Zero `saveLayer`, zero per-bead Gaussian blurs**.
+/// - **True phone & tablet proportions**: scales beads up cleanly on tablets
+///   without stretching awkward gaps between rods.
+/// - **Clip-proof scaled labels**: place-value headers & bottom rod digits use
+///   text-scale-aware height + `FittedBox` so text never drops or collides.
 class SorobanWidget extends StatefulWidget {
   const SorobanWidget({
     super.key,
@@ -81,9 +84,10 @@ class SorobanWidget extends StatefulWidget {
     this.onQuickClear,
     this.showPlaceValues = true,
     this.showRodDigits = true,
+    this.decimalPlaces = 0,
     this.highlightRods = const {},
     this.interactive = true,
-    this.maxHeight = 460,
+    this.maxHeight = 560,
     this.compact = false,
     this.stickerIdOverride,
     this.stickerPlacementOverride,
@@ -102,6 +106,7 @@ class SorobanWidget extends StatefulWidget {
   final VoidCallback? onQuickClear;
   final bool showPlaceValues;
   final bool showRodDigits;
+  final int decimalPlaces;
   final Set<int> highlightRods;
   final bool interactive;
   final double maxHeight;
@@ -119,29 +124,69 @@ class SorobanWidget extends StatefulWidget {
 
 class _SorobanWidgetState extends State<SorobanWidget> {
   final Map<int, _PointerBeadSession> _sessions = {};
-  final ValueNotifier<int> _dragTick = ValueNotifier<int>(0);
+  final List<ValueNotifier<int>> _rodTicks = [];
   _BoardMetrics? _metrics;
   late SorobanBoard _latestBoard;
+
+  void _syncRodTicks(int rodCount) {
+    while (_rodTicks.length < rodCount) {
+      _rodTicks.add(ValueNotifier<int>(0));
+    }
+    while (_rodTicks.length > rodCount) {
+      _rodTicks.removeLast().dispose();
+    }
+  }
+
+  void _bumpRod(int rodIndex) {
+    if (rodIndex >= 0 && rodIndex < _rodTicks.length) {
+      _rodTicks[rodIndex].value++;
+    }
+  }
+
+  void _bumpAllRods() {
+    for (final n in _rodTicks) {
+      n.value++;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _latestBoard = widget.board;
+    _syncRodTicks(widget.board.rodCount);
   }
 
   @override
   void didUpdateWidget(covariant SorobanWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _latestBoard = widget.board;
-    if (oldWidget.board.rodCount != widget.board.rodCount ||
-        !widget.interactive) {
+    final rodCountChanged = oldWidget.board.rodCount != widget.board.rodCount;
+    if (rodCountChanged) {
+      _syncRodTicks(widget.board.rodCount);
       _sessions.clear();
+    } else if (!widget.interactive) {
+      _sessions.clear();
+    }
+    final prevBoard = _latestBoard;
+    _latestBoard = widget.board;
+    if (rodCountChanged ||
+        oldWidget.theme != widget.theme ||
+        oldWidget.beadShape != widget.beadShape) {
+      _bumpAllRods();
+    } else {
+      for (var r = 0; r < widget.board.rodCount; r++) {
+        if (prevBoard.rods[r] != widget.board.rods[r]) {
+          _bumpRod(r);
+        }
+      }
     }
   }
 
   @override
   void dispose() {
-    _dragTick.dispose();
+    for (final n in _rodTicks) {
+      n.dispose();
+    }
+    _rodTicks.clear();
     super.dispose();
   }
 
@@ -212,7 +257,7 @@ class _SorobanWidgetState extends State<SorobanWidget> {
       anchorY: local.dy,
       lastTime: e.timeStamp,
     );
-    _dragTick.value++;
+    _bumpRod(rodIndex);
   }
 
   void _onPointerMove(PointerMoveEvent e) {
@@ -230,7 +275,6 @@ class _SorobanWidgetState extends State<SorobanWidget> {
     session.lastY = local.dy;
     session.lastTime = e.timeStamp;
 
-    // Strict single-rod finger lock: never disturb neighboring rods on horizontal drift.
     final dy = local.dy - session.anchorY;
     final travel = session.isHeaven ? m.heavenTravel : m.earthSlotGap;
     final double clampedDy;
@@ -257,34 +301,34 @@ class _SorobanWidgetState extends State<SorobanWidget> {
         session.committedOnImpact = false;
       }
     }
-    _dragTick.value++;
+    _bumpRod(session.rodIndex);
   }
 
   void _onPointerUp(PointerUpEvent e) {
     final session = _sessions.remove(e.pointer);
     final m = _metrics;
-    if (session != null &&
-        m != null &&
-        widget.interactive &&
-        session.liveDeltaY.abs() > 0.0) {
-      final travel = session.isHeaven ? m.heavenTravel : m.earthSlotGap;
-      final progress = travel > 0 ? (session.liveDeltaY.abs() / travel) : 0.0;
-      final needsDownward = (session.isHeaven && !session.initiallyActive) ||
-          (!session.isHeaven && session.initiallyActive);
-      final flickInTargetDir = needsDownward
-          ? (session.velocityY > 240.0 && session.liveDeltaY >= 5.0)
-          : (session.velocityY < -240.0 && session.liveDeltaY <= -5.0);
+    if (session != null) {
+      if (m != null && widget.interactive && session.liveDeltaY.abs() > 0.0) {
+        final travel = session.isHeaven ? m.heavenTravel : m.earthSlotGap;
+        final progress = travel > 0 ? (session.liveDeltaY.abs() / travel) : 0.0;
+        final needsDownward = (session.isHeaven && !session.initiallyActive) ||
+            (!session.isHeaven && session.initiallyActive);
+        final flickInTargetDir = needsDownward
+            ? (session.velocityY > 240.0 && session.liveDeltaY >= 5.0)
+            : (session.velocityY < -240.0 && session.liveDeltaY <= -5.0);
 
-      if (progress >= 0.32 || flickInTargetDir) {
-        _commitSessionDirection(session);
+        if (progress >= 0.32 || flickInTargetDir) {
+          _commitSessionDirection(session);
+        }
       }
+      _bumpRod(session.rodIndex);
     }
-    _dragTick.value++;
   }
 
   void _onPointerCancel(PointerCancelEvent e) {
-    if (_sessions.remove(e.pointer) != null) {
-      _dragTick.value++;
+    final session = _sessions.remove(e.pointer);
+    if (session != null) {
+      _bumpRod(session.rodIndex);
     }
   }
 
@@ -335,50 +379,75 @@ class _SorobanWidgetState extends State<SorobanWidget> {
     final board = widget.board;
     final theme = widget.theme;
     final compact = widget.compact;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(0.85, 1.35);
 
     return Directionality(
       textDirection: TextDirection.ltr,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final totalWidth = constraints.maxWidth.isFinite
+          final maxAvailW = constraints.maxWidth.isFinite
               ? constraints.maxWidth
               : 480.0;
           final rodCount = board.rodCount;
-          final framePad = compact ? 5.0 : (totalWidth < 460 ? 6.0 : 9.0);
-          final boardInnerW = (totalWidth - framePad * 2).clamp(110.0, 1400.0);
-          final rodW = boardInnerW / rodCount;
+          final framePad = compact ? 5.0 : (maxAvailW < 460 ? 6.0 : 10.0);
+          final maxAvailInnerW = (maxAvailW - framePad * 2).clamp(110.0, 1360.0);
 
+          final previewRodW = maxAvailInnerW / rodCount;
           final effectiveShowPlaces =
-              widget.showPlaceValues && !compact && rodW >= 24.0;
+              widget.showPlaceValues && !compact && previewRodW >= 20.0;
           final effectiveShowDigits =
-              widget.showRodDigits && !compact && rodW >= 20.0;
-          final labelHeaderH = effectiveShowPlaces ? 14.0 : 0.0;
-          final digitFooterH = effectiveShowDigits ? 17.0 : 0.0;
+              widget.showRodDigits && !compact && previewRodW >= 18.0;
+
+          // Text-scale-aware header & footer heights so labels never drop below board.
+          final labelHeaderH =
+              effectiveShowPlaces ? (18.0 * textScale).clamp(18.0, 26.0) : 0.0;
+          final headerGap = effectiveShowPlaces ? 2.0 : 0.0;
+          final digitFooterH =
+              effectiveShowDigits ? (22.0 * textScale).clamp(22.0, 30.0) : 0.0;
           final footerGap = effectiveShowDigits ? 3.0 : 0.0;
 
           final safeMaxH = widget.maxHeight < 84.0 ? 84.0 : widget.maxHeight;
           final availH = constraints.maxHeight.isFinite
               ? constraints.maxHeight.clamp(84.0, safeMaxH)
               : safeMaxH;
-          final beadW = (rodW * 0.90).clamp(11.0, 76.0);
+          final rawInnerH = (availH -
+                  framePad * 2 -
+                  labelHeaderH -
+                  headerGap -
+                  digitFooterH -
+                  footerGap)
+              .clamp(64.0, compact ? 420.0 : 580.0)
+              .toDouble();
+
+          // True tablet proportions: cap rod width proportionally to height so
+          // 5/7-rod boards on wide tablets never stretch awkward empty gaps.
+          final maxBeadW = compact ? 54.0 : 94.0;
+          final targetBeadW = (rawInnerH / 3.45).clamp(18.0, maxBeadW);
+          final maxProportionalInnerW = rodCount * (targetBeadW / 0.86);
+          final boardInnerW = math
+              .min(maxAvailInnerW, maxProportionalInnerW)
+              .clamp(110.0, 1360.0)
+              .toDouble();
+          final effectiveTotalW = boardInnerW + framePad * 2;
+          final rodW = boardInnerW / rodCount;
+
+          final beadW = (rodW * 0.90).clamp(11.0, maxBeadW);
           final maxNaturalInnerH = (beadW * 0.58 * 5.20) / 0.70 + 18.0;
-          final rawInnerH =
-              availH - framePad * 2 - labelHeaderH - digitFooterH - footerGap;
           final boardInnerH = rawInnerH
               .clamp(
                 64.0,
                 compact
                     ? 420.0
-                    : math.max(120.0, math.min(maxNaturalInnerH, 440.0)),
+                    : math.max(120.0, math.min(maxNaturalInnerH, 580.0)),
               )
               .toDouble();
-          final beamH = (boardInnerH * 0.068).clamp(7.0, 17.0);
+          final beamH = (boardInnerH * 0.068).clamp(7.0, 19.0);
           final deckGap = boardInnerH - beamH;
           final heavenDeckH = deckGap * 0.30;
           final earthDeckH = deckGap * 0.70;
           final beadH = (earthDeckH / 5.05).clamp(8.5, beadW * 0.58);
-          final heavenTravel = (heavenDeckH - beadH).clamp(3.0, 140.0);
-          final earthSlotGap = (earthDeckH - beadH * 4).clamp(3.0, 180.0);
+          final heavenTravel = (heavenDeckH - beadH).clamp(3.0, 180.0);
+          final earthSlotGap = (earthDeckH - beadH * 4).clamp(3.0, 220.0);
           final earthDeckTop = heavenDeckH + beamH;
 
           _metrics = _BoardMetrics(
@@ -396,45 +465,6 @@ class _SorobanWidgetState extends State<SorobanWidget> {
 
           final isGlass = widget.beadShape == BeadShape.glassCrystal;
           final spritePath = beadSpriteAsset(widget.beadShape);
-
-          final beadsOverlay = RepaintBoundary(
-            child: ValueListenableBuilder<int>(
-              valueListenable: _dragTick,
-              builder: (context, _, _) {
-                final activeBoard = _latestBoard;
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    for (var r = 0; r < rodCount; r++) ...[
-                      _buildHeavenBead(
-                        rodIndex: r,
-                        rod: activeBoard.rods[r],
-                        rodW: rodW,
-                        beadW: beadW,
-                        beadH: beadH,
-                        heavenTravel: heavenTravel,
-                        isGlass: isGlass,
-                        spritePath: spritePath,
-                      ),
-                      for (var b = 0; b < 4; b++)
-                        _buildEarthBead(
-                          rodIndex: r,
-                          beadIndex: b,
-                          rod: activeBoard.rods[r],
-                          rodW: rodW,
-                          beadW: beadW,
-                          beadH: beadH,
-                          earthDeckTop: earthDeckTop,
-                          earthSlotGap: earthSlotGap,
-                          isGlass: isGlass,
-                          spritePath: spritePath,
-                        ),
-                    ],
-                  ],
-                );
-              },
-            ),
-          );
 
           final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
           final resolvedStickers = widget.placedStickersOverride ??
@@ -460,7 +490,7 @@ class _SorobanWidgetState extends State<SorobanWidget> {
               fit: StackFit.expand,
               children: [
                 SorobanBackdrop(
-                  board: board,
+                  rodCount: rodCount,
                   theme: theme,
                   rodW: rodW,
                   boardInnerH: boardInnerH,
@@ -473,130 +503,224 @@ class _SorobanWidgetState extends State<SorobanWidget> {
                   stickerOpacity: resolvedOpacity,
                   placedStickers: resolvedStickers,
                 ),
-                beadsOverlay,
+                // Per-rod isolated repaint & rebuild layers: moving rod r never
+                // rebuilds or repaints any other rod or the static backdrop.
+                for (var r = 0; r < rodCount; r++)
+                  Positioned(
+                    left: r * rodW,
+                    top: 0,
+                    width: rodW,
+                    height: boardInnerH,
+                    child: RepaintBoundary(
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: _rodTicks[r],
+                        builder: (context, _, _) {
+                          final rod = _latestBoard.rods[r];
+                          return Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              _buildHeavenBead(
+                                rodIndex: r,
+                                rod: rod,
+                                rodW: rodW,
+                                beadW: beadW,
+                                beadH: beadH,
+                                heavenTravel: heavenTravel,
+                                isGlass: isGlass,
+                                spritePath: spritePath,
+                              ),
+                              for (var b = 0; b < 4; b++)
+                                _buildEarthBead(
+                                  rodIndex: r,
+                                  beadIndex: b,
+                                  rod: rod,
+                                  rodW: rodW,
+                                  beadW: beadW,
+                                  beadH: beadH,
+                                  earthDeckTop: earthDeckTop,
+                                  earthSlotGap: earthSlotGap,
+                                  isGlass: isGlass,
+                                  spritePath: spritePath,
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
               ],
             ),
           );
 
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (effectiveShowPlaces)
-                SizedBox(
-                  height: labelHeaderH,
-                  width: totalWidth,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: framePad),
-                    child: Row(
-                      children: List.generate(rodCount, (i) {
-                        final isUnit = board.hasUnitDot(i);
-                        return SizedBox(
-                          width: rodW,
-                          child: Center(
-                            child: Text(
-                              board.placeLabel(i),
-                              style: TextStyle(
-                                fontSize: rodW < 34 ? 8.0 : 9.5,
-                                fontWeight:
-                                    isUnit ? FontWeight.w800 : FontWeight.w600,
-                                color: isUnit
-                                    ? theme.effectiveUnitLabelColor
-                                    : theme.effectivePlaceLabelColor,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.visible,
-                            ),
-                          ),
-                        );
-                      }),
-                    ),
-                  ),
-                ),
-              // Beveled outer frame.
-              Container(
-                width: totalWidth,
-                height: boardInnerH + framePad * 2,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(compact ? 10 : 18),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color.lerp(theme.frameInner, Colors.white, 0.08)!,
-                      theme.frameOuter,
-                      Color.lerp(theme.frameOuter, Colors.black, 0.28)!,
-                    ],
-                    stops: const [0.0, 0.52, 1.0],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black
-                          .withValues(alpha: compact ? 0.16 : 0.30),
-                      blurRadius: compact ? 6 : 14,
-                      offset: Offset(0, compact ? 2.5 : 7),
-                    ),
-                  ],
-                ),
-                padding: EdgeInsets.all(framePad),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(compact ? 6 : 10),
-                  child: widget.interactive
-                      ? Listener(
-                          behavior: HitTestBehavior.opaque,
-                          onPointerDown: _onPointerDown,
-                          onPointerMove: _onPointerMove,
-                          onPointerUp: _onPointerUp,
-                          onPointerCancel: _onPointerCancel,
-                          child: playfield,
-                        )
-                      : IgnorePointer(child: playfield),
-                ),
-              ),
-              if (effectiveShowDigits) ...[
-                SizedBox(height: footerGap),
-                SizedBox(
-                  height: digitFooterH,
-                  width: totalWidth,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: framePad),
-                    child: Row(
-                      children: List.generate(rodCount, (i) {
-                        final digit = board.rods[i].digitValue;
-                        final highlighted = widget.highlightRods.contains(i);
-                        return SizedBox(
-                          width: rodW,
-                          child: Center(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 0.5,
-                              ),
-                              decoration: highlighted
-                                  ? BoxDecoration(
-                                      color: theme.activeGlow
-                                          .withValues(alpha: 0.22),
-                                      borderRadius: BorderRadius.circular(6),
-                                    )
-                                  : null,
-                              child: Text(
-                                '$digit',
-                                style: TextStyle(
-                                  fontSize: rodW < 30 ? 10.5 : 12.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: digit == 0
-                                      ? theme.effectiveZeroDigitColor
-                                      : theme.effectiveNumberTextColor,
+          return Center(
+            child: SizedBox(
+              width: effectiveTotalW,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (effectiveShowPlaces) ...[
+                    SizedBox(
+                      height: labelHeaderH,
+                      width: effectiveTotalW,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: framePad),
+                        child: Row(
+                          children: List.generate(rodCount, (i) {
+                            final isUnit = board.hasUnitDot(i);
+                            return SizedBox(
+                              width: rodW,
+                              height: labelHeaderH,
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 1.5),
+                                child: Center(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      board.placeLabel(i),
+                                      style: TextStyle(
+                                        fontSize: rodW < 34 ? 9.0 : 10.5,
+                                        height: 1.05,
+                                        fontWeight: isUnit
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                        color: isUnit
+                                            ? theme.effectiveUnitLabelColor
+                                            : theme.effectivePlaceLabelColor,
+                                      ),
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      overflow: TextOverflow.clip,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
-                        );
-                      }),
+                            );
+                          }),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: headerGap),
+                  ],
+                  // Beveled outer frame.
+                  Container(
+                    width: effectiveTotalW,
+                    height: boardInnerH + framePad * 2,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(compact ? 10 : 18),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color.lerp(theme.frameInner, Colors.white, 0.08)!,
+                          theme.frameOuter,
+                          Color.lerp(theme.frameOuter, Colors.black, 0.28)!,
+                        ],
+                        stops: const [0.0, 0.52, 1.0],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black
+                              .withValues(alpha: compact ? 0.14 : 0.26),
+                          blurRadius: compact ? 5 : 10,
+                          offset: Offset(0, compact ? 2 : 5),
+                        ),
+                      ],
+                    ),
+                    padding: EdgeInsets.all(framePad),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(compact ? 6 : 10),
+                      child: widget.interactive
+                          ? Listener(
+                              behavior: HitTestBehavior.opaque,
+                              onPointerDown: _onPointerDown,
+                              onPointerMove: _onPointerMove,
+                              onPointerUp: _onPointerUp,
+                              onPointerCancel: _onPointerCancel,
+                              child: playfield,
+                            )
+                          : IgnorePointer(child: playfield),
                     ),
                   ),
-                ),
-              ],
-            ],
+                  if (effectiveShowDigits) ...[
+                    SizedBox(height: footerGap),
+                    SizedBox(
+                      height: digitFooterH,
+                      width: effectiveTotalW,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: framePad),
+                        child: Row(
+                          children: List.generate(rodCount, (i) {
+                            final digit = board.rods[i].digitValue;
+                            final highlighted =
+                                widget.highlightRods.contains(i);
+                            final isDecimalAnchor = widget.decimalPlaces > 0 &&
+                                i == rodCount - 1 - widget.decimalPlaces;
+                            return SizedBox(
+                              width: rodW,
+                              height: digitFooterH,
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                alignment: Alignment.center,
+                                children: [
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 0.5,
+                                      ),
+                                      decoration: highlighted
+                                          ? BoxDecoration(
+                                              color: theme.activeGlow
+                                                  .withValues(alpha: 0.22),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                            )
+                                          : null,
+                                      child: Text(
+                                        '$digit',
+                                        style: TextStyle(
+                                          fontSize: rodW < 30 ? 11.0 : 13.5,
+                                          height: 1.05,
+                                          fontWeight: FontWeight.w800,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                          color: digit == 0
+                                              ? theme.effectiveZeroDigitColor
+                                              : theme.effectiveNumberTextColor,
+                                        ),
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        overflow: TextOverflow.clip,
+                                      ),
+                                    ),
+                                  ),
+                                  if (isDecimalAnchor)
+                                    Positioned(
+                                      right: -2,
+                                      bottom: 1,
+                                      child: Container(
+                                        width: 5.5,
+                                        height: 5.5,
+                                        decoration: BoxDecoration(
+                                          color: theme.primary,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           );
         },
       ),
@@ -616,7 +740,7 @@ class _SorobanWidgetState extends State<SorobanWidget> {
     final touch = _beadTouchState(rodIndex, isHeaven: true, rod: rod);
     final baseTop = rod.heavenActive ? heavenTravel : 0.0;
     final top = (baseTop + touch.liveDeltaY).clamp(0.0, heavenTravel);
-    final left = rodIndex * rodW + (rodW - beadW) / 2;
+    final left = (rodW - beadW) / 2;
     final theme = widget.theme;
 
     return AnimatedPositioned(
@@ -668,7 +792,7 @@ class _SorobanWidgetState extends State<SorobanWidget> {
     final maxTop = minTop + earthSlotGap;
     final baseTop = isActive ? minTop : maxTop;
     final top = (baseTop + touch.liveDeltaY).clamp(minTop, maxTop);
-    final left = rodIndex * rodW + (rodW - beadW) / 2;
+    final left = (rodW - beadW) / 2;
     final theme = widget.theme;
 
     return AnimatedPositioned(

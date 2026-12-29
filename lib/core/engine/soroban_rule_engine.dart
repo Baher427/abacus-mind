@@ -154,10 +154,16 @@ FlashColorPreset flashColorPresetFromName(String? name) {
   }
 }
 
-/// Answer input mode for Flash Anzan.
+/// Answer input mode for Flash Anzan Challenge mode.
 enum FlashInputMode {
   keypad,
   soroban,
+}
+
+/// Top-level Flash Anzan mode split into dedicated Training & Challenge tabs.
+enum FlashPlayMode {
+  training,
+  challenge,
 }
 
 /// Single-rod Japanese Soroban bead-transition classification.
@@ -414,6 +420,7 @@ class FlashSessionConfig {
     ),
     this.speedMs = 1000,
     this.endlessSession = true,
+    this.playMode = FlashPlayMode.challenge,
     this.inputMode = FlashInputMode.keypad,
     this.colorPreset = FlashColorPreset.green,
     this.animationStyle = FlashAnimationStyle.fade,
@@ -431,6 +438,7 @@ class FlashSessionConfig {
   /// When `true`, user continues Next Flash endlessly until pressing Done.
   final bool endlessSession;
 
+  final FlashPlayMode playMode;
   final FlashInputMode inputMode;
   final FlashColorPreset colorPreset;
   final FlashAnimationStyle animationStyle;
@@ -446,6 +454,7 @@ class FlashSessionConfig {
     SorobanRuleConfig? ruleConfig,
     int? speedMs,
     bool? endlessSession,
+    FlashPlayMode? playMode,
     FlashInputMode? inputMode,
     FlashColorPreset? colorPreset,
     FlashAnimationStyle? animationStyle,
@@ -458,6 +467,7 @@ class FlashSessionConfig {
         ruleConfig: ruleConfig ?? this.ruleConfig,
         speedMs: (speedMs ?? this.speedMs).clamp(150, 3000),
         endlessSession: endlessSession ?? this.endlessSession,
+        playMode: playMode ?? this.playMode,
         inputMode: inputMode ?? this.inputMode,
         colorPreset: colorPreset ?? this.colorPreset,
         animationStyle: animationStyle ?? this.animationStyle,
@@ -471,6 +481,7 @@ class FlashSessionConfig {
         'ruleConfig': ruleConfig.toJson(),
         'speedMs': speedMs,
         'endlessSession': endlessSession,
+        'playMode': playMode.name,
         'inputMode': inputMode.name,
         'colorPreset': colorPreset.name,
         'animationStyle': animationStyle.name,
@@ -490,6 +501,7 @@ class FlashSessionConfig {
             questionCount: 10,
             ruleMode: SorobanRuleMode.directOnly,
           );
+    final playModeName = json['playMode'] as String?;
     final inputName = json['inputMode'] as String?;
     final colorName = json['colorPreset'] as String?;
     final animName = json['animationStyle'] as String?;
@@ -505,6 +517,10 @@ class FlashSessionConfig {
       ruleConfig: rule,
       speedMs: ((json['speedMs'] as num?)?.toInt() ?? 1000).clamp(150, 3000),
       endlessSession: (json['endlessSession'] as bool?) ?? true,
+      playMode: FlashPlayMode.values.firstWhere(
+        (e) => e.name == playModeName,
+        orElse: () => FlashPlayMode.challenge,
+      ),
       inputMode: FlashInputMode.values.firstWhere(
         (e) => e.name == inputName,
         orElse: () => FlashInputMode.keypad,
@@ -592,6 +608,7 @@ class SorobanRuleEngine {
 
   final Random _random;
   int _counter = 0;
+  int _targetRodCursor = 0;
 
   /// Under strict `directOnly` (no carries/5-friends), `allowSubtraction: false`,
   /// and fixed digits (`!mixedDigits`), each decimal rod holds at most 5
@@ -1044,7 +1061,9 @@ class SorobanRuleEngine {
   }
 
   BigInt _seedStartingValueForRule(SorobanRuleConfig config, int digits) {
-    final pos = digits > 1 ? _random.nextInt(digits) : 0;
+    // Rotate target rod systematically across Ones, Tens, Hundreds, ... so multi-digit
+    // rule drills actively exercise the selected rule on EVERY place value.
+    final pos = digits > 1 ? (_targetRodCursor++ % digits) : 0;
     final out = List<int>.generate(digits, (i) {
       final isMsb = i == digits - 1 && digits > 1;
       if (!config.allowSubtraction &&

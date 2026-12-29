@@ -495,7 +495,8 @@ class _FreeModeScreenState extends State<FreeModeScreen> {
                               : controller.feedback.playBeadDown(),
                           onQuickClear: controller.feedback.playSweep,
                           onBoardChanged: _onBoardChanged,
-                          maxHeight: 460,
+                          maxHeight: (MediaQuery.sizeOf(context).height * 0.78)
+                              .clamp(280.0, 580.0),
                         ),
                       ),
                     ),

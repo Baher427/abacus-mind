@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../core/engine/achievements_catalog.dart';
 import '../../core/engine/soroban_board.dart';
 import '../../core/engine/tutorial_curriculum.dart';
 import '../../l10n/app_localizations.dart';
@@ -34,7 +33,6 @@ class MainMenuScreen extends StatelessWidget {
     final rm = ResponsiveMetrics.of(context);
     final stats = controller.stats;
     final tutorialDone = controller.completedTutorialSteps.length;
-    final achievementsUnlocked = controller.unlockedAchievements.length;
 
     return Scaffold(
       body: SafeArea(
@@ -173,13 +171,6 @@ class MainMenuScreen extends StatelessWidget {
                                 label: l10n.statLessons(
                                   tutorialDone,
                                   kTotalTutorialSteps,
-                                ),
-                              ),
-                              _StatPill(
-                                icon: LucideIcons.trophy,
-                                label: l10n.statBadges(
-                                  achievementsUnlocked,
-                                  kAchievementsCatalog.length,
                                 ),
                               ),
                             ],

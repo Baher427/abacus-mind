@@ -68,7 +68,7 @@ class InfoScreen extends StatelessWidget {
                             ),
                           ),
                           child: const Text(
-                            'v1.0.0',
+                            'v1.0.1',
                             style: TextStyle(
                               color: Color(0xFF4ECDC4),
                               fontSize: 11.5,

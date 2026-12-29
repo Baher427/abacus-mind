@@ -2189,6 +2189,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Study & Math'**
   String get stickerCatStudy;
+
+  /// No description provided for @onboardingWelcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Abacus Mind'**
+  String get onboardingWelcomeTitle;
+
+  /// No description provided for @onboardingStep1Subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick your language and favorite abacus look before you start.'**
+  String get onboardingStep1Subtitle;
+
+  /// No description provided for @onboardingChooseAbacus.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Bead Shape & Abacus Colors'**
+  String get onboardingChooseAbacus;
+
+  /// No description provided for @onboardingNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get onboardingNext;
+
+  /// No description provided for @onboardingStickersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Stickers to Your Abacus?'**
+  String get onboardingStickersTitle;
+
+  /// No description provided for @onboardingStickersBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the Studio to pick and place stickers behind the rods, or skip and start right away.'**
+  String get onboardingStickersBody;
+
+  /// No description provided for @onboardingOpenStudioStickers.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Stickers in Studio'**
+  String get onboardingOpenStudioStickers;
+
+  /// No description provided for @onboardingSkipAndStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip & Start Now'**
+  String get onboardingSkipAndStart;
+
+  /// No description provided for @flashTabTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'Training'**
+  String get flashTabTraining;
+
+  /// No description provided for @flashTabChallenge.
+  ///
+  /// In en, this message translates to:
+  /// **'Challenge'**
+  String get flashTabChallenge;
+
+  /// No description provided for @flashTrainingModeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Mental flash: a ? appears after numbers. Tap to reveal the answer, then hold 2s for the next question.'**
+  String get flashTrainingModeHint;
+
+  /// No description provided for @flashChallengeModeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer with the bottom keyboard or Soroban. Correct auto-advances; wrong offers step-by-step walkthrough.'**
+  String get flashChallengeModeHint;
+
+  /// No description provided for @startFlashTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Mental Training'**
+  String get startFlashTraining;
+
+  /// No description provided for @flashTapToReveal.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap anywhere to reveal the answer'**
+  String get flashTapToReveal;
+
+  /// No description provided for @flashHoldTwoSecondsNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold for 2 seconds for next problem'**
+  String get flashHoldTwoSecondsNext;
+
+  /// No description provided for @watchWalkthrough.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch on Abacus'**
+  String get watchWalkthrough;
+
+  /// No description provided for @walkthroughSkipNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip → Next'**
+  String get walkthroughSkipNext;
+
+  /// No description provided for @opGroupAddSubRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Add / Sub (Rules)'**
+  String get opGroupAddSubRules;
+
+  /// No description provided for @opGroupMultiply.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiply'**
+  String get opGroupMultiply;
+
+  /// No description provided for @opGroupDivide.
+  ///
+  /// In en, this message translates to:
+  /// **'Divide'**
+  String get opGroupDivide;
+
+  /// No description provided for @multFirstDigitsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'First number digits'**
+  String get multFirstDigitsLabel;
+
+  /// No description provided for @multSecondDigitsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Second number digits'**
+  String get multSecondDigitsLabel;
+
+  /// No description provided for @divDividendDigitsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Dividend digits'**
+  String get divDividendDigitsLabel;
+
+  /// No description provided for @divDivisorDigitsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Divisor digits'**
+  String get divDivisorDigitsLabel;
+
+  /// No description provided for @divAllowDecimalsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Decimals'**
+  String get divAllowDecimalsTitle;
+
+  /// No description provided for @divAllowDecimalsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean terminating decimals (1–2 places) with decimal dot marker on the abacus.'**
+  String get divAllowDecimalsSubtitle;
 }
 
 class _AppLocalizationsDelegate

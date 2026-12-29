@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../core/engine/achievements_catalog.dart';
+import '../core/engine/player_stats.dart';
 import '../core/engine/soroban_board.dart';
 import '../core/engine/soroban_problem_generator.dart';
 import '../core/engine/soroban_rule_engine.dart';
@@ -10,16 +10,17 @@ import '../core/theme/soroban_theme.dart';
 import '../core/theme/stickers_catalog.dart';
 
 /// Root application controller holding persisted settings, progress,
-/// challenge records, achievements, and live unlock notifications.
+/// and challenge records.
 class AppController extends ChangeNotifier {
   AppController(this._storage) {
     _settings = _storage.loadSettings();
     _completedTutorialSteps = _storage.loadCompletedTutorialSteps();
     _challengeRecords = _storage.loadChallengeRecords();
-    _unlockedAchievements = _storage.loadUnlockedAchievements();
     _flashConfig = _storage.loadFlashConfig();
     _relaxConfig = _storage.loadRelaxConfig();
     _challengeRuleConfig = _storage.loadChallengeRuleConfig();
+    _relaxMultDivConfig = _storage.loadRelaxMultDivConfig();
+    _challengeMultDivConfig = _storage.loadChallengeMultDivConfig();
     _customThemes = _storage.loadCustomThemes();
     _lessonMidProgress = _storage.loadLessonMidProgress();
     _stats = _storage.loadStats().copyWith(
@@ -41,15 +42,14 @@ class AppController extends ChangeNotifier {
   late AppSettings _settings;
   late Set<String> _completedTutorialSteps;
   late Map<String, ChallengeRecord> _challengeRecords;
-  late Map<String, String> _unlockedAchievements;
   late FlashSessionConfig _flashConfig;
   late SorobanRuleConfig _relaxConfig;
   late SorobanRuleConfig _challengeRuleConfig;
+  late MultDivConfig _relaxMultDivConfig;
+  late MultDivConfig _challengeMultDivConfig;
   late List<SorobanThemeData> _customThemes;
   late Map<String, int> _lessonMidProgress;
   late PlayerStats _stats;
-
-  final List<AchievementDefinition> _pendingBanners = [];
 
   AppSettings get settings => _settings;
   List<SorobanThemeData> get customThemes => List.unmodifiable(_customThemes);
@@ -58,6 +58,8 @@ class AppController extends ChangeNotifier {
   FlashSessionConfig get flashConfig => _flashConfig;
   SorobanRuleConfig get relaxConfig => _relaxConfig;
   SorobanRuleConfig get challengeRuleConfig => _challengeRuleConfig;
+  MultDivConfig get relaxMultDivConfig => _relaxMultDivConfig;
+  MultDivConfig get challengeMultDivConfig => _challengeMultDivConfig;
   Map<String, int> get lessonMidProgress => Map.unmodifiable(_lessonMidProgress);
 
   int lessonSavedProgress(String lessonId) => _lessonMidProgress[lessonId] ?? 0;
@@ -140,16 +142,10 @@ class AppController extends ChangeNotifier {
       Set.unmodifiable(_completedTutorialSteps);
   Map<String, ChallengeRecord> get challengeRecords =>
       Map.unmodifiable(_challengeRecords);
-  Map<String, String> get unlockedAchievements =>
-      Map.unmodifiable(_unlockedAchievements);
   PlayerStats get stats => _stats;
 
-  AchievementDefinition? popAchievementBanner() {
-    if (_pendingBanners.isEmpty) return null;
-    return _pendingBanners.removeAt(0);
-  }
-
-  bool get hasPendingBanner => _pendingBanners.isNotEmpty;
+  Future<void> completeOnboarding() =>
+      updateSettings(_settings.copyWith(hasCompletedOnboarding: true));
 
   String challengeKey(SorobanOperation op, Difficulty difficulty) =>
       '${op.name}_${difficulty.name}';
@@ -171,7 +167,6 @@ class AppController extends ChangeNotifier {
         themesTried: {..._stats.themesTried, next.themeId},
       );
       await _storage.saveStats(_stats);
-      await _evaluateAchievements();
     }
     notifyListeners();
   }
@@ -212,6 +207,18 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateRelaxMultDivConfig(MultDivConfig config) async {
+    _relaxMultDivConfig = config;
+    await _storage.saveRelaxMultDivConfig(config);
+    notifyListeners();
+  }
+
+  Future<void> updateChallengeMultDivConfig(MultDivConfig config) async {
+    _challengeMultDivConfig = config;
+    await _storage.saveChallengeMultDivConfig(config);
+    notifyListeners();
+  }
+
   Future<void> recordRuleSolved(SorobanRuleMode ruleMode, {int count = 1}) async {
     if (count <= 0) return;
     _stats = _stats.copyWith(
@@ -226,7 +233,6 @@ class AppController extends ChangeNotifier {
           : _stats.ruleBig10Solved,
     );
     await _storage.saveStats(_stats);
-    await _evaluateAchievements();
     notifyListeners();
   }
 
@@ -258,7 +264,6 @@ class AppController extends ChangeNotifier {
           : _stats.ruleBig10Solved,
     );
     await _storage.saveStats(_stats);
-    await _evaluateAchievements();
     notifyListeners();
   }
 
@@ -267,7 +272,6 @@ class AppController extends ChangeNotifier {
       flashSessionsCompleted: _stats.flashSessionsCompleted + 1,
     );
     await _storage.saveStats(_stats);
-    await _evaluateAchievements();
     notifyListeners();
   }
 
@@ -313,7 +317,6 @@ class AppController extends ChangeNotifier {
     );
     await _storage.saveCompletedTutorialSteps(_completedTutorialSteps);
     await _storage.saveStats(_stats);
-    await _evaluateAchievements();
     notifyListeners();
   }
 
@@ -323,7 +326,6 @@ class AppController extends ChangeNotifier {
       freeTargetSolved: _stats.freeTargetSolved + 1,
     );
     await _storage.saveStats(_stats);
-    await _evaluateAchievements();
     notifyListeners();
   }
 
@@ -345,7 +347,6 @@ class AppController extends ChangeNotifier {
           : _stats.divisionSolved,
     );
     await _storage.saveStats(_stats);
-    await _evaluateAchievements();
     notifyListeners();
   }
 
@@ -405,7 +406,6 @@ class AppController extends ChangeNotifier {
       }
     }
 
-    await _evaluateAchievements();
     notifyListeners();
     return isNewBest;
   }
@@ -414,8 +414,6 @@ class AppController extends ChangeNotifier {
     await _storage.clearProgress();
     _completedTutorialSteps = {};
     _challengeRecords = {};
-    _unlockedAchievements = {};
-    _pendingBanners.clear();
     _stats = PlayerStats(themesTried: {_settings.themeId});
     await _storage.saveStats(_stats);
     notifyListeners();
@@ -424,19 +422,4 @@ class AppController extends ChangeNotifier {
   bool _isMult(SorobanOperation op) =>
       op == SorobanOperation.multiplication1Digit ||
       op == SorobanOperation.multiplication2Digit;
-
-  Future<void> _evaluateAchievements() async {
-    var changed = false;
-    final now = DateTime.now().toIso8601String();
-    for (final def in kAchievementsCatalog) {
-      if (!_unlockedAchievements.containsKey(def.id) && def.isMet(_stats)) {
-        _unlockedAchievements[def.id] = now;
-        _pendingBanners.add(def);
-        changed = true;
-      }
-    }
-    if (changed) {
-      await _storage.saveUnlockedAchievements(_unlockedAchievements);
-    }
-  }
 }

@@ -78,10 +78,12 @@ class AbacusStudioScreen extends StatefulWidget {
     super.key,
     this.editingTheme,
     this.initialFocusStickers = false,
+    this.openStickersTabOnStart = false,
   });
 
   final SorobanThemeData? editingTheme;
   final bool initialFocusStickers;
+  final bool openStickersTabOnStart;
 
   @override
   State<AbacusStudioScreen> createState() => _AbacusStudioScreenState();
@@ -138,7 +140,9 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
   void initState() {
     super.initState();
     _nameCtrl = TextEditingController(text: 'My Soroban');
-    if (widget.initialFocusStickers) {
+    if (widget.openStickersTabOnStart) {
+      _activeTool = _StudioTool.stickers;
+    } else if (widget.initialFocusStickers) {
       _activeTool = _StudioTool.transform;
     }
     // Unlock both Portrait and Landscape inside Studio so users can design comfortably either way.

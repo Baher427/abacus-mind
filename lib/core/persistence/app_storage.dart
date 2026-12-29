@@ -2,8 +2,9 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../engine/achievements_catalog.dart';
+import '../engine/player_stats.dart';
 import '../engine/soroban_board.dart';
+import '../engine/soroban_problem_generator.dart';
 import '../engine/soroban_rule_engine.dart';
 import '../theme/soroban_theme.dart';
 import '../theme/stickers_catalog.dart';
@@ -59,6 +60,7 @@ class AppSettings {
     this.placedStickers = const [],
     this.lessonQuestionCount = 25,
     this.customStudioPalette = const [],
+    this.hasCompletedOnboarding = false,
   });
 
   final bool soundEnabled;
@@ -84,6 +86,7 @@ class AppSettings {
   final List<PlacedSticker> placedStickers;
   final int lessonQuestionCount;
   final List<int> customStudioPalette;
+  final bool hasCompletedOnboarding;
 
   AppSettings copyWith({
     bool? soundEnabled,
@@ -110,6 +113,7 @@ class AppSettings {
     List<PlacedSticker>? placedStickers,
     int? lessonQuestionCount,
     List<int>? customStudioPalette,
+    bool? hasCompletedOnboarding,
   }) =>
       AppSettings(
         soundEnabled: soundEnabled ?? this.soundEnabled,
@@ -138,6 +142,8 @@ class AppSettings {
         lessonQuestionCount:
             (lessonQuestionCount ?? this.lessonQuestionCount).clamp(10, 30),
         customStudioPalette: customStudioPalette ?? this.customStudioPalette,
+        hasCompletedOnboarding:
+            hasCompletedOnboarding ?? this.hasCompletedOnboarding,
       );
 
   Map<String, dynamic> toJson() => {
@@ -164,6 +170,7 @@ class AppSettings {
         'placedStickers': placedStickers.map((s) => s.toJson()).toList(),
         'lessonQuestionCount': lessonQuestionCount,
         'customStudioPalette': customStudioPalette,
+        'hasCompletedOnboarding': hasCompletedOnboarding,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -231,6 +238,7 @@ class AppSettings {
       lessonQuestionCount:
           ((json['lessonQuestionCount'] as num?)?.toInt() ?? 25).clamp(10, 30),
       customStudioPalette: savedPalette,
+      hasCompletedOnboarding: (json['hasCompletedOnboarding'] as bool?) ?? false,
     );
   }
 }
@@ -276,6 +284,8 @@ class AppStorage {
   static const _kFlashConfigKey = 'soroban_flash_config_v1';
   static const _kRelaxConfigKey = 'soroban_relax_config_v1';
   static const _kChallengeRuleKey = 'soroban_challenge_rule_v1';
+  static const _kRelaxMultDivKey = 'soroban_relax_mult_div_v1';
+  static const _kChallengeMultDivKey = 'soroban_challenge_mult_div_v1';
   static const _kCustomThemesKey = 'soroban_custom_themes_v1';
   static const _kLessonMidProgressKey = 'soroban_lesson_mid_v1';
 
@@ -326,21 +336,6 @@ class AppStorage {
     final encoded = records.map((k, v) => MapEntry(k, v.toJson()));
     return _prefs.setString(_kChallengesKey, jsonEncode(encoded));
   }
-
-  Map<String, String> loadUnlockedAchievements() {
-    final raw = _prefs.getString(_kAchievementsKey);
-    if (raw == null || raw.isEmpty) return {};
-    try {
-      final map = jsonDecode(raw);
-      if (map is Map<String, dynamic>) {
-        return map.map((k, v) => MapEntry(k, v.toString()));
-      }
-    } catch (_) {}
-    return {};
-  }
-
-  Future<void> saveUnlockedAchievements(Map<String, String> unlocked) =>
-      _prefs.setString(_kAchievementsKey, jsonEncode(unlocked));
 
   PlayerStats loadStats() {
     final raw = _prefs.getString(_kStatsKey);
@@ -417,6 +412,32 @@ class AppStorage {
 
   Future<void> saveChallengeRuleConfig(SorobanRuleConfig config) =>
       _prefs.setString(_kChallengeRuleKey, jsonEncode(config.toJson()));
+
+  MultDivConfig loadRelaxMultDivConfig() {
+    final raw = _prefs.getString(_kRelaxMultDivKey);
+    if (raw == null || raw.isEmpty) return const MultDivConfig();
+    try {
+      final map = jsonDecode(raw);
+      if (map is Map<String, dynamic>) return MultDivConfig.fromJson(map);
+    } catch (_) {}
+    return const MultDivConfig();
+  }
+
+  Future<void> saveRelaxMultDivConfig(MultDivConfig config) =>
+      _prefs.setString(_kRelaxMultDivKey, jsonEncode(config.toJson()));
+
+  MultDivConfig loadChallengeMultDivConfig() {
+    final raw = _prefs.getString(_kChallengeMultDivKey);
+    if (raw == null || raw.isEmpty) return const MultDivConfig();
+    try {
+      final map = jsonDecode(raw);
+      if (map is Map<String, dynamic>) return MultDivConfig.fromJson(map);
+    } catch (_) {}
+    return const MultDivConfig();
+  }
+
+  Future<void> saveChallengeMultDivConfig(MultDivConfig config) =>
+      _prefs.setString(_kChallengeMultDivKey, jsonEncode(config.toJson()));
 
   List<SorobanThemeData> loadCustomThemes() {
     final raw = _prefs.getString(_kCustomThemesKey);

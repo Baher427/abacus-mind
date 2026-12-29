@@ -316,18 +316,13 @@ void main() {
     await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
-    // 4-tab bottom bar exists, Customize & Progress removed from Home.
+    // 3-tab bottom bar exists (Home, Flash, Settings) and Badges are completely removed.
     expect(find.byKey(const Key('bottom_nav_home')), findsOneWidget);
     expect(find.byKey(const Key('bottom_nav_flash')), findsOneWidget);
-    expect(find.byKey(const Key('bottom_nav_badges')), findsOneWidget);
+    expect(find.byKey(const Key('bottom_nav_badges')), findsNothing);
     expect(find.byKey(const Key('bottom_nav_settings')), findsOneWidget);
     expect(find.text('Customize & Progress'), findsNothing);
     expect(find.byKey(const Key('nav_themes')), findsNothing);
-
-    // Navigate to Badges tab and confirm 20 badges + Progress Summary.
-    await tester.tap(find.byKey(const Key('bottom_nav_badges')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('0/20'), findsOneWidget);
 
     // Navigate to Settings tab -> open Themes.
     await tester.tap(find.byKey(const Key('bottom_nav_settings')));
@@ -446,26 +441,37 @@ void main() {
 
     await tester.tap(find.byKey(const Key('bottom_nav_flash')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('flash_tab_challenge')));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.byKey(const Key('start_flash_button')),
       240,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
     );
     await tester.ensureVisible(find.byKey(const Key('start_flash_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('start_flash_button')));
     await tester.pump();
-    // Advance past 1.65s countdown + 3×150ms flash frames cleanly.
-    await tester.pump(const Duration(milliseconds: 1800));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pumpAndSettle();
+    // Consume initial tick reset, finish 1.65s countdown + 3×150ms flash frames cleanly.
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 1700));
+    await tester.pump(const Duration(milliseconds: 550));
+    await tester.pump();
 
     expect(find.byKey(const Key('flash_keypad_display')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('flash_key_5')));
+    // Submit an intentionally wrong number to verify review + walkthrough + next.
+    await tester.tap(find.byKey(const Key('flash_key_9')));
+    await tester.tap(find.byKey(const Key('flash_key_9')));
+    await tester.tap(find.byKey(const Key('flash_key_9')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('flash_submit_button')));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('flash_watch_walkthrough_button')), findsOneWidget);
     expect(find.byKey(const Key('flash_review_toggle')), findsOneWidget);
     await tester.tap(find.byKey(const Key('flash_review_toggle')));
     await tester.pumpAndSettle();
@@ -489,7 +495,11 @@ void main() {
     await tester.scrollUntilVisible(
       find.byKey(const Key('nav_tutorial')),
       180,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
     );
     await tester.ensureVisible(find.byKey(const Key('nav_tutorial')));
     await tester.pumpAndSettle();

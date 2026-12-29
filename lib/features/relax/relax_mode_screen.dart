@@ -62,11 +62,29 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
 
   void _generateNew() {
     _autoCheckTimer?.cancel();
-    final cfg = AppScope.of(context).relaxConfig;
+    final controller = AppScope.of(context);
+    final cfg = controller.relaxConfig;
+    final md = controller.relaxMultDivConfig;
     if (_operation == SorobanOperation.verticalChain) {
       _problem = _ruleEngine.generateRuleProblem(
         cfg,
         maxRods: kMaxSorobanRods,
+        requireTargetRuleHit: cfg.ruleMode != SorobanRuleMode.allRules &&
+            cfg.ruleMode != SorobanRuleMode.directOnly,
+      );
+    } else if (_operation == SorobanOperation.multiplication1Digit ||
+        _operation == SorobanOperation.multiplication2Digit) {
+      _problem = _generator.generateCustomMultiplication(
+        firstDigits: md.multFirstDigits,
+        secondDigits: md.multSecondDigits,
+        rodCount: kMaxSorobanRods,
+      );
+    } else if (_operation == SorobanOperation.division) {
+      _problem = _generator.generateCustomDivision(
+        dividendDigits: md.divDividendDigits,
+        divisorDigits: md.divDivisorDigits,
+        allowDecimals: md.divAllowDecimals,
+        rodCount: kMaxSorobanRods,
       );
     } else {
       _problem = _generator.generate(
@@ -209,6 +227,7 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
     final controller = AppScope.of(context);
     final l10n = AppLocalizations.of(context)!;
     var draft = controller.relaxConfig;
+    var draftMd = controller.relaxMultDivConfig;
     var draftOp = _operation;
 
     final applied = await showModalBottomSheet<bool>(
@@ -217,6 +236,9 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
       useSafeArea: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
+          final isMult = draftOp == SorobanOperation.multiplication1Digit ||
+              draftOp == SorobanOperation.multiplication2Digit;
+          final isDiv = draftOp == SorobanOperation.division;
           return DraggableScrollableSheet(
             expand: false,
             initialChildSize: 0.85,
@@ -255,22 +277,42 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      SorobanOperation.verticalChain,
-                      SorobanOperation.mixed,
-                      SorobanOperation.multiplication1Digit,
-                      SorobanOperation.multiplication2Digit,
-                      SorobanOperation.division,
-                    ].map((op) {
-                      return ChoiceChip(
-                        label: Text(localizedOperationName(l10n, op)),
-                        selected: draftOp == op,
-                        onSelected: (_) => setSheetState(() => draftOp = op),
-                      );
-                    }).toList(),
+                  SegmentedButton<SorobanOperation>(
+                    segments: [
+                      ButtonSegment(
+                        value: SorobanOperation.verticalChain,
+                        label: Text(
+                          l10n.opGroupAddSubRules,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      ButtonSegment(
+                        value: SorobanOperation.multiplication1Digit,
+                        label: Text(
+                          l10n.opGroupMultiply,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      ButtonSegment(
+                        value: SorobanOperation.division,
+                        label: Text(
+                          l10n.opGroupDivide,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                    selected: {
+                      isMult
+                          ? SorobanOperation.multiplication1Digit
+                          : (isDiv
+                              ? SorobanOperation.division
+                              : SorobanOperation.verticalChain),
+                    },
+                    onSelectionChanged: (sel) =>
+                        setSheetState(() => draftOp = sel.first),
                   ),
                   if (draftOp == SorobanOperation.verticalChain) ...[
                     const SizedBox(height: 14),
@@ -300,6 +342,111 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
                         );
                       }).toList(),
                     ),
+                  ] else if (isMult) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      l10n.multFirstDigitsLabel,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (var d = 1; d <= 5; d++)
+                          ChoiceChip(
+                            label: Text('$d'),
+                            selected: draftMd.multFirstDigits == d,
+                            onSelected: (_) => setSheetState(
+                              () => draftMd =
+                                  draftMd.copyWith(multFirstDigits: d),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.multSecondDigitsLabel,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (var d = 1; d <= 5; d++)
+                          ChoiceChip(
+                            label: Text('$d'),
+                            selected: draftMd.multSecondDigits == d,
+                            onSelected: (_) => setSheetState(
+                              () => draftMd =
+                                  draftMd.copyWith(multSecondDigits: d),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ] else if (isDiv) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      l10n.divDividendDigitsLabel,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (var d = 1; d <= 6; d++)
+                          ChoiceChip(
+                            label: Text('$d'),
+                            selected: draftMd.divDividendDigits == d,
+                            onSelected: (_) => setSheetState(
+                              () => draftMd =
+                                  draftMd.copyWith(divDividendDigits: d),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.divDivisorDigitsLabel,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (var d = 1; d <= 5; d++)
+                          ChoiceChip(
+                            label: Text('$d'),
+                            selected: draftMd.divDivisorDigits == d,
+                            onSelected: (_) => setSheetState(
+                              () => draftMd =
+                                  draftMd.copyWith(divDivisorDigits: d),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SwitchListTile(
+                      key: const Key('relax_div_decimals_switch'),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.divAllowDecimalsTitle),
+                      subtitle: Text(l10n.divAllowDecimalsSubtitle),
+                      value: draftMd.divAllowDecimals,
+                      onChanged: (v) => setSheetState(
+                        () => draftMd = draftMd.copyWith(divAllowDecimals: v),
+                      ),
+                    ),
                   ],
                 ],
               );
@@ -311,6 +458,7 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
 
     if (applied == true && mounted) {
       await controller.updateRelaxConfig(draft);
+      await controller.updateRelaxMultDivConfig(draftMd);
       setState(() => _operation = draftOp);
       _nextProblem(keepStreak: true);
     }
@@ -532,12 +680,14 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
                         beadShape: controller.settings.beadShape,
                         showPlaceValues: controller.settings.showPlaceValues,
                         showRodDigits: controller.settings.showNumericReadout,
+                        decimalPlaces: _problem.decimalPlaces,
                         onBeadMovedDirection: (towardBeam) => towardBeam
                             ? controller.feedback.playBeadUp()
                             : controller.feedback.playBeadDown(),
                         onQuickClear: controller.feedback.playSweep,
                         onBoardChanged: _onBoardChanged,
-                        maxHeight: 460,
+                        maxHeight: (MediaQuery.sizeOf(context).height * 0.78)
+                            .clamp(280.0, 580.0),
                       );
 
                       final railPane = VerticalQuestionRail(

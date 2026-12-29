@@ -7,7 +7,7 @@ import 'package:abacus_mind/core/engine/soroban_board.dart';
 import 'package:abacus_mind/core/engine/soroban_problem_generator.dart';
 import 'package:abacus_mind/core/persistence/app_storage.dart';
 import 'package:abacus_mind/core/theme/soroban_theme.dart';
-import 'package:abacus_mind/features/achievements/achievements_screen.dart';
+import 'package:abacus_mind/features/onboarding/first_launch_setup_screen.dart';
 import 'package:abacus_mind/features/challenge/challenge_play_screen.dart';
 import 'package:abacus_mind/features/challenge/challenge_setup_screen.dart';
 import 'package:abacus_mind/features/flash_anzan/flash_setup_screen.dart';
@@ -79,6 +79,7 @@ void main() {
     ('phone_ar_rtl_1.25x', const Size(412, 915), 'ar', 1.25),
     ('narrow_split_screen', const Size(360, 420), 'en', 1.0),
     ('small_landscape', const Size(568, 320), 'en', 1.0),
+    ('tablet_portrait', const Size(768, 1024), 'ar', 1.15),
     ('tablet_landscape', const Size(1280, 800), 'en', 1.15),
   ];
 
@@ -95,8 +96,8 @@ void main() {
 
       for (final screen in [
         const AppShellScreen(),
+        const FirstLaunchSetupScreen(),
         const FlashSetupScreen(isTab: true),
-        const AchievementsScreen(isTab: true),
         const ChallengeSetupScreen(),
         const ThemesScreen(initialTabIndex: 0),
         const ThemesScreen(initialTabIndex: 3),

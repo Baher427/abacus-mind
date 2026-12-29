@@ -1,11 +1,11 @@
 {
   "app_enabled": true,
   "maintenance_message": "التطبيق تحت الصيانة حالياً لتحسين الأداء. يرجى المحاولة بعد قليل.",
-  "min_version_code": 1,
-  "latest_version_code": 1,
+  "min_version_code": 2,
+  "latest_version_code": 2,
   "update_url": "https://github.com/Baher427/abacus-mind/releases/latest",
-  "force_update_message": "يتوفر إصدار جديد ومهم من Abacus Mind. يرجى التحديث الآن للمتابعة.",
+  "force_update_message": "يتوفر تحديث مهم جديد من Abacus Mind (الإصدار 1.0.1) يتضمن تحسينات كبيرة في الأداء والفلاش والتدريبات. يرجى التحديث الآن للمتابعة.",
   "optional_update_message": "يتوفر تحديث جديد من Abacus Mind يتضمن تحسينات ومزايا رائعة.",
   "offline_grace_days": 3,
-  "config_version": 1
+  "config_version": 2
 }

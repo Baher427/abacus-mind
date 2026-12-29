@@ -25,8 +25,9 @@ class ResponsiveMetrics {
   bool get isCompact => width < 380;
   bool get isTablet => width >= 640;
 
-  double get contentMaxWidth => 780.0;
-  double get horizontalPadding => isCompact ? 12.0 : 18.0;
+  double get contentMaxWidth => width >= 900 ? 920.0 : 780.0;
+  double get horizontalPadding => isCompact ? 12.0 : (isTablet ? 24.0 : 18.0);
+  double get sorobanMaxHeight => (height * 0.78).clamp(280.0, 580.0);
   int get utilityGridColumns => isTablet ? 4 : 2;
   double get utilityTileExtent => (108.0 * textScale).clamp(102.0, 152.0);
   int get themeGridColumns => width >= 680 ? 2 : 1;

@@ -28,11 +28,11 @@ const List<String> kSorobanImageAssets = [
   'assets/images/wood_texture.jpg',
 ];
 
-/// Zero-`saveLayer` photorealistic 3D bead sprite.
-///
-/// Uses direct GPU shader tinting via `Image.asset(color:, colorBlendMode:)`
-/// instead of `ColorFiltered`, eliminating 65–175 offscreen render-target
-/// switches per frame on Android devices while keeping crisp 3-state colors.
+/// Zero-`saveLayer`, zero-blur photorealistic 3D bead sprite engineered for
+/// 60–120 FPS even on older Android GPUs (Mali / Adreno):
+/// - Direct GPU-shader tinting via `Image.asset(color:, colorBlendMode:)`
+/// - Zero-blur `RadialGradient` cast shadow replacing 65 expensive `BoxShadow` blurs
+/// - Lightweight GPU `Transform.scale` instead of 65 `AnimatedScale` controllers
 class SorobanBeadSprite extends StatelessWidget {
   const SorobanBeadSprite({
     super.key,
@@ -70,48 +70,46 @@ class SorobanBeadSprite extends StatelessWidget {
       tint = inactiveColor;
     }
 
-    return AnimatedScale(
-      duration: const Duration(milliseconds: 45),
-      curve: Curves.easeOutCubic,
-      scale: isTouched ? 1.03 : 1.0,
-      child: Stack(
-        fit: StackFit.expand,
-        clipBehavior: Clip.none,
-        children: [
-          // Tight dark physical cast shadow directly behind the bead (zero colored halo).
-          Positioned(
-            left: compact ? 2 : 4,
-            right: compact ? 2 : 4,
-            top: compact ? 2.5 : 4.5,
-            bottom: compact ? -1.5 : -2.5,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(999),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isGlass ? 0.20 : (compact ? 0.24 : 0.32),
-                      ),
-                      blurRadius: compact ? 2.5 : 4.5,
-                      spreadRadius: -2,
-                    ),
+    final shadowAlpha = isGlass ? 0.22 : (compact ? 0.24 : 0.34);
+
+    final core = Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        // Zero-blur physical drop shadow directly behind the bead.
+        Positioned(
+          left: compact ? 1 : 2,
+          right: compact ? 1 : 2,
+          top: compact ? 2 : 3.5,
+          bottom: compact ? -2 : -3.5,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  colors: [
+                    Colors.black.withValues(alpha: shadowAlpha),
+                    Colors.black.withValues(alpha: shadowAlpha * 0.48),
+                    Colors.transparent,
                   ],
+                  stops: const [0.0, 0.62, 1.0],
                 ),
               ),
             ),
           ),
-          // Direct GPU-shader tinted sprite (0 saveLayer, matches AssetPrecacher key).
-          Image.asset(
-            assetPath,
-            fit: BoxFit.fill,
-            color: tint,
-            colorBlendMode: BlendMode.modulate,
-            filterQuality: FilterQuality.medium,
-            gaplessPlayback: true,
-          ),
-        ],
-      ),
+        ),
+        // Direct GPU-shader tinted sprite (0 saveLayer, matches AssetPrecacher key).
+        Image.asset(
+          assetPath,
+          fit: BoxFit.fill,
+          color: tint,
+          colorBlendMode: BlendMode.modulate,
+          filterQuality: FilterQuality.low,
+          gaplessPlayback: true,
+        ),
+      ],
     );
+
+    if (!isTouched) return core;
+    return Transform.scale(scale: 1.03, child: core);
   }
 }

@@ -2,15 +2,56 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../features/achievements/achievements_screen.dart';
 import '../features/flash_anzan/flash_setup_screen.dart';
 import '../features/home/main_menu_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../l10n/app_localizations.dart';
 
-/// Root 4-tab shell hosting Home, Flash Anzan, Badges, and Settings
-/// inside an [IndexedStack] with centralized tab history and Home-only exit
-/// confirmation dialog.
+/// Guarded horizontal page physics requiring a deliberate swipe (higher fling
+/// velocity & drag threshold) so slight wobbles during vertical scrolling never
+/// accidentally jump tabs.
+class _GuardedTabPagePhysics extends PageScrollPhysics {
+  const _GuardedTabPagePhysics({super.parent});
+
+  @override
+  _GuardedTabPagePhysics applyTo(ScrollPhysics? ancestor) =>
+      _GuardedTabPagePhysics(parent: buildParent(ancestor));
+
+  @override
+  double get minFlingVelocity => 520.0;
+
+  @override
+  double get dragStartDistanceMotionThreshold => 28.0;
+
+  @override
+  SpringDescription get spring =>
+      const SpringDescription(mass: 1.0, stiffness: 320.0, damping: 32.0);
+}
+
+class _KeepAliveTab extends StatefulWidget {
+  const _KeepAliveTab({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAliveTab> createState() => _KeepAliveTabState();
+}
+
+class _KeepAliveTabState extends State<_KeepAliveTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
+/// Root 3-tab shell hosting Home, Flash Anzan, and Settings inside a smooth
+/// guarded [PageView] with synchronized bottom bar, tab history, and Home-only
+/// exit confirmation dialog.
 class AppShellScreen extends StatefulWidget {
   const AppShellScreen({super.key, this.initialIndex = 0});
 
@@ -24,32 +65,73 @@ class _AppShellScreenState extends State<AppShellScreen> {
   static const int _maxTabHistory = 20;
 
   late int _currentIndex;
+  late final PageController _pageController;
   final List<int> _tabHistory = [];
+  bool _animatingFromCode = false;
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex.clamp(0, 3);
+    _currentIndex = widget.initialIndex.clamp(0, 2);
+    _pageController = PageController(initialPage: _currentIndex);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _pushHistory(int previous) {
+    if (_tabHistory.isNotEmpty && _tabHistory.last == previous) return;
+    _tabHistory.add(previous);
+    if (_tabHistory.length > _maxTabHistory) {
+      _tabHistory.removeAt(0);
+    }
   }
 
   void _selectTab(int idx) {
     if (idx == _currentIndex) return;
-    setState(() {
-      _tabHistory.add(_currentIndex);
-      if (_tabHistory.length > _maxTabHistory) {
-        _tabHistory.removeAt(0);
-      }
-      _currentIndex = idx;
-    });
+    _pushHistory(_currentIndex);
+    setState(() => _currentIndex = idx);
+    _animatingFromCode = true;
+    _pageController
+        .animateToPage(
+          idx,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+        )
+        .whenComplete(() => _animatingFromCode = false);
+  }
+
+  void _onPageChanged(int idx) {
+    if (_animatingFromCode || idx == _currentIndex) return;
+    _pushHistory(_currentIndex);
+    setState(() => _currentIndex = idx);
   }
 
   Future<void> _handleRootBack() async {
     if (_tabHistory.isNotEmpty) {
-      setState(() => _currentIndex = _tabHistory.removeLast());
+      final prev = _tabHistory.removeLast();
+      setState(() => _currentIndex = prev);
+      _animatingFromCode = true;
+      await _pageController.animateToPage(
+        prev,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+      _animatingFromCode = false;
       return;
     }
     if (_currentIndex != 0) {
       setState(() => _currentIndex = 0);
+      _animatingFromCode = true;
+      await _pageController.animateToPage(
+        0,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+      _animatingFromCode = false;
       return;
     }
     final l10n = AppLocalizations.of(context)!;
@@ -91,13 +173,15 @@ class _AppShellScreenState extends State<AppShellScreen> {
         }
       },
       child: Scaffold(
-        body: IndexedStack(
-          index: _currentIndex,
+        body: PageView(
+          key: const Key('root_tab_pageview'),
+          controller: _pageController,
+          physics: const _GuardedTabPagePhysics(),
+          onPageChanged: _onPageChanged,
           children: const [
-            MainMenuScreen(isTab: true),
-            FlashSetupScreen(isTab: true),
-            AchievementsScreen(isTab: true),
-            SettingsScreen(isTab: true),
+            _KeepAliveTab(child: MainMenuScreen(isTab: true)),
+            _KeepAliveTab(child: FlashSetupScreen(isTab: true)),
+            _KeepAliveTab(child: SettingsScreen(isTab: true)),
           ],
         ),
         bottomNavigationBar: NavigationBar(
@@ -119,12 +203,6 @@ class _AppShellScreenState extends State<AppShellScreen> {
               icon: const Icon(LucideIcons.zap),
               selectedIcon: const Icon(LucideIcons.zap),
               label: l10n.navFlash,
-            ),
-            NavigationDestination(
-              key: const Key('bottom_nav_badges'),
-              icon: const Icon(LucideIcons.award),
-              selectedIcon: const Icon(LucideIcons.award),
-              label: l10n.navBadges,
             ),
             NavigationDestination(
               key: const Key('bottom_nav_settings'),

@@ -1115,4 +1115,88 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get stickerCatStudy => 'الدراسة والرياضيات';
+
+  @override
+  String get onboardingWelcomeTitle => 'مرحباً بك في Abacus Mind';
+
+  @override
+  String get onboardingStep1Subtitle =>
+      'جهّز لغتك ومظهر المعداد المفضل قبل أن تبدأ.';
+
+  @override
+  String get onboardingChooseAbacus => 'اختر شكل الخرزات وألوان المعداد';
+
+  @override
+  String get onboardingNext => 'التالي';
+
+  @override
+  String get onboardingStickersTitle => 'هل تريد إضافة ملصقات على المعداد؟';
+
+  @override
+  String get onboardingStickersBody =>
+      'يمكنك الدخول مباشرةً إلى الاستوديو واختيار ملصقاتك ووضعها خلف العواميد، أو التخطي والبدء فوراً.';
+
+  @override
+  String get onboardingOpenStudioStickers => 'إضافة ملصقات من الاستوديو';
+
+  @override
+  String get onboardingSkipAndStart => 'تخطي والبدء الآن';
+
+  @override
+  String get flashTabTraining => 'تدريب';
+
+  @override
+  String get flashTabChallenge => 'تحدي';
+
+  @override
+  String get flashTrainingModeHint =>
+      'احسب ذهنياً: تظهر علامة ؟ بعد الأرقام، المس الشاشة لإظهار الإجابة، ثم اضغط مطولاً ثانيتين للتالي.';
+
+  @override
+  String get flashChallengeModeHint =>
+      'أجب باستخدام الكيبورد السفلي أو المعداد. الإجابة الصحيحة تنقلك تلقائياً، وعند الخطأ يظهر الشرح خطوة بخطوة.';
+
+  @override
+  String get startFlashTraining => 'ابدأ التدريب الذهني';
+
+  @override
+  String get flashTapToReveal => 'المس الشاشة لإظهار الإجابة';
+
+  @override
+  String get flashHoldTwoSecondsNext =>
+      'اضغط مطولاً لمدة ثانيتين للمسألة التالية';
+
+  @override
+  String get watchWalkthrough => 'شاهد الحل على المعداد';
+
+  @override
+  String get walkthroughSkipNext => 'تخطي ← التالي';
+
+  @override
+  String get opGroupAddSubRules => 'جمع وطرح (قواعد)';
+
+  @override
+  String get opGroupMultiply => 'ضرب';
+
+  @override
+  String get opGroupDivide => 'قسمة';
+
+  @override
+  String get multFirstDigitsLabel => 'خانات الرقم الأول';
+
+  @override
+  String get multSecondDigitsLabel => 'خانات الرقم الثاني';
+
+  @override
+  String get divDividendDigitsLabel => 'خانات المقسوم';
+
+  @override
+  String get divDivisorDigitsLabel => 'خانات المقسوم عليه';
+
+  @override
+  String get divAllowDecimalsTitle => 'السماح بالعلامات العشرية';
+
+  @override
+  String get divAllowDecimalsSubtitle =>
+      'مسائل بقسمة عشرية نظيفة (منزلة أو منزلتان) مع علامة الفاصلة على المعداد.';
 }

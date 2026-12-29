@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:abacus_mind/core/engine/achievements_catalog.dart';
+import 'package:abacus_mind/core/engine/player_stats.dart';
 import 'package:abacus_mind/core/engine/soroban_board.dart';
 import 'package:abacus_mind/core/engine/soroban_curriculum_v10.dart';
 import 'package:abacus_mind/core/engine/soroban_problem_generator.dart';
@@ -264,41 +264,12 @@ void main() {
     });
   });
 
-  group('AchievementsCatalog', () {
-    test('contains 20 unique badges and unlocks accurately from stats', () {
-      expect(kAchievementsCatalog.length, 20);
-      final ids = kAchievementsCatalog.map((a) => a.id).toSet();
-      expect(ids.length, 20);
-
-      const fresh = PlayerStats();
-      for (final a in kAchievementsCatalog) {
-        expect(a.isMet(fresh), isFalse);
-      }
-
-      final active = const PlayerStats(
-        totalProblemsSolved: 15,
-        completedTutorialSteps: 110,
-        freeTargetSolved: 5,
-        bestRelaxStreak: 10,
-        easyChallengesWon: 1,
-        mediumChallengesWon: 1,
-        hardChallengesWon: 1,
-        perfectChallenges: 1,
-        fastestChallengeSeconds: 32,
-        multiplicationSolved: 6,
-        divisionSolved: 4,
-        themesTried: {'unshu_tsuge', 'kyoto_rosewood', 'midnight_sumi'},
-        flashSolved: 10,
-        bestFlashStreak: 15,
-        flashSessionsCompleted: 3,
-        fastFlashSolved: 5,
-        ruleDirectSolved: 10,
-        ruleSmall5Solved: 15,
-        ruleBig10Solved: 15,
-      );
-      for (final a in kAchievementsCatalog) {
-        expect(a.isMet(active), isTrue, reason: '${a.id} should be unlocked');
-      }
+  group('PlayerStats persistence', () {
+    test('serializes and restores lifetime stats cleanly', () {
+      const stats = PlayerStats(totalProblemsSolved: 15, flashSolved: 5);
+      final restored = PlayerStats.fromJson(stats.toJson());
+      expect(restored.totalProblemsSolved, 15);
+      expect(restored.flashSolved, 5);
     });
   });
 }

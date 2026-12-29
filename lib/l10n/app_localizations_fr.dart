@@ -1117,4 +1117,87 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get stickerCatStudy => 'Études & Maths';
+
+  @override
+  String get onboardingWelcomeTitle => 'Bienvenue dans Abacus Mind';
+
+  @override
+  String get onboardingStep1Subtitle =>
+      'Choisissez votre langue et le style de votre boulier.';
+
+  @override
+  String get onboardingChooseAbacus => 'Forme des perles et couleurs';
+
+  @override
+  String get onboardingNext => 'Suivant';
+
+  @override
+  String get onboardingStickersTitle => 'Ajouter des stickers sur le boulier ?';
+
+  @override
+  String get onboardingStickersBody =>
+      'Ouvrez le Studio pour placer des stickers derrière les tiges, ou passez pour commencer.';
+
+  @override
+  String get onboardingOpenStudioStickers => 'Ajouter dans le Studio';
+
+  @override
+  String get onboardingSkipAndStart => 'Passer et commencer';
+
+  @override
+  String get flashTabTraining => 'Entraînement';
+
+  @override
+  String get flashTabChallenge => 'Défi';
+
+  @override
+  String get flashTrainingModeHint =>
+      'Calcul mental : un ? s’affiche. Touchez pour voir la réponse, maintenez 2s pour la suite.';
+
+  @override
+  String get flashChallengeModeHint =>
+      'Répondez au clavier ou boulier. Correct passe automatiquement ; faux affiche la démo étape par étape.';
+
+  @override
+  String get startFlashTraining => 'Lancer l’entraînement';
+
+  @override
+  String get flashTapToReveal => 'Touchez pour révéler la réponse';
+
+  @override
+  String get flashHoldTwoSecondsNext => 'Maintenez 2 secondes pour suivant';
+
+  @override
+  String get watchWalkthrough => 'Voir sur le boulier';
+
+  @override
+  String get walkthroughSkipNext => 'Passer → Suivant';
+
+  @override
+  String get opGroupAddSubRules => 'Add / Sous (Règles)';
+
+  @override
+  String get opGroupMultiply => 'Multiplication';
+
+  @override
+  String get opGroupDivide => 'Division';
+
+  @override
+  String get multFirstDigitsLabel => 'Chiffres 1er nombre';
+
+  @override
+  String get multSecondDigitsLabel => 'Chiffres 2e nombre';
+
+  @override
+  String get divDividendDigitsLabel => 'Chiffres dividende';
+
+  @override
+  String get divDivisorDigitsLabel => 'Chiffres diviseur';
+
+  @override
+  String get divAllowDecimalsTitle => 'Autoriser les décimales';
+
+  @override
+  String get divAllowDecimalsSubtitle =>
+      'Décimales exactes (1–2 chiffres) avec marqueur de virgule sur le boulier.';
 }

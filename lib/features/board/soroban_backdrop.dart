@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 
-import '../../core/engine/soroban_board.dart';
 import '../../core/theme/soroban_theme.dart';
 import '../../core/theme/stickers_catalog.dart';
 import '../../shared/widgets/sticker_overlay.dart';
 
-/// Cached static Soroban playfield backdrop wrapped in [RepaintBoundary] so
-/// the wood backing, vignette, sticker overlay, rods, highlight columns, and
-/// reckoning beam never re-rasterize while beads are sliding at 60–120 FPS.
+/// Cached static Soroban playfield backdrop wrapped in [RepaintBoundary].
+///
+/// Key 120 FPS invariant: accepts only [rodCount] (never the mutable [SorobanBoard]
+/// instance), so moving beads never invalidates this raster layer! All rod and
+/// unit-dot shading uses crisp zero-blur gradients/borders for smooth play on
+/// older low-end GPUs.
 class SorobanBackdrop extends StatelessWidget {
   const SorobanBackdrop({
     super.key,
-    required this.board,
+    required this.rodCount,
     required this.theme,
     required this.rodW,
     required this.boardInnerH,
@@ -25,7 +27,7 @@ class SorobanBackdrop extends StatelessWidget {
     this.placedStickers = const [],
   });
 
-  final SorobanBoard board;
+  final int rodCount;
   final SorobanThemeData theme;
   final double rodW;
   final double boardInnerH;
@@ -38,23 +40,21 @@ class SorobanBackdrop extends StatelessWidget {
   final double stickerOpacity;
   final List<PlacedSticker> placedStickers;
 
+  bool _hasUnitDot(int rodIndex) => (rodCount - 1 - rodIndex) % 3 == 0;
+
   @override
   Widget build(BuildContext context) {
-    final rodCount = board.rodCount;
     final backingTint = Color.lerp(
       theme.boardBackingTop,
       theme.boardBackingBottom,
       0.45,
     );
+    final rodWidth = compact ? 2.4 : (rodW < 34 ? 4.0 : 5.2);
 
     return RepaintBoundary(
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Material-authentic backing finish:
-          // - Wood: Hinoki wood texture modulated directly via GPU shader.
-          // - Glass: Frosted translucent crystal sheen (zero wood grain).
-          // - Ceramic: Smooth matte-satin glazed porcelain (zero wood grain).
           if (theme.materialCategory == MaterialCategory.wood)
             Image.asset(
               'assets/images/wood_texture.jpg',
@@ -79,7 +79,6 @@ class SorobanBackdrop extends StatelessWidget {
                 ),
               ),
             ),
-            // Diagonal crystalline specular reflection sweep.
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -95,7 +94,6 @@ class SorobanBackdrop extends StatelessWidget {
                 ),
               ),
             ),
-            // Crisp frosted inner rim highlight.
             DecoratedBox(
               decoration: BoxDecoration(
                 border: Border.all(
@@ -105,7 +103,6 @@ class SorobanBackdrop extends StatelessWidget {
               ),
             ),
           ] else ...[
-            // Glazed satin ceramic porcelain finish.
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
@@ -145,7 +142,7 @@ class SorobanBackdrop extends StatelessWidget {
               ),
             ),
           ),
-          // Optional 3D sticker(s) behind rods (cached in RepaintBoundary).
+          // Optional 3D sticker(s) behind rods (cached inside RepaintBoundary).
           if (placedStickers.isNotEmpty ||
               (stickerId != null &&
                   stickerPlacement == StickerPlacement.backingCenter))
@@ -176,12 +173,12 @@ class SorobanBackdrop extends StatelessWidget {
                   ),
                 ),
               ),
-          // Vertical cylindrical rods.
+          // Vertical cylindrical rods (zero-blur side shadow baked into gradient).
           for (var i = 0; i < rodCount; i++)
             Positioned(
-              left: i * rodW + (rodW - (compact ? 2.4 : 5.2)) / 2,
+              left: i * rodW + (rodW - rodWidth) / 2,
               top: 0,
-              width: compact ? 2.4 : 5.2,
+              width: rodWidth + 1.4,
               height: boardInnerH,
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -191,27 +188,22 @@ class SorobanBackdrop extends StatelessWidget {
                       theme.rodColor,
                       Color.lerp(theme.rodColor, Colors.white, 0.45)!,
                       theme.rodColor,
-                      Color.lerp(theme.rodColor, Colors.black, 0.40)!,
+                      Color.lerp(theme.rodColor, Colors.black, 0.42)!,
+                      Colors.black.withValues(alpha: 0.22),
+                      Colors.transparent,
                     ],
-                    stops: const [0.0, 0.22, 0.44, 0.72, 1.0],
+                    stops: const [0.0, 0.18, 0.36, 0.58, 0.78, 0.88, 1.0],
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.24),
-                      blurRadius: 2.0,
-                      offset: const Offset(1.5, 0),
-                    ),
-                  ],
                 ),
               ),
             ),
-          // Central reckoning beam with unit dots.
+          // Central reckoning beam with crisp zero-blur unit dots.
           Positioned(
             left: 0,
             right: 0,
             top: heavenDeckH,
             height: beamH,
-            child: Container(
+            child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
@@ -223,33 +215,30 @@ class SorobanBackdrop extends StatelessWidget {
                   ],
                   stops: const [0.0, 0.24, 1.0],
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.42),
-                    blurRadius: 4.5,
-                    offset: const Offset(0, 2.0),
+                border: Border(
+                  bottom: BorderSide(
+                    color: Colors.black.withValues(alpha: 0.35),
+                    width: compact ? 1.0 : 1.5,
                   ),
-                ],
+                ),
               ),
               child: Row(
                 children: List.generate(rodCount, (i) {
-                  final dotSize = (beamH * 0.46).clamp(3.0, 7.0);
+                  final dotSize = (beamH * 0.46).clamp(3.0, 7.5);
                   return SizedBox(
                     width: rodW,
                     child: Center(
-                      child: board.hasUnitDot(i)
+                      child: _hasUnitDot(i)
                           ? Container(
                               width: dotSize,
                               height: dotSize,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: theme.unitDotColor,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.45),
-                                    blurRadius: 1.2,
-                                  ),
-                                ],
+                                border: Border.all(
+                                  color: Colors.black.withValues(alpha: 0.38),
+                                  width: 0.7,
+                                ),
                               ),
                             )
                           : null,
@@ -259,7 +248,7 @@ class SorobanBackdrop extends StatelessWidget {
               ),
             ),
           ),
-          // Optional corner or accent vector sticker.
+          // Optional corner or accent sticker.
           if (placedStickers.isEmpty &&
               stickerId != null &&
               (stickerPlacement == StickerPlacement.frameCorners ||

@@ -119,21 +119,33 @@ void main() {
     await tester.tap(find.byKey(const Key('bottom_nav_flash')));
     await tester.pumpAndSettle();
 
-    // All 7 palettes exist, presets removed, start_flash_button preserved.
+    // Verify Badges tab is removed.
+    expect(find.byKey(const Key('bottom_nav_badges')), findsNothing);
+
+    // All 7 palettes exist, presets removed, anti-confusion switch removed, start_flash_button preserved.
     await tester.scrollUntilVisible(
       find.byKey(const Key('flash_palette_red')),
       240,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
     );
     for (final p in FlashColorPreset.values) {
       expect(find.byKey(Key('flash_palette_${p.name}')), findsOneWidget);
     }
     expect(find.text('Beginner'), findsNothing);
     expect(find.text('Master'), findsNothing);
+    expect(find.byType(SwitchListTile), findsOneWidget); // only cue sounds switch remains
     await tester.scrollUntilVisible(
       find.byKey(const Key('start_flash_button')),
       240,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
     );
     expect(find.byKey(const Key('start_flash_button')), findsOneWidget);
 
@@ -152,27 +164,36 @@ void main() {
       ),
     );
     await tester.pump();
-    // Consume initial tick reset, finish 1.65s countdown, and verify warm-paper stage + Fade-In -> Hold.
+    // Consume initial tick reset, finish 1.65s countdown, and verify warm-paper stage + step indicator + alpha fade.
     await tester.pump(const Duration(milliseconds: 16));
     await tester.pump(const Duration(milliseconds: 1700));
     await tester.pump();
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).last);
     expect(scaffold.backgroundColor, const Color(0xFFF4F1EA));
-    expect(find.byKey(const Key('flash_active_opacity')), findsOneWidget);
+    expect(find.byKey(const Key('flash_step_indicator')), findsOneWidget);
+    expect(find.byKey(const Key('flash_active_number')), findsOneWidget);
 
-    // Advance slightly into Fade-In (t ~= 0.04) and confirm opacity < 0.85.
+    // Advance slightly into Fade-In and verify direct color alpha < 0.90 (zero saveLayer Opacity).
     await tester.pump(const Duration(milliseconds: 16));
-    final earlyOp = tester
-        .widget<Opacity>(find.byKey(const Key('flash_active_opacity')))
-        .opacity;
-    expect(earlyOp, lessThan(0.85));
+    final earlyColor = tester
+        .widget<Text>(find.byKey(const Key('flash_active_number')))
+        .style!
+        .color!;
+    expect(earlyColor.a, lessThan(0.90));
 
-    // Advance into Hold (t ~= 0.49) and confirm opacity == 1.0.
+    // Advance into Hold and confirm alpha == 1.0 and RGB matches exact Charcoal palette (no color shift!).
     await tester.pump(const Duration(milliseconds: 180));
-    final holdOp = tester
-        .widget<Opacity>(find.byKey(const Key('flash_active_opacity')))
-        .opacity;
-    expect(holdOp, closeTo(1.0, 0.01));
+    final holdColor = tester
+        .widget<Text>(find.byKey(const Key('flash_active_number')))
+        .style!
+        .color!;
+    expect(holdColor.a, closeTo(1.0, 0.01));
+    final expectedRgb = Color(
+      FlashPaletteTokens.forPreset(FlashColorPreset.charcoal).numberArgb,
+    );
+    expect(holdColor.r, closeTo(expectedRgb.r, 0.01));
+    expect(holdColor.g, closeTo(expectedRgb.g, 0.01));
+    expect(holdColor.b, closeTo(expectedRgb.b, 0.01));
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -245,7 +266,8 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('exit_confirm_dialog')), findsNothing);
-    expect(find.byKey(const Key('rule_digits_dropdown')), findsOneWidget);
+    expect(find.byKey(const Key('flash_tab_training')), findsOneWidget);
+    expect(find.byKey(const Key('flash_tab_challenge')), findsOneWidget);
 
     // Back #2 returns to Home (NO exit dialog!).
     await tester.binding.handlePopRoute();

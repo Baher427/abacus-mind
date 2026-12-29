@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
-
+import '../core/persistence/app_storage.dart';
 import '../core/control/app_control_gate.dart';
 import '../core/control/control_controller.dart';
-import '../core/persistence/app_storage.dart';
+import '../features/onboarding/first_launch_setup_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../shared/widgets/app_scope.dart';
 import '../state/app_controller.dart';
@@ -12,17 +11,18 @@ import 'app_shell_screen.dart';
 import 'asset_precacher.dart';
 
 /// Root widget wiring Material 3 theming, 4-locale l10n (`en`, `ar`, `fr`, `de`),
-/// remote control gate, one-time raster asset precaching, [AppScope], and live
-/// badge unlock banners.
+/// remote control gate, optional first-launch setup wizard, and asset precaching.
 class AbacusMindApp extends StatefulWidget {
   const AbacusMindApp({
     super.key,
     required this.controller,
     this.controlController,
+    this.enableOnboarding = false,
   });
 
   final AppController controller;
   final AppControlController? controlController;
+  final bool enableOnboarding;
 
   @override
   State<AbacusMindApp> createState() => _AbacusMindAppState();
@@ -38,51 +38,11 @@ class _AbacusMindAppState extends State<AbacusMindApp> {
       widget.controlController ?? _fallbackControl;
 
   @override
-  void initState() {
-    super.initState();
-    widget.controller.addListener(_handleControllerChange);
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_precached) {
       _precached = true;
       AssetPrecacher.precacheAll(context);
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.controller.removeListener(_handleControllerChange);
-    super.dispose();
-  }
-
-  void _handleControllerChange() {
-    while (widget.controller.hasPendingBanner) {
-      final badge = widget.controller.popAchievementBanner();
-      if (badge == null) break;
-      final ctx = _messengerKey.currentContext;
-      final l10n = ctx != null ? AppLocalizations.of(ctx) : null;
-      _messengerKey.currentState?.showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Row(
-            children: [
-              const Icon(LucideIcons.trophy, color: Color(0xFFFFD54F), size: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  l10n != null
-                      ? l10n.badgeUnlockedBanner(badge.title)
-                      : 'Badge unlocked: ${badge.title}',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
     }
   }
 
@@ -168,7 +128,10 @@ class _AbacusMindAppState extends State<AbacusMindApp> {
             },
             home: AppControlGate(
               control: _control,
-              child: const AppShellScreen(),
+              child: (widget.enableOnboarding &&
+                      !settings.hasCompletedOnboarding)
+                  ? const FirstLaunchSetupScreen()
+                  : const AppShellScreen(),
             ),
           );
         },

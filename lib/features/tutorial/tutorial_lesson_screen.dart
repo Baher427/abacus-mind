@@ -14,6 +14,7 @@ import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/app_scope.dart';
 import '../../shared/widgets/orientation_guard.dart';
 import '../../shared/widgets/quick_clear_button.dart';
+import '../../shared/widgets/soroban_walkthrough_view.dart';
 import '../board/soroban_widget.dart';
 import '../challenge/vertical_question_rail.dart';
 
@@ -57,6 +58,7 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
   int _wrongAttempts = 0;
   int _wrongTick = 0;
   bool _solvedFlash = false;
+  bool _showingWalkthrough = false;
   bool _initialized = false;
 
   SorobanLesson get _lesson => widget.lesson;
@@ -191,6 +193,7 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
     _qIndex = (saved > 0 && saved < count) ? saved : 0;
     _wrongAttempts = 0;
     _solvedFlash = false;
+    _showingWalkthrough = false;
     final rods = _drill
         .map((p) => p.requiredRods)
         .fold<int>(_lesson.rodCount, (a, b) => a > b ? a : b);
@@ -366,6 +369,7 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
             _qIndex = nextIdx;
             _wrongAttempts = 0;
             _solvedFlash = false;
+            _showingWalkthrough = false;
             _board = _board.reset();
           });
         }
@@ -375,6 +379,27 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
       setState(() {
         _wrongAttempts++;
         _wrongTick++;
+      });
+    }
+  }
+
+  Future<void> _skipPracticeQuestion() async {
+    final controller = AppScope.of(context);
+    final nextIdx = _qIndex + 1;
+    if (nextIdx >= _drill.length) {
+      await controller.saveLessonMidProgress(_lesson.id, 0);
+      await controller.completeTutorialStep(_lesson.id);
+      if (!mounted) return;
+      _showCompleteDialog();
+    } else {
+      await controller.saveLessonMidProgress(_lesson.id, nextIdx);
+      if (!mounted) return;
+      setState(() {
+        _qIndex = nextIdx;
+        _wrongAttempts = 0;
+        _solvedFlash = false;
+        _showingWalkthrough = false;
+        _board = _board.reset();
       });
     }
   }
@@ -685,7 +710,8 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
           : controller.feedback.playBeadDown(),
       onQuickClear: controller.feedback.playSweep,
       onBoardChanged: (next) => setState(() => _board = next),
-      maxHeight: 440,
+      maxHeight: (MediaQuery.sizeOf(context).height * 0.76)
+          .clamp(280.0, 560.0),
     );
 
     final railPane = VerticalQuestionRail(
@@ -709,21 +735,97 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
           amount: _wrongTick > 0 ? 3 : 0,
         );
 
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Row(
-        children: questionOnRight
-            ? [
-                Expanded(child: Center(child: sorobanPane)),
-                const SizedBox(width: 8),
-                SizedBox(width: railW, child: railPane),
-              ]
-            : [
-                SizedBox(width: railW, child: railPane),
-                const SizedBox(width: 8),
-                Expanded(child: Center(child: sorobanPane)),
+    if (_showingWalkthrough) {
+      return SorobanWalkthroughView(
+        problem: _problem,
+        skipLabel: l10n.walkthroughSkipNext,
+        onSkip: _skipPracticeQuestion,
+      );
+    }
+
+    return Column(
+      children: [
+        if (_wrongAttempts > 0)
+          Container(
+            margin: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: Theme.of(context)
+                  .colorScheme
+                  .errorContainer
+                  .withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  LucideIcons.circleX,
+                  size: 15,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    l10n.correctAnswerIs(_problem.formattedAnswer),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                TextButton.icon(
+                  key: const Key('lesson_watch_walkthrough_button'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  onPressed: () =>
+                      setState(() => _showingWalkthrough = true),
+                  icon: const Icon(LucideIcons.playCircle, size: 15),
+                  label: Text(
+                    l10n.watchWalkthrough,
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                ),
+                TextButton(
+                  key: const Key('lesson_skip_button'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  onPressed: _skipPracticeQuestion,
+                  child: Text(
+                    l10n.walkthroughSkipNext,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
               ],
-      ),
+            ),
+          ),
+        Expanded(
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Row(
+              children: questionOnRight
+                  ? [
+                      Expanded(child: Center(child: sorobanPane)),
+                      const SizedBox(width: 8),
+                      SizedBox(width: railW, child: railPane),
+                    ]
+                  : [
+                      SizedBox(width: railW, child: railPane),
+                      const SizedBox(width: 8),
+                      Expanded(child: Center(child: sorobanPane)),
+                    ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

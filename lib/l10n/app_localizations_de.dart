@@ -1115,4 +1115,87 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get stickerCatStudy => 'Lernen & Mathe';
+
+  @override
+  String get onboardingWelcomeTitle => 'Willkommen bei Abacus Mind';
+
+  @override
+  String get onboardingStep1Subtitle =>
+      'Wähle Sprache und Abakus-Design vor dem Start.';
+
+  @override
+  String get onboardingChooseAbacus => 'Perlenform & Farben wählen';
+
+  @override
+  String get onboardingNext => 'Weiter';
+
+  @override
+  String get onboardingStickersTitle => 'Sticker zum Abakus hinzufügen?';
+
+  @override
+  String get onboardingStickersBody =>
+      'Öffne das Studio, um Sticker hinter den Stäben zu platzieren, oder überspringe diesen Schritt.';
+
+  @override
+  String get onboardingOpenStudioStickers => 'Sticker im Studio wählen';
+
+  @override
+  String get onboardingSkipAndStart => 'Überspringen & Starten';
+
+  @override
+  String get flashTabTraining => 'Training';
+
+  @override
+  String get flashTabChallenge => 'Challenge';
+
+  @override
+  String get flashTrainingModeHint =>
+      'Kopfrechnen: Nach den Zahlen erscheint ein ?. Tippen zum Anzeigen, 2s halten für nächste Aufgabe.';
+
+  @override
+  String get flashChallengeModeHint =>
+      'Antwort per Tastatur oder Abakus. Richtig geht automatisch weiter; falsch zeigt Schritt-für-Schritt.';
+
+  @override
+  String get startFlashTraining => 'Training starten';
+
+  @override
+  String get flashTapToReveal => 'Tippen, um die Antwort zu zeigen';
+
+  @override
+  String get flashHoldTwoSecondsNext => '2 Sekunden gedrückt halten für Weiter';
+
+  @override
+  String get watchWalkthrough => 'Auf Abakus zeigen';
+
+  @override
+  String get walkthroughSkipNext => 'Überspringen → Weiter';
+
+  @override
+  String get opGroupAddSubRules => 'Add / Sub (Regeln)';
+
+  @override
+  String get opGroupMultiply => 'Multiplikation';
+
+  @override
+  String get opGroupDivide => 'Division';
+
+  @override
+  String get multFirstDigitsLabel => 'Stellen 1. Zahl';
+
+  @override
+  String get multSecondDigitsLabel => 'Stellen 2. Zahl';
+
+  @override
+  String get divDividendDigitsLabel => 'Stellen Dividend';
+
+  @override
+  String get divDivisorDigitsLabel => 'Stellen Divisor';
+
+  @override
+  String get divAllowDecimalsTitle => 'Dezimalstellen erlauben';
+
+  @override
+  String get divAllowDecimalsSubtitle =>
+      'Saubere abbrechende Dezimalzahlen (1–2 Stellen) mit Kommamarkierung.';
 }

@@ -48,6 +48,7 @@ class SorobanProblem {
     required this.hintText,
     required this.verticalTerms,
     required this.requiredRods,
+    this.decimalPlaces = 0,
   });
 
   final String id;
@@ -57,11 +58,25 @@ class SorobanProblem {
   final BigInt answer;
   final String hintText;
 
+  /// Number of decimal digits represented on the rightmost Soroban rods (`0` = integer).
+  final int decimalPlaces;
+
   /// Stacked rows displayed vertically in the landscape Question Rail.
   final List<VerticalTerm> verticalTerms;
 
   /// Fixed rod count guaranteed to hold every intermediate sum & final answer.
   final int requiredRods;
+
+  /// Formatted answer inserting `.` when [decimalPlaces] > 0.
+  String get formattedAnswer {
+    if (decimalPlaces <= 0) return SorobanBoard.formatBigInt(answer);
+    final raw = answer.abs().toString().padLeft(decimalPlaces + 1, '0');
+    final split = raw.length - decimalPlaces;
+    final intPart = raw.substring(0, split);
+    final fracPart = raw.substring(split);
+    final sign = answer.isNegative ? '−' : '';
+    return '$sign$intPart.$fracPart';
+  }
 
   /// Cumulative running totals after entering each row `0..n-1` on the Soroban
   /// (for additive/subtractive vertical chains). Empty for `×`/`÷` problems.
@@ -88,6 +103,60 @@ class SorobanProblem {
     }
     return '${SorobanBoard.formatBigInt(left)} ${operation.symbol} ${SorobanBoard.formatBigInt(right)}';
   }
+}
+
+/// Persisted custom digit-count configuration for Multiplication (`1..5 × 1..5`)
+/// and Division (`1..6 ÷ 1..5`, optional terminating decimals).
+class MultDivConfig {
+  const MultDivConfig({
+    this.multFirstDigits = 2,
+    this.multSecondDigits = 1,
+    this.divDividendDigits = 3,
+    this.divDivisorDigits = 1,
+    this.divAllowDecimals = false,
+  });
+
+  final int multFirstDigits;
+  final int multSecondDigits;
+  final int divDividendDigits;
+  final int divDivisorDigits;
+  final bool divAllowDecimals;
+
+  MultDivConfig copyWith({
+    int? multFirstDigits,
+    int? multSecondDigits,
+    int? divDividendDigits,
+    int? divDivisorDigits,
+    bool? divAllowDecimals,
+  }) {
+    final safeDivisor = (divDivisorDigits ?? this.divDivisorDigits).clamp(1, 5);
+    final rawDividend =
+        (divDividendDigits ?? this.divDividendDigits).clamp(1, 6);
+    return MultDivConfig(
+      multFirstDigits: (multFirstDigits ?? this.multFirstDigits).clamp(1, 5),
+      multSecondDigits: (multSecondDigits ?? this.multSecondDigits).clamp(1, 5),
+      divDividendDigits: max(rawDividend, safeDivisor),
+      divDivisorDigits: safeDivisor,
+      divAllowDecimals: divAllowDecimals ?? this.divAllowDecimals,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'multFirstDigits': multFirstDigits,
+        'multSecondDigits': multSecondDigits,
+        'divDividendDigits': divDividendDigits,
+        'divDivisorDigits': divDivisorDigits,
+        'divAllowDecimals': divAllowDecimals,
+      };
+
+  factory MultDivConfig.fromJson(Map<String, dynamic> json) =>
+      const MultDivConfig().copyWith(
+        multFirstDigits: (json['multFirstDigits'] as num?)?.toInt() ?? 2,
+        multSecondDigits: (json['multSecondDigits'] as num?)?.toInt() ?? 1,
+        divDividendDigits: (json['divDividendDigits'] as num?)?.toInt() ?? 3,
+        divDivisorDigits: (json['divDivisorDigits'] as num?)?.toInt() ?? 1,
+        divAllowDecimals: (json['divAllowDecimals'] as bool?) ?? false,
+      );
 }
 
 /// Computes the minimum safe fixed rod count for a set of operands and peak answer.
@@ -309,6 +378,212 @@ class SorobanProblemGenerator {
           'Work top-to-bottom from row 1 to row $rows. Subtract only rows marked with (−).',
       verticalTerms: List<VerticalTerm>.unmodifiable(terms),
       requiredRods: requiredRods,
+    );
+  }
+
+  /// Generates a custom multiplication problem (`1..5` digits × `1..5` digits).
+  SorobanProblem generateCustomMultiplication({
+    required int firstDigits,
+    required int secondDigits,
+    int rodCount = kMaxSorobanRods,
+  }) {
+    final d1 = firstDigits.clamp(1, 5);
+    final d2 = secondDigits.clamp(1, 5);
+    final maxBoard = SorobanBoard.maxValueForRods(rodCount);
+
+    BigInt pickDigits(int d) {
+      if (d == 1) return BigInt.from(_nextInt(2, 9));
+      final lo = BigInt.from(10).pow(d - 1);
+      final hi = BigInt.from(10).pow(d) - BigInt.one;
+      final span = (hi - lo).toInt();
+      return lo + BigInt.from(_random.nextInt(max(1, span + 1)));
+    }
+
+    var left = pickDigits(d1);
+    var right = pickDigits(d2);
+    var answer = left * right;
+    // Ensure answer fits inside the 13-rod Soroban cleanly.
+    var guard = 0;
+    while (answer > maxBoard && guard < 40) {
+      guard++;
+      left = pickDigits(max(1, d1 - 1));
+      right = pickDigits(max(1, d2 - 1));
+      answer = left * right;
+    }
+
+    final op = d2 == 1
+        ? SorobanOperation.multiplication1Digit
+        : SorobanOperation.multiplication2Digit;
+    final neededRods = computeRequiredRods([left, right, answer], minRods: 7);
+    _counter++;
+    return SorobanProblem(
+      id: 'cmul_${d1}x${d2}_$_counter',
+      operation: op,
+      left: left,
+      right: right,
+      answer: answer,
+      hintText: '${SorobanBoard.formatBigInt(left)} × ${SorobanBoard.formatBigInt(right)}',
+      verticalTerms: [
+        VerticalTerm(value: left),
+        VerticalTerm(value: right, operatorSymbol: '×'),
+      ],
+      requiredRods: neededRods,
+    );
+  }
+
+  /// Generates a custom division problem (`1..6` ÷ `1..5` digits).
+  /// When [allowDecimals] is `false`, answers are always exact integers.
+  /// When [allowDecimals] is `true`, answers have clean terminating `1` or `2`
+  /// decimal places (e.g. `12.5`, `3.75`), never infinite repeating decimals.
+  SorobanProblem generateCustomDivision({
+    required int dividendDigits,
+    required int divisorDigits,
+    required bool allowDecimals,
+    int rodCount = kMaxSorobanRods,
+  }) {
+    final safeDivisorD = divisorDigits.clamp(1, 5);
+    final safeDividendD = max(dividendDigits.clamp(1, 6), safeDivisorD);
+    final minDividend = safeDividendD == 1
+        ? 2
+        : BigInt.from(10).pow(safeDividendD - 1).toInt();
+    final maxDividend =
+        (BigInt.from(10).pow(safeDividendD) - BigInt.one).toInt();
+    final minDivisor = safeDivisorD == 1
+        ? 2
+        : BigInt.from(10).pow(safeDivisorD - 1).toInt();
+    final maxDivisor =
+        (BigInt.from(10).pow(safeDivisorD) - BigInt.one).toInt();
+
+    if (!allowDecimals) {
+      for (var attempt = 0; attempt < 120; attempt++) {
+        final divisor = _nextInt(minDivisor, maxDivisor);
+        final qLo = max(2, (minDividend + divisor - 1) ~/ divisor);
+        final qHi = maxDividend ~/ divisor;
+        if (qLo > qHi) continue;
+        final quotient = _nextInt(qLo, qHi);
+        final dividend = quotient * divisor;
+        final ba = BigInt.from(dividend);
+        final bb = BigInt.from(divisor);
+        final ans = BigInt.from(quotient);
+        _counter++;
+        return SorobanProblem(
+          id: 'cdiv_${safeDividendD}d${safeDivisorD}_$_counter',
+          operation: SorobanOperation.division,
+          left: ba,
+          right: bb,
+          answer: ans,
+          decimalPlaces: 0,
+          hintText:
+              '${SorobanBoard.formatBigInt(ba)} ÷ ${SorobanBoard.formatBigInt(bb)}',
+          verticalTerms: [
+            VerticalTerm(value: ba),
+            VerticalTerm(value: bb, operatorSymbol: '÷'),
+          ],
+          requiredRods: computeRequiredRods([ba, ans], minRods: 7),
+        );
+      }
+      // Guaranteed exact integer fallback.
+      final divisor = minDivisor;
+      final quotient = max(2, (minDividend + divisor - 1) ~/ divisor);
+      final dividend = quotient * divisor;
+      final ba = BigInt.from(dividend);
+      final bb = BigInt.from(divisor);
+      final ans = BigInt.from(quotient);
+      _counter++;
+      return SorobanProblem(
+        id: 'cdiv_fb_$_counter',
+        operation: SorobanOperation.division,
+        left: ba,
+        right: bb,
+        answer: ans,
+        decimalPlaces: 0,
+        hintText: '$dividend ÷ $divisor',
+        verticalTerms: [
+          VerticalTerm(value: ba),
+          VerticalTerm(value: bb, operatorSymbol: '÷'),
+        ],
+        requiredRods: computeRequiredRods([ba, ans], minRods: 7),
+      );
+    }
+
+    // Clean terminating decimal division (1 or 2 decimal places, non-integer).
+    const cleanDivisors1 = [2, 4, 5, 8, 10, 20, 25, 40, 50, 100];
+    for (var attempt = 0; attempt < 150; attempt++) {
+      final places = _random.nextBool() ? 1 : 2;
+      final scale = places == 1 ? 10 : 100;
+      final matching = cleanDivisors1
+          .where((d) => d >= minDivisor && d <= maxDivisor)
+          .toList();
+      final int divisor = matching.isNotEmpty
+          ? matching[_random.nextInt(matching.length)]
+          : (minDivisor.isEven ? minDivisor : minDivisor + 1);
+
+      final dividend = _nextInt(minDividend, maxDividend);
+      if (dividend % divisor == 0) continue; // want visible decimal part
+      final num = dividend * scale;
+      if (num % divisor != 0) continue;
+      final scaledQ = num ~/ divisor;
+      if (scaledQ <= 0) continue;
+      // Avoid trailing zeros (e.g. prefer 12.5 with places=1 over 12.50).
+      final int finalPlaces;
+      final int finalQ;
+      if (places == 2 && scaledQ % 10 == 0) {
+        finalPlaces = 1;
+        finalQ = scaledQ ~/ 10;
+      } else {
+        finalPlaces = places;
+        finalQ = scaledQ;
+      }
+      final ba = BigInt.from(dividend);
+      final bb = BigInt.from(divisor);
+      final ans = BigInt.from(finalQ);
+      if (computeRequiredRods([ba, ans], minRods: 7) > rodCount) continue;
+
+      _counter++;
+      return SorobanProblem(
+        id: 'cdivdec_${safeDividendD}d${safeDivisorD}_$_counter',
+        operation: SorobanOperation.division,
+        left: ba,
+        right: bb,
+        answer: ans,
+        decimalPlaces: finalPlaces,
+        hintText:
+            '${SorobanBoard.formatBigInt(ba)} ÷ ${SorobanBoard.formatBigInt(bb)}',
+        verticalTerms: [
+          VerticalTerm(value: ba),
+          VerticalTerm(value: bb, operatorSymbol: '÷'),
+        ],
+        requiredRods: computeRequiredRods([ba, ans], minRods: 7),
+      );
+    }
+
+    // Guaranteed clean terminating decimal fallback (e.g. dividend / 2 or / 4).
+    final fallbackDivisor = safeDivisorD == 1
+        ? 2
+        : (minDivisor % 2 == 0 ? minDivisor : minDivisor + 1);
+    final baseDividend = minDividend % fallbackDivisor == 0
+        ? minDividend + (fallbackDivisor ~/ 2)
+        : minDividend;
+    final places = ((baseDividend * 10) % fallbackDivisor == 0) ? 1 : 2;
+    final scale = places == 1 ? 10 : 100;
+    final scaledQ = (baseDividend * scale) ~/ fallbackDivisor;
+    final ba = BigInt.from(baseDividend);
+    final bb = BigInt.from(fallbackDivisor);
+    final ans = BigInt.from(scaledQ);
+    _counter++;
+    return SorobanProblem(
+      id: 'cdivdec_fb_$_counter',
+      operation: SorobanOperation.division,
+      left: ba,
+      right: bb,
+      answer: ans,
+      decimalPlaces: places,
+      hintText: '$baseDividend ÷ $fallbackDivisor',
+      verticalTerms: [
+        VerticalTerm(value: ba),
+        VerticalTerm(value: bb, operatorSymbol: '÷'),
+      ],
+      requiredRods: computeRequiredRods([ba, ans], minRods: 7),
     );
   }
 
