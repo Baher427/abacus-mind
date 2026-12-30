@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../features/board/soroban_bead_cache.dart';
 import '../features/board/soroban_bead_sprite.dart';
 
 /// Precaches raster Soroban sprites and Abacus Mind brand marks once at startup
@@ -24,5 +25,6 @@ class AssetPrecacher {
         // Ignore in headless tests without full asset binding.
       }
     }
+    await SorobanBeadImageCache.warmUp();
   }
 }

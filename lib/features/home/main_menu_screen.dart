@@ -10,7 +10,6 @@ import '../../shared/widgets/responsive.dart';
 import '../../shared/widgets/soroban_logo.dart';
 import '../board/soroban_widget.dart';
 import '../challenge/challenge_setup_screen.dart';
-import '../exam_studio/exam_studio_hub_screen.dart';
 import '../free_mode/free_mode_screen.dart';
 import '../relax/relax_setup_screen.dart';
 import '../tutorial/tutorial_list_screen.dart';
@@ -235,19 +234,6 @@ class MainMenuScreen extends StatelessWidget {
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => const RelaxSetupScreen(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _ModeCard(
-                      key: const Key('nav_exam_studio'),
-                      title: l10n.examStudioTitle,
-                      subtitle: l10n.examStudioSubtitle,
-                      icon: LucideIcons.fileSpreadsheet,
-                      accent: cs.primary,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const ExamStudioHubScreen(),
                         ),
                       ),
                     ),

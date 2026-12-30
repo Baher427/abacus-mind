@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/exam/exam_models.dart';
@@ -10,9 +9,15 @@ import '../../../shared/widgets/rule_config_section.dart';
 import '../../../shared/widgets/unified_controls.dart';
 import '../exam_l10n_helpers.dart';
 
-/// Deep modal configuration sheet for one [ExamSectionConfig] supporting:
-/// category presets, carry/borrow/remainder rules, Abacus rule delegation,
-/// custom min/max ranges, display style, column placement, and 3 live samples.
+/// Clean, direct configuration sheet for one [ExamSectionConfig] with NO
+/// confusing legacy preset dropdowns:
+/// - **Mental Arithmetic (Add/Sub)**: Always **vertical**. Choose floors
+///   (`2..20`), place-value digits (`1..9`, up to Hundred Millions), and rules.
+/// - **Multiplication**: Always **horizontal**. Choose exact digits for
+///   Number 1 (`1..6`) × Number 2 (`1..5`).
+/// - **Division**: Always **horizontal**. Choose exact digits for Dividend
+///   (`2..6`) ÷ Divisor (`1..5`) + exact/decimal question count (zero remainders).
+/// - **Mixed**: Choose categories included.
 Future<ExamSectionConfig?> showExamSectionConfigSheet(
   BuildContext context, {
   required ExamSectionConfig initial,
@@ -39,57 +44,40 @@ class _ExamSectionConfigSheetBodyState
   late ExamSectionConfig _draft;
   late final TextEditingController _title;
   late final TextEditingController _instructions;
-  late final TextEditingController _min1;
-  late final TextEditingController _max1;
-  late final TextEditingController _min2;
-  late final TextEditingController _max2;
   List<ExamQuestion> _samples = const [];
 
   @override
   void initState() {
     super.initState();
-    _draft = widget.initial;
+    final raw = widget.initial;
+    if (raw.category == ExamCategory.addition) {
+      // Soroban Mental Arithmetic is strictly vertical and rule-driven.
+      _draft = raw.copyWith(
+        displayStyle: QuestionDisplayStyle.vertical,
+        constraint: raw.constraint.copyWith(
+          useAbacusRules: true,
+          useCustomRange: false,
+          operandCount: raw.constraint.abacusRuleConfig.rowCount.clamp(2, 20),
+        ),
+      );
+    } else if (raw.category == ExamCategory.multiplication ||
+        raw.category == ExamCategory.division) {
+      _draft = raw.copyWith(
+        displayStyle: QuestionDisplayStyle.horizontal,
+        constraint: raw.constraint.copyWith(useCustomRange: false),
+      );
+    } else {
+      _draft = raw;
+    }
     _title = TextEditingController(text: _draft.title);
     _instructions = TextEditingController(text: _draft.instructions);
-    final c = _draft.constraint;
-    _min1 = TextEditingController(text: '${c.minFirst}');
-    _max1 = TextEditingController(text: '${c.maxFirst}');
-    _min2 = TextEditingController(text: '${c.minSecond}');
-    _max2 = TextEditingController(text: '${c.maxSecond}');
   }
 
   @override
   void dispose() {
     _title.dispose();
     _instructions.dispose();
-    _min1.dispose();
-    _max1.dispose();
-    _min2.dispose();
-    _max2.dispose();
     super.dispose();
-  }
-
-  void _syncRangeControllers(ExamQuestionConstraint c) {
-    _min1.text = '${c.minFirst}';
-    _max1.text = '${c.maxFirst}';
-    _min2.text = '${c.minSecond}';
-    _max2.text = '${c.maxSecond}';
-  }
-
-  void _applyPreset(String presetId) {
-    final prev = _draft.constraint;
-    var next = ExamQuestionConstraint.forPreset(presetId);
-    if (_draft.category == ExamCategory.division) {
-      next = next.copyWith(
-        divisionMode: prev.divisionMode,
-        decimalQuestionCount: prev.decimalQuestionCount,
-      );
-    }
-    _syncRangeControllers(next);
-    setState(() {
-      _draft = _draft.copyWith(constraint: next);
-      _samples = const [];
-    });
   }
 
   void _updateConstraint(ExamQuestionConstraint next) {
@@ -97,6 +85,44 @@ class _ExamSectionConfigSheetBodyState
       _draft = _draft.copyWith(constraint: next);
       _samples = const [];
     });
+  }
+
+  void _setMulDigits({int? first, int? second}) {
+    final c = _draft.constraint;
+    final d1 = (first ?? c.firstDigits).clamp(1, 6);
+    final d2 = (second ?? c.secondDigits).clamp(1, 5);
+    final (min1, max1) = ExamQuestionConstraint.rangeForDigits(d1);
+    final (min2, max2) = ExamQuestionConstraint.rangeForDigits(d2);
+    _updateConstraint(
+      c.copyWith(
+        firstDigits: d1,
+        secondDigits: d2,
+        minFirst: min1,
+        maxFirst: max1,
+        minSecond: min2,
+        maxSecond: max2,
+        useCustomRange: false,
+      ),
+    );
+  }
+
+  void _setDivDigits({int? dividend, int? divisor}) {
+    final c = _draft.constraint;
+    final d1 = (dividend ?? c.firstDigits).clamp(2, 6);
+    final d2 = (divisor ?? c.secondDigits).clamp(1, d1.clamp(1, 5));
+    final (min1, max1) = ExamQuestionConstraint.rangeForDigits(d1);
+    final (min2, max2) = ExamQuestionConstraint.rangeForDigits(d2);
+    _updateConstraint(
+      c.copyWith(
+        firstDigits: d1,
+        secondDigits: d2,
+        minFirst: min1,
+        maxFirst: max1,
+        minSecond: min2,
+        maxSecond: max2,
+        useCustomRange: false,
+      ),
+    );
   }
 
   void _generateSamples() {
@@ -117,16 +143,25 @@ class _ExamSectionConfigSheetBodyState
     setState(() => _samples = list);
   }
 
+  static String _digitCountLabel(int digits, bool isArabic) {
+    if (!isArabic) return '$digits digit${digits == 1 ? '' : 's'}';
+    return switch (digits) {
+      1 => 'رقم واحد (1)',
+      2 => 'رقمان (2)',
+      _ => '$digits أرقام ($digits)',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     final c = _draft.constraint;
-    final presets = ExamQuestionConstraint.presetsForCategory(_draft.category);
-    final errorCode = ExamQuestionValidator.validateConstraint(c, _draft.category);
+    final errorCode =
+        ExamQuestionValidator.validateConstraint(c, _draft.category);
     final isAdd = _draft.category == ExamCategory.addition;
-    final isSub = _draft.category == ExamCategory.subtraction;
+    final isMul = _draft.category == ExamCategory.multiplication;
     final isDiv = _draft.category == ExamCategory.division;
     final isMixed = _draft.category == ExamCategory.mixed;
 
@@ -189,455 +224,400 @@ class _ExamSectionConfigSheetBodyState
                         labelText: l10n.examSectionInstructions,
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    UnifiedDropdownField<String>(
-                      fieldKey: const Key('exam_section_preset_dropdown'),
-                      value: presets.contains(c.presetId)
-                          ? c.presetId
-                          : presets.first,
-                      label: l10n.operations,
-                      prefixIcon: LucideIcons.sparkles,
-                      items: presets
-                          .map(
-                            (p) => UnifiedDropdownField.textItem(
-                              p,
-                              examPresetLabel(p, isArabic),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) _applyPreset(v);
-                      },
-                    ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
 
-                    // Abacus rule toggle (Add/Sub)
-                    if (isAdd || isSub) ...[
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(l10n.examUseAbacusRules),
-                        value: c.useAbacusRules,
-                        onChanged: (v) => _updateConstraint(
-                          c.copyWith(useAbacusRules: v),
+                    // 1. Mental Arithmetic (Soroban) — ALWAYS vertical!
+                    if (isAdd) ...[
+                      Row(
+                        children: [
+                          Icon(LucideIcons.layers, size: 17, color: cs.primary),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              isArabic
+                                  ? 'عدد الطوابق (الأرقام تحت بعض): ${c.abacusRuleConfig.rowCount}'
+                                  : 'Rows (stacked numbers): ${c.abacusRuleConfig.rowCount}',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          IconButton.filledTonal(
+                            visualDensity: VisualDensity.compact,
+                            onPressed: c.abacusRuleConfig.rowCount > 2
+                                ? () {
+                                    final nextRows =
+                                        c.abacusRuleConfig.rowCount - 1;
+                                    _updateConstraint(
+                                      c.copyWith(
+                                        useAbacusRules: true,
+                                        operandCount: nextRows,
+                                        abacusRuleConfig: c.abacusRuleConfig
+                                            .copyWith(rowCount: nextRows),
+                                      ),
+                                    );
+                                  }
+                                : null,
+                            icon: const Icon(LucideIcons.minus, size: 16),
+                          ),
+                          IconButton.filledTonal(
+                            visualDensity: VisualDensity.compact,
+                            onPressed: c.abacusRuleConfig.rowCount < 20
+                                ? () {
+                                    final nextRows =
+                                        c.abacusRuleConfig.rowCount + 1;
+                                    _updateConstraint(
+                                      c.copyWith(
+                                        useAbacusRules: true,
+                                        operandCount: nextRows,
+                                        abacusRuleConfig: c.abacusRuleConfig
+                                            .copyWith(rowCount: nextRows),
+                                      ),
+                                    );
+                                  }
+                                : null,
+                            icon: const Icon(LucideIcons.plus, size: 16),
+                          ),
+                        ],
+                      ),
+                      Slider(
+                        key: const Key('exam_soroban_floors_slider'),
+                        min: 2,
+                        max: 20,
+                        divisions: 18,
+                        value:
+                            c.abacusRuleConfig.rowCount.toDouble().clamp(2, 20),
+                        onChanged: (v) {
+                          final nextRows = v.round();
+                          _updateConstraint(
+                            c.copyWith(
+                              useAbacusRules: true,
+                              operandCount: nextRows,
+                              abacusRuleConfig: c.abacusRuleConfig
+                                  .copyWith(rowCount: nextRows),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 6),
+                      RuleConfigSection(
+                        config: c.abacusRuleConfig,
+                        maxDigits: 9,
+                        showOperationsToggle: true,
+                        onChanged: (nextRule) => _updateConstraint(
+                          c.copyWith(
+                            useAbacusRules: true,
+                            abacusRuleConfig: nextRule,
+                            operandCount: nextRule.rowCount.clamp(2, 20),
+                          ),
                         ),
                       ),
-                      if (c.useAbacusRules)
-                        RuleConfigSection(
-                          config: c.abacusRuleConfig,
-                          showOperationsToggle: true,
-                          onChanged: (nextRule) => _updateConstraint(
-                            c.copyWith(
-                              abacusRuleConfig: nextRule,
-                              operandCount: nextRule.rowCount.clamp(2, 15),
-                            ),
-                          ),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
                         ),
+                        decoration: BoxDecoration(
+                          color: cs.primaryContainer.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              LucideIcons.alignCenterVertical,
+                              size: 16,
+                              color: cs.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                isArabic
+                                    ? 'مسائل الحساب الذهني (سوروبان) تُعرض عمودياً دائماً.'
+                                    : 'Soroban mental arithmetic is always displayed vertically.',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
 
-                    if (!c.useAbacusRules) ...[
-                      if (isMixed) ...[
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final cat in [
-                              ExamCategory.addition,
-                              ExamCategory.multiplication,
-                              ExamCategory.division,
-                            ])
-                              FilterChip(
-                                label: Text(examCategoryLabel(l10n, cat)),
-                                selected: c.mixedCategories.contains(cat),
-                                onSelected: (sel) {
-                                  final next = c.mixedCategories.toSet();
-                                  sel ? next.add(cat) : next.remove(cat);
-                                  _updateConstraint(
-                                    c.copyWith(mixedCategories: next),
-                                  );
-                                },
-                              ),
-                          ],
+                    // 2. Multiplication — Direct Digit Pickers
+                    if (isMul) ...[
+                      UnifiedDropdownField<int>(
+                        fieldKey: const Key('exam_mul_first_digits'),
+                        value: c.firstDigits.clamp(1, 6),
+                        label: isArabic
+                            ? 'عدد خانات الرقم الأول'
+                            : 'First Number Digits',
+                        prefixIcon: LucideIcons.hash,
+                        items: List.generate(
+                          6,
+                          (i) => UnifiedDropdownField.textItem(
+                            i + 1,
+                            _digitCountLabel(i + 1, isArabic),
+                          ),
                         ),
-                      ],
-                      if (isAdd || isSub) ...[
+                        onChanged: (v) {
+                          if (v != null) _setMulDigits(first: v);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      UnifiedDropdownField<int>(
+                        fieldKey: const Key('exam_mul_second_digits'),
+                        value: c.secondDigits.clamp(1, 5),
+                        label: isArabic
+                            ? 'عدد خانات الرقم الثاني'
+                            : 'Second Number Digits',
+                        prefixIcon: LucideIcons.x,
+                        items: List.generate(
+                          5,
+                          (i) => UnifiedDropdownField.textItem(
+                            i + 1,
+                            _digitCountLabel(i + 1, isArabic),
+                          ),
+                        ),
+                        onChanged: (v) {
+                          if (v != null) _setMulDigits(second: v);
+                        },
+                      ),
+                    ],
+
+                    // 3. Division — Direct Digit Pickers + Exact Decimal Count
+                    if (isDiv) ...[
+                      UnifiedDropdownField<int>(
+                        fieldKey: const Key('exam_div_first_digits'),
+                        value: c.firstDigits.clamp(2, 6),
+                        label: isArabic
+                            ? 'عدد خانات الرقم الأول (المقسوم)'
+                            : 'Dividend Digits',
+                        prefixIcon: LucideIcons.hash,
+                        items: List.generate(
+                          5,
+                          (i) => UnifiedDropdownField.textItem(
+                            i + 2,
+                            _digitCountLabel(i + 2, isArabic),
+                          ),
+                        ),
+                        onChanged: (v) {
+                          if (v != null) _setDivDigits(dividend: v);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      UnifiedDropdownField<int>(
+                        fieldKey: const Key('exam_div_second_digits'),
+                        value: c.secondDigits
+                            .clamp(1, c.firstDigits.clamp(2, 6).clamp(1, 5)),
+                        label: isArabic
+                            ? 'عدد خانات الرقم الثاني (المقسوم عليه)'
+                            : 'Divisor Digits',
+                        prefixIcon: LucideIcons.divide,
+                        items: List.generate(
+                          c.firstDigits.clamp(2, 6).clamp(1, 5),
+                          (i) => UnifiedDropdownField.textItem(
+                            i + 1,
+                            _digitCountLabel(i + 1, isArabic),
+                          ),
+                        ),
+                        onChanged: (v) {
+                          if (v != null) _setDivDigits(divisor: v);
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        l10n.examDivisionMode,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      UnifiedSegmentedControl<bool>(
+                        controlKey: const Key('exam_div_decimals_toggle'),
+                        segments: [
+                          ButtonSegment(
+                            value: false,
+                            label: Text(
+                              isArabic ? 'بدون علامات عشرية' : 'No Decimals',
+                            ),
+                          ),
+                          ButtonSegment(
+                            value: true,
+                            label: Text(
+                              isArabic
+                                  ? 'تضمين مسائل عشرية'
+                                  : 'Include Decimals',
+                            ),
+                          ),
+                        ],
+                        selected: {
+                          c.divisionMode != ExamDivisionMode.exact &&
+                              c.decimalQuestionCount > 0,
+                        },
+                        onSelectionChanged: (s) {
+                          final wantDec = s.first;
+                          if (!wantDec) {
+                            _updateConstraint(
+                              c.copyWith(
+                                divisionMode: ExamDivisionMode.exact,
+                                decimalQuestionCount: 0,
+                              ),
+                            );
+                          } else {
+                            final total = _draft.questionCount.clamp(1, 100);
+                            final defaultDec = c.decimalQuestionCount > 0
+                                ? c.decimalQuestionCount.clamp(1, total)
+                                : (total ~/ 2).clamp(1, total);
+                            _updateConstraint(
+                              c.copyWith(
+                                divisionMode:
+                                    ExamDivisionMode.terminatingDecimal,
+                                decimalQuestionCount: defaultDec,
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                      if (c.divisionMode != ExamDivisionMode.exact &&
+                          c.decimalQuestionCount > 0) ...[
                         const SizedBox(height: 10),
-                        Text(
-                          '${l10n.examOperandCount}: ${c.operandCount}',
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Slider(
-                          min: 2,
-                          max: 15,
-                          divisions: 13,
-                          value: c.operandCount.toDouble().clamp(2, 15),
-                          onChanged: (v) => _updateConstraint(
-                            c.copyWith(operandCount: v.round()),
-                          ),
-                        ),
-                      ],
-                      if (isAdd && c.operandCount == 2) ...[
-                        Text(
-                          l10n.examCarryMode,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        UnifiedSegmentedControl<CarryConstraint>(
-                          segments: [
-                            ButtonSegment(
-                              value: CarryConstraint.any,
-                              label: Text(l10n.examConstraintAny),
-                            ),
-                            ButtonSegment(
-                              value: CarryConstraint.noCarry,
-                              label: Text(l10n.examConstraintNone),
-                            ),
-                            ButtonSegment(
-                              value: CarryConstraint.requireCarry,
-                              label: Text(l10n.examConstraintRequire),
-                            ),
-                          ],
-                          selected: {c.carryMode},
-                          onSelectionChanged: (s) => _updateConstraint(
-                            c.copyWith(carryMode: s.first),
-                          ),
-                        ),
-                      ],
-                      if (isSub && c.operandCount == 2) ...[
-                        Text(
-                          l10n.examBorrowMode,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        UnifiedSegmentedControl<BorrowConstraint>(
-                          segments: [
-                            ButtonSegment(
-                              value: BorrowConstraint.any,
-                              label: Text(l10n.examConstraintAny),
-                            ),
-                            ButtonSegment(
-                              value: BorrowConstraint.noBorrow,
-                              label: Text(l10n.examConstraintNone),
-                            ),
-                            ButtonSegment(
-                              value: BorrowConstraint.requireBorrow,
-                              label: Text(l10n.examConstraintRequire),
-                            ),
-                          ],
-                          selected: {c.borrowMode},
-                          onSelectionChanged: (s) => _updateConstraint(
-                            c.copyWith(borrowMode: s.first),
-                          ),
-                        ),
-                      ],
-                      if (isDiv) ...[
-                        const SizedBox(height: 10),
-                        Text(
-                          l10n.examDivisionMode,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        UnifiedSegmentedControl<bool>(
-                          controlKey: const Key('exam_div_decimals_toggle'),
-                          segments: [
-                            ButtonSegment(
-                              value: false,
-                              label: Text(
-                                isArabic
-                                    ? 'بدون علامات عشرية'
-                                    : 'No Decimals',
-                              ),
-                            ),
-                            ButtonSegment(
-                              value: true,
-                              label: Text(
-                                isArabic
-                                    ? 'تضمين مسائل عشرية'
-                                    : 'Include Decimals',
-                              ),
-                            ),
-                          ],
-                          selected: {
-                            c.divisionMode != ExamDivisionMode.exact &&
-                                c.decimalQuestionCount > 0,
-                          },
-                          onSelectionChanged: (s) {
-                            final wantDec = s.first;
-                            if (!wantDec) {
-                              _updateConstraint(
-                                c.copyWith(
-                                  divisionMode: ExamDivisionMode.exact,
-                                  decimalQuestionCount: 0,
+                        Builder(
+                          builder: (_) {
+                            final total = _draft.questionCount.clamp(1, 100);
+                            final dec = c.decimalQuestionCount.clamp(1, total);
+                            final exactCount = total - dec;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  isArabic
+                                      ? '$dec مسألة بعلامة عشرية • $exactCount قسمة دقيقة'
+                                      : '$dec decimal • $exactCount exact',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: cs.primary,
+                                  ),
                                 ),
-                              );
-                            } else {
-                              final total = _draft.questionCount.clamp(1, 100);
-                              final defaultDec = c.decimalQuestionCount > 0
-                                  ? c.decimalQuestionCount.clamp(1, total)
-                                  : (total ~/ 2).clamp(1, total);
-                              _updateConstraint(
-                                c.copyWith(
-                                  divisionMode:
-                                      ExamDivisionMode.terminatingDecimal,
-                                  decimalQuestionCount: defaultDec,
-                                ),
-                              );
-                            }
-                          },
-                        ),
-                        if (c.divisionMode != ExamDivisionMode.exact &&
-                            c.decimalQuestionCount > 0) ...[
-                          const SizedBox(height: 10),
-                          Builder(
-                            builder: (_) {
-                              final total = _draft.questionCount.clamp(1, 100);
-                              final dec = c.decimalQuestionCount.clamp(1, total);
-                              final exactCount = total - dec;
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    isArabic
-                                        ? '$dec مسألة بعلامة عشرية • $exactCount قسمة دقيقة'
-                                        : '$dec decimal • $exactCount exact',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: cs.primary,
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    IconButton.filledTonal(
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: dec > 1
+                                          ? () => _updateConstraint(
+                                                c.copyWith(
+                                                  decimalQuestionCount: dec - 1,
+                                                ),
+                                              )
+                                          : null,
+                                      icon: const Icon(
+                                        LucideIcons.minus,
+                                        size: 16,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 6,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      IconButton.filledTonal(
-                                        visualDensity: VisualDensity.compact,
-                                        onPressed: dec > 1
-                                            ? () => _updateConstraint(
-                                                  c.copyWith(
-                                                    decimalQuestionCount:
-                                                        dec - 1,
-                                                  ),
-                                                )
-                                            : null,
-                                        icon: const Icon(
-                                          LucideIcons.minus,
-                                          size: 16,
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                      ),
+                                      child: Text(
+                                        '$dec',
+                                        key: const Key(
+                                          'exam_div_decimal_count_text',
+                                        ),
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w900,
+                                          fontFeatures: [
+                                            FontFeature.tabularFigures(),
+                                          ],
                                         ),
                                       ),
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                        ),
-                                        child: Text(
-                                          '$dec',
-                                          key: const Key(
-                                            'exam_div_decimal_count_text',
-                                          ),
-                                          style: const TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w900,
-                                            fontFeatures: [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                          ),
-                                        ),
+                                    ),
+                                    IconButton.filledTonal(
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: dec < total
+                                          ? () => _updateConstraint(
+                                                c.copyWith(
+                                                  decimalQuestionCount: dec + 1,
+                                                ),
+                                              )
+                                          : null,
+                                      icon: const Icon(
+                                        LucideIcons.plus,
+                                        size: 16,
                                       ),
-                                      IconButton.filledTonal(
-                                        visualDensity: VisualDensity.compact,
-                                        onPressed: dec < total
-                                            ? () => _updateConstraint(
-                                                  c.copyWith(
-                                                    decimalQuestionCount:
-                                                        dec + 1,
-                                                  ),
-                                                )
-                                            : null,
-                                        icon: const Icon(
-                                          LucideIcons.plus,
-                                          size: 16,
-                                        ),
+                                    ),
+                                    ActionChip(
+                                      label: Text(
+                                        isArabic
+                                            ? 'الكل عشري ($total)'
+                                            : 'All ($total)',
                                       ),
-                                      ActionChip(
-                                        label: Text(
-                                          isArabic
-                                              ? 'الكل عشري ($total)'
-                                              : 'All ($total)',
-                                        ),
-                                        onPressed: () => _updateConstraint(
-                                          c.copyWith(
-                                            divisionMode: ExamDivisionMode
-                                                .terminatingDecimal,
-                                            decimalQuestionCount: total,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (total > 1)
-                                    Slider(
-                                      min: 1,
-                                      max: total.toDouble(),
-                                      divisions: total - 1,
-                                      value: dec.toDouble(),
-                                      onChanged: (v) => _updateConstraint(
+                                      onPressed: () => _updateConstraint(
                                         c.copyWith(
                                           divisionMode: ExamDivisionMode
                                               .terminatingDecimal,
-                                          decimalQuestionCount: v.round(),
+                                          decimalQuestionCount: total,
                                         ),
                                       ),
                                     ),
-                                ],
-                              );
-                            },
-                          ),
-                        ],
-                      ],
-                      if (!isMixed) ...[
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(l10n.examUseCustomRange),
-                          value: c.useCustomRange,
-                          onChanged: (v) => _updateConstraint(
-                            c.copyWith(useCustomRange: v),
-                          ),
-                        ),
-                        if (c.useCustomRange) ...[
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _min1,
-                                  keyboardType: TextInputType.number,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
                                   ],
-                                  decoration:
-                                      const InputDecoration(labelText: 'Min 1'),
-                                  onChanged: (v) => _updateConstraint(
-                                    c.copyWith(
-                                      minFirst: int.tryParse(v) ?? c.minFirst,
+                                ),
+                                if (total > 1)
+                                  Slider(
+                                    min: 1,
+                                    max: total.toDouble(),
+                                    divisions: total - 1,
+                                    value: dec.toDouble(),
+                                    onChanged: (v) => _updateConstraint(
+                                      c.copyWith(
+                                        divisionMode:
+                                            ExamDivisionMode.terminatingDecimal,
+                                        decimalQuestionCount: v.round(),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: TextField(
-                                  controller: _max1,
-                                  keyboardType: TextInputType.number,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                  ],
-                                  decoration:
-                                      const InputDecoration(labelText: 'Max 1'),
-                                  onChanged: (v) => _updateConstraint(
-                                    c.copyWith(
-                                      maxFirst: int.tryParse(v) ?? c.maxFirst,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _min2,
-                                  keyboardType: TextInputType.number,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                  ],
-                                  decoration:
-                                      const InputDecoration(labelText: 'Min 2'),
-                                  onChanged: (v) => _updateConstraint(
-                                    c.copyWith(
-                                      minSecond: int.tryParse(v) ?? c.minSecond,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: TextField(
-                                  controller: _max2,
-                                  keyboardType: TextInputType.number,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                  ],
-                                  decoration:
-                                      const InputDecoration(labelText: 'Max 2'),
-                                  onChanged: (v) => _updateConstraint(
-                                    c.copyWith(
-                                      maxSecond: int.tryParse(v) ?? c.maxSecond,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                      if (isSub) ...[
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(l10n.examAllowNegInter),
-                          value: c.allowNegativeIntermediate,
-                          onChanged: (v) => _updateConstraint(
-                            c.copyWith(allowNegativeIntermediate: v),
-                          ),
-                        ),
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(l10n.examAllowNegResult),
-                          value: c.allowNegativeResult,
-                          onChanged: (v) => _updateConstraint(
-                            c.copyWith(allowNegativeResult: v),
-                          ),
+                              ],
+                            );
+                          },
                         ),
                       ],
                     ],
 
-                    const SizedBox(height: 12),
-                    Text(
-                      l10n.examLayoutStyle,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
+                    // 4. Mixed
+                    if (isMixed) ...[
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final cat in [
+                            ExamCategory.addition,
+                            ExamCategory.multiplication,
+                            ExamCategory.division,
+                          ])
+                            FilterChip(
+                              label: Text(examCategoryLabel(l10n, cat)),
+                              selected: c.mixedCategories.contains(cat),
+                              onSelected: (sel) {
+                                final next = c.mixedCategories.toSet();
+                                sel ? next.add(cat) : next.remove(cat);
+                                _updateConstraint(
+                                  c.copyWith(mixedCategories: next),
+                                );
+                              },
+                            ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    UnifiedSegmentedControl<QuestionDisplayStyle>(
-                      segments: [
-                        for (final ds in QuestionDisplayStyle.values)
-                          ButtonSegment(
-                            value: ds,
-                            label: Text(examDisplayStyleLabel(l10n, ds)),
-                          ),
-                      ],
-                      selected: {_draft.displayStyle},
-                      onSelectionChanged: (s) => setState(
-                        () => _draft = _draft.copyWith(displayStyle: s.first),
-                      ),
-                    ),
+                    ],
 
                     if (errorCode != null) ...[
                       const SizedBox(height: 12),

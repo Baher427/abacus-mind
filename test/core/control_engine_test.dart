@@ -1,7 +1,11 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:abacus_mind/core/control/control_config.dart';
 import 'package:abacus_mind/core/control/control_controller.dart';
 import 'package:abacus_mind/core/control/control_evaluator.dart';
 import 'package:abacus_mind/core/control/control_storage.dart';
+import 'package:abacus_mind/core/control/in_app_updater.dart';
 import 'package:abacus_mind/core/control/platform_security_bridge.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -282,6 +286,204 @@ void main() {
       expect(ok, isTrue);
       expect(ctrl.decision, ControlDecision.allow);
       expect(storage.loadConfig().configVersion, 2);
+    });
+  });
+
+  group('InAppUpdater security & multi-part Range download', () {
+    test('isTrustedUpdateUrl allows only trusted HTTPS GitHub hosts', () {
+      expect(
+        isTrustedUpdateUrl(
+            'https://github.com/Baher427/abacus-mind/releases/download/v1.0.3/app.apk'),
+        isTrue,
+      );
+      expect(
+        isTrustedUpdateUrl(
+            'https://objects.githubusercontent.com/github-production-release-asset/123'),
+        isTrue,
+      );
+      expect(
+        isTrustedUpdateUrl(
+            'https://release-assets.githubusercontent.com/123'),
+        isTrue,
+      );
+      expect(
+        isTrustedUpdateUrl('http://github.com/Baher427/abacus-mind/app.apk'),
+        isFalse,
+      );
+      expect(
+        isTrustedUpdateUrl('https://evil.example.com/fake.apk'),
+        isFalse,
+      );
+      expect(
+        isTrustedUpdateUrl('https://github.com.evil.com/fake.apk'),
+        isFalse,
+      );
+    });
+
+    test('AppControlConfig parses apk_url, apk_sha256 & apk_size_bytes safely', () {
+      const validSha =
+          '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+      final ok = AppControlConfig.fromJson({
+        'apk_url':
+            'https://github.com/Baher427/abacus-mind/releases/download/v1.0.3/Abacus-Mind-v1.0.3-arm.apk',
+        'apk_sha256': validSha.toUpperCase(),
+        'apk_size_bytes': '52428800',
+      });
+      expect(ok.hasDirectApk, isTrue);
+      expect(ok.apkSha256, validSha);
+      expect(ok.apkSizeBytes, 52428800);
+
+      final bad = AppControlConfig.fromJson({
+        'apk_url': 'https://evil.example.com/malware.apk',
+        'apk_sha256': 'not-a-sha',
+        'apk_size_bytes': -5,
+      });
+      expect(bad.hasDirectApk, isFalse);
+      expect(bad.apkSha256, isNull);
+      expect(bad.apkSizeBytes, isNull);
+    });
+
+    test('4-chunk parallel Range download writes exact bytes & resumes from checkpoint', () async {
+      final tempDir = await Directory.systemTemp.createTemp('updater_test_');
+      addTearDown(() async {
+        if (await tempDir.exists()) await tempDir.delete(recursive: true);
+      });
+
+      // 256 KB deterministic synthetic payload.
+      const totalSize = 256 * 1024;
+      final payload = Uint8List(totalSize);
+      for (var i = 0; i < totalSize; i++) {
+        payload[i] = (i * 31 + 17) & 0xFF;
+      }
+
+      var rangeRequests = 0;
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+
+      server.listen((req) async {
+        final range = req.headers.value(HttpHeaders.rangeHeader);
+        req.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
+        if (range != null && range.startsWith('bytes=')) {
+          rangeRequests++;
+          final parts = range.substring(6).split('-');
+          final start = int.parse(parts[0]);
+          final end = (parts.length > 1 && parts[1].isNotEmpty)
+              ? int.parse(parts[1])
+              : totalSize - 1;
+          final clampedEnd = end >= totalSize ? totalSize - 1 : end;
+          final slice = payload.sublist(start, clampedEnd + 1);
+          req.response.statusCode = HttpStatus.partialContent;
+          req.response.headers.set(
+            HttpHeaders.contentRangeHeader,
+            'bytes $start-$clampedEnd/$totalSize',
+          );
+          req.response.contentLength = slice.length;
+          req.response.add(slice);
+        } else {
+          req.response.statusCode = HttpStatus.ok;
+          req.response.contentLength = totalSize;
+          req.response.add(payload);
+        }
+        await req.response.close();
+      });
+
+      final url = 'http://127.0.0.1:${server.port}/Abacus-Mind-v9.apk';
+      final bridge = FakePlatformSecurityBridge(versionCode: 4, isDebug: false);
+      final updater = InAppUpdater(
+        bridge: bridge,
+        cacheDirProvider: () async => tempDir,
+        urlValidator: (u) => u.host == '127.0.0.1',
+        chunkCount: 4,
+        minChunkThresholdBytes: 64 * 1024,
+      );
+
+      final cfg = AppControlConfig.fromJson({
+        'latest_version_code': 9,
+        'apk_url': url,
+        'apk_size_bytes': totalSize,
+      });
+
+      // Use explicit startOrResume with overridden validator & raw URL bypass:
+      final directCfg = AppControlConfig(
+        appEnabled: true,
+        maintenanceMessage: '',
+        minVersionCode: 9,
+        latestVersionCode: 9,
+        updateUrl: kDefaultUpdateUrl,
+        apkUrl: url,
+        apkSha256: null,
+        apkSizeBytes: totalSize,
+        forceUpdateMessage: '',
+        optionalUpdateMessage: '',
+        offlineGraceDays: 3,
+        configVersion: 9,
+      );
+      expect(cfg.apkUrl, isNull); // default fromJson rejects HTTP loopback!
+
+      await updater.startOrResume(directCfg, currentVersionCode: 4);
+      expect(updater.phase, UpdateDownloadPhase.readyToInstall);
+      expect(updater.multiPartActive, isTrue);
+      // 1 probe + 4 parallel chunk downloads = >= 5 range requests.
+      expect(rangeRequests, greaterThanOrEqualTo(5));
+      final outFile = File(updater.readyApkPath!);
+      expect(await outFile.exists(), isTrue);
+      expect(await outFile.readAsBytes(), payload);
+
+      // Verify cleanup removes APK once installed version >= downloaded version.
+      await updater.cleanupStaleFiles(9);
+      expect(await outFile.exists(), isFalse);
+    });
+
+    test('failed SHA-256 / signature verification deletes APK and enters error state', () async {
+      final tempDir = await Directory.systemTemp.createTemp('updater_bad_');
+      addTearDown(() async {
+        if (await tempDir.exists()) await tempDir.delete(recursive: true);
+      });
+
+      final payload = Uint8List.fromList(List.filled(4096, 7));
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((req) async {
+        req.response.statusCode = HttpStatus.ok;
+        req.response.contentLength = payload.length;
+        req.response.add(payload);
+        await req.response.close();
+      });
+
+      final bridge = FakePlatformSecurityBridge(
+        versionCode: 4,
+        isDebug: false,
+        apkVerifyResult:
+            const ApkVerifyResult(valid: false, reason: 'sha256_mismatch'),
+      );
+      final updater = InAppUpdater(
+        bridge: bridge,
+        cacheDirProvider: () async => tempDir,
+        urlValidator: (u) => u.host == '127.0.0.1',
+      );
+      final cfg = AppControlConfig(
+        appEnabled: true,
+        maintenanceMessage: '',
+        minVersionCode: 5,
+        latestVersionCode: 5,
+        updateUrl: kDefaultUpdateUrl,
+        apkUrl: 'http://127.0.0.1:${server.port}/bad.apk',
+        apkSha256: null,
+        apkSizeBytes: payload.length,
+        forceUpdateMessage: '',
+        optionalUpdateMessage: '',
+        offlineGraceDays: 3,
+        configVersion: 5,
+      );
+
+      await updater.startOrResume(cfg, currentVersionCode: 4);
+      expect(updater.phase, UpdateDownloadPhase.error);
+      expect(updater.errorCode, 'sha256_mismatch');
+      expect(updater.readyApkPath, isNull);
+      expect(
+        File('${tempDir.path}${Platform.pathSeparator}update_v5.apk').existsSync(),
+        isFalse,
+      );
     });
   });
 }

@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/exam/exam_models.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/l10n_helpers.dart';
 import '../../../shared/widgets/responsive.dart';
 import '../../../shared/widgets/unified_controls.dart';
 import '../exam_l10n_helpers.dart';
@@ -84,6 +85,38 @@ class ExamSectionsStep extends StatelessWidget {
             : configured,
       );
     }
+  }
+
+  static String _sectionSummary(
+    AppLocalizations l10n,
+    ExamSectionConfig sec,
+    bool isArabic,
+  ) {
+    final c = sec.constraint;
+    if (sec.category == ExamCategory.addition) {
+      final floors = c.abacusRuleConfig.rowCount;
+      final place = localizedPlaceDigitsLabel(l10n, c.abacusRuleConfig.digits);
+      return isArabic
+          ? '$floors طابق • $place • عمودي'
+          : '$floors rows • $place • Vertical';
+    }
+    if (sec.category == ExamCategory.multiplication) {
+      return isArabic
+          ? '${c.firstDigits} خانات × ${c.secondDigits} خانات'
+          : '${c.firstDigits} digits × ${c.secondDigits} digits';
+    }
+    if (sec.category == ExamCategory.division) {
+      final dec = c.divisionMode == ExamDivisionMode.exact
+          ? 0
+          : c.decimalQuestionCount.clamp(0, sec.questionCount);
+      final decTxt = dec == 0
+          ? (isArabic ? 'بدون عشرية' : 'exact')
+          : (isArabic ? '$dec عشرية' : '$dec decimal');
+      return isArabic
+          ? '${c.firstDigits} خانات ÷ ${c.secondDigits} خانات • $decTxt'
+          : '${c.firstDigits} digits ÷ ${c.secondDigits} digits • $decTxt';
+    }
+    return examPresetLabel(c.presetId, isArabic);
   }
 
   static IconData _catIcon(ExamCategory c) => switch (c) {
@@ -181,6 +214,43 @@ class ExamSectionsStep extends StatelessWidget {
               24,
             ),
             children: [
+              if (cfg.sections.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: UnifiedSettingsCard(
+                    key: const Key('exam_empty_sections_card'),
+                    child: Column(
+                      children: [
+                        Icon(
+                          LucideIcons.layoutList,
+                          size: 36,
+                          color: cs.primary,
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          isArabic
+                              ? 'لا توجد أقسام بعد'
+                              : 'No sections added yet',
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          isArabic
+                              ? 'اضغط «إضافة قسم» لاختيار الحساب الذهني أو الضرب أو القسمة.'
+                              : 'Tap "Add Section" to pick Mental Arithmetic, Multiplication, or Division.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               for (final sec in cfg.sections)
                 Padding(
                   padding: EdgeInsets.only(bottom: rm.sectionGap),
@@ -216,7 +286,7 @@ class ExamSectionsStep extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   Text(
-                                    '${examCategoryLabel(l10n, sec.category)} • ${examPresetLabel(sec.constraint.presetId, isArabic)}',
+                                    '${examCategoryLabel(l10n, sec.category)} • ${_sectionSummary(l10n, sec, isArabic)}',
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: cs.onSurfaceVariant,
@@ -326,9 +396,8 @@ class ExamSectionsStep extends StatelessWidget {
                                     size: 18,
                                     color: cs.error,
                                   ),
-                                  onPressed: cfg.sections.length > 1
-                                      ? () => controller.removeSection(sec.id)
-                                      : null,
+                                  onPressed: () =>
+                                      controller.removeSection(sec.id),
                                 ),
                               ],
                             ),

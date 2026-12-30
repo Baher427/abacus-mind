@@ -40,16 +40,20 @@ void main() {
     await tester.tap(find.byKey(const Key('onboarding_next_button')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('onboarding_step_stickers')), findsOneWidget);
+    expect(controller.settings.onboardingStep, 1);
 
     await tester.tap(find.byKey(const Key('onboarding_skip_stickers_button')));
     await tester.pumpAndSettle();
 
     expect(controller.settings.hasCompletedOnboarding, isTrue);
+    expect(controller.settings.onboardingStep, 0);
     expect(find.byKey(const Key('bottom_nav_home')), findsOneWidget);
+    expect(find.byKey(const Key('bottom_nav_exams')), findsOneWidget);
     expect(find.byKey(const Key('bottom_nav_badges')), findsNothing);
+    expect(find.byKey(const Key('nav_exam_studio')), findsNothing);
   });
 
-  testWidgets('First-launch wizard: Add Stickers opens Studio directly on Stickers',
+  testWidgets('First-launch wizard: Add Stickers returns to Step 2 and never auto-completes',
       (tester) async {
     final controller = await _makeController();
     await tester.pumpWidget(
@@ -59,11 +63,24 @@ void main() {
 
     await tester.tap(find.byKey(const Key('onboarding_next_button')));
     await tester.pumpAndSettle();
+    expect(controller.settings.onboardingStep, 1);
 
     await tester.tap(find.byKey(const Key('onboarding_add_stickers_button')));
     await tester.pumpAndSettle();
 
     expect(find.byType(AbacusStudioScreen), findsOneWidget);
+    expect(controller.settings.hasCompletedOnboarding, isFalse);
+
+    // Popping back from Studio keeps user on Step 2 until explicit Save & Start!
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('onboarding_step_stickers')), findsOneWidget);
+    expect(controller.settings.hasCompletedOnboarding, isFalse);
+
+    await tester.tap(find.byKey(const Key('onboarding_skip_stickers_button')));
+    await tester.pumpAndSettle();
+    expect(controller.settings.hasCompletedOnboarding, isTrue);
+    expect(find.byKey(const Key('bottom_nav_home')), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

@@ -303,15 +303,110 @@ void main() {
       }
     });
 
-    test('kSelectableExamCategories and blank config exclude standalone subtraction', () {
+    test('kSelectableExamCategories excludes subtraction and blank() starts empty with perSection numbering', () {
       expect(kSelectableExamCategories.contains(ExamCategory.subtraction), isFalse);
       final blank = ExamDocumentConfig.blank(isArabic: true);
-      expect(
-        blank.sections.any((s) => s.category == ExamCategory.subtraction),
-        isFalse,
-      );
+      expect(blank.sections, isEmpty);
+      expect(blank.layout.numberingMode, ExamNumberingMode.perSection);
       expect(blank.metadata.showDuration, isTrue);
       expect(blank.metadata.durationMinutes, isNull);
+    });
+
+    test('8-digit and 9-digit vertical Soroban + direct Mult/Div digits validate cleanly', () {
+      final engine = ExamQuestionEngine();
+      for (final digits in [8, 9]) {
+        final cfg = ExamDocumentConfig(
+          id: 'soroban_${digits}d',
+          name: 'Soroban ${digits}d',
+          metadata: const ExamMetadata(),
+          sections: [
+            ExamSectionConfig(
+              id: 's1',
+              title: 'حساب ذهني $digits خانات',
+              category: ExamCategory.addition,
+              questionCount: 5,
+              displayStyle: QuestionDisplayStyle.vertical,
+              constraint: ExamQuestionConstraint(
+                useAbacusRules: true,
+                operandCount: 5,
+                firstDigits: digits,
+                abacusRuleConfig: SorobanRuleConfig(
+                  digits: digits,
+                  rowCount: 5,
+                  ruleMode: SorobanRuleMode.directOnly,
+                ),
+              ),
+            ),
+          ],
+          createdAtIso: '2026-01-01',
+          updatedAtIso: '2026-01-01',
+        );
+        final snap = engine.generateExam(cfg, seed: 800 + digits);
+        expect(ExamQuestionValidator.validateSnapshot(snap, cfg), isNull,
+            reason: 'digits=$digits');
+        expect(snap.totalQuestions, 5);
+        expect(
+          snap.allQuestions.every((q) => q.terms.length == 5),
+          isTrue,
+        );
+      }
+
+      // Direct Mult (6x3) and Div (5/2 with 2 decimals)
+      final mdCfg = ExamDocumentConfig(
+        id: 'md_direct',
+        name: 'MD Direct',
+        metadata: const ExamMetadata(),
+        sections: [
+          ExamSectionConfig(
+            id: 'm1',
+            title: 'الضرب',
+            category: ExamCategory.multiplication,
+            questionCount: 6,
+            displayStyle: QuestionDisplayStyle.horizontal,
+            constraint: ExamQuestionConstraint.forPreset('mul_2x1').copyWith(
+              firstDigits: 6,
+              secondDigits: 3,
+              minFirst: ExamQuestionConstraint.rangeForDigits(6).$1,
+              maxFirst: ExamQuestionConstraint.rangeForDigits(6).$2,
+              minSecond: ExamQuestionConstraint.rangeForDigits(3).$1,
+              maxSecond: ExamQuestionConstraint.rangeForDigits(3).$2,
+            ),
+          ),
+          ExamSectionConfig(
+            id: 'd1',
+            title: 'القسمة',
+            category: ExamCategory.division,
+            questionCount: 6,
+            displayStyle: QuestionDisplayStyle.horizontal,
+            constraint: ExamQuestionConstraint.forPreset('div_3d_1d').copyWith(
+              firstDigits: 5,
+              secondDigits: 2,
+              minFirst: ExamQuestionConstraint.rangeForDigits(5).$1,
+              maxFirst: ExamQuestionConstraint.rangeForDigits(5).$2,
+              minSecond: ExamQuestionConstraint.rangeForDigits(2).$1,
+              maxSecond: ExamQuestionConstraint.rangeForDigits(2).$2,
+              divisionMode: ExamDivisionMode.terminatingDecimal,
+              decimalQuestionCount: 2,
+            ),
+          ),
+        ],
+        createdAtIso: '2026-01-01',
+        updatedAtIso: '2026-01-01',
+      );
+      final mdSnap = engine.generateExam(mdCfg, seed: 912);
+      expect(ExamQuestionValidator.validateSnapshot(mdSnap, mdCfg), isNull);
+      expect(
+        mdSnap.sectionSnapshots[0].questions.map((q) => q.sectionNumber).toList(),
+        [1, 2, 3, 4, 5, 6],
+      );
+      expect(
+        mdSnap.sectionSnapshots[1].questions.map((q) => q.sectionNumber).toList(),
+        [1, 2, 3, 4, 5, 6],
+      );
+      expect(
+        mdSnap.sectionSnapshots[1].questions.where((q) => q.decimalPlaces > 0).length,
+        2,
+      );
     });
 
     test('Abacus rule-based exam delegates to SorobanRuleEngine cleanly', () {

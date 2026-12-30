@@ -92,10 +92,13 @@ void main() {
     svc.playFlashComplete();
     svc.playFlashProfile('silent');
 
-    final playUp = calls.firstWhere((c) => c.method == 'playBeadUp');
-    expect((playUp.arguments as Map)['volume'], closeTo(0.45, 0.001));
-    final vib = calls.firstWhere((c) => c.method == 'vibrate');
-    expect((vib.arguments as Map)['amplitude'], inInclusiveRange(100, 130));
+    final impact = calls.firstWhere((c) => c.method == 'playBeadImpact');
+    final impactArgs = impact.arguments as Map;
+    expect(impactArgs['towardBeam'], isTrue);
+    expect(impactArgs['soundEnabled'], isTrue);
+    expect(impactArgs['volume'], closeTo(0.45, 0.001));
+    expect(impactArgs['hapticsEnabled'], isTrue);
+    expect(impactArgs['amplitude'], inInclusiveRange(100, 130));
     final flash = calls.firstWhere((c) => c.method == 'playFlashProfile');
     expect((flash.arguments as Map)['profile'], 'digitalBeep');
     expect((flash.arguments as Map)['volume'], closeTo(0.80, 0.001));

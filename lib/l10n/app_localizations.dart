@@ -924,6 +924,12 @@ abstract class AppLocalizations {
   /// **'Flash'**
   String get navFlash;
 
+  /// No description provided for @navExams.
+  ///
+  /// In en, this message translates to:
+  /// **'Exams'**
+  String get navExams;
+
   /// No description provided for @navBadges.
   ///
   /// In en, this message translates to:
@@ -1385,6 +1391,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Millions (7)'**
   String get placeMillions;
+
+  /// No description provided for @placeTenMillions.
+  ///
+  /// In en, this message translates to:
+  /// **'Ten Millions (8)'**
+  String get placeTenMillions;
+
+  /// No description provided for @placeHundredMillions.
+  ///
+  /// In en, this message translates to:
+  /// **'Hundred Millions (9)'**
+  String get placeHundredMillions;
 
   /// No description provided for @addFriendsLabel.
   ///
@@ -2235,7 +2253,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingSkipAndStart.
   ///
   /// In en, this message translates to:
-  /// **'Skip & Start Now'**
+  /// **'Save & Start'**
   String get onboardingSkipAndStart;
 
   /// No description provided for @flashTabTraining.

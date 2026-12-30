@@ -18,27 +18,30 @@ class RuleConfigSection extends StatelessWidget {
     required this.config,
     required this.onChanged,
     this.showOperationsToggle = true,
+    this.maxDigits = 7,
   });
 
   final SorobanRuleConfig config;
   final ValueChanged<SorobanRuleConfig> onChanged;
   final bool showOperationsToggle;
+  final int maxDigits;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
+    final safeMaxDigits = maxDigits.clamp(1, 9);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Digits Dropdown (1..7 Millions) + Fixed vs Mixed toggle
+        // Digits Dropdown (1..7 Millions, or up to 1..9 in Exam Studio) + Fixed vs Mixed toggle
         UnifiedDropdownField<int>(
           fieldKey: const Key('rule_digits_dropdown'),
-          value: config.digits.clamp(1, 7),
+          value: config.digits.clamp(1, safeMaxDigits),
           label: l10n.digitsLabel,
           prefixIcon: LucideIcons.hash,
-          items: List.generate(7, (idx) {
+          items: List.generate(safeMaxDigits, (idx) {
             final d = idx + 1;
             return UnifiedDropdownField.textItem(
               d,

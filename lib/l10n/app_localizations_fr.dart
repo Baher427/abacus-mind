@@ -462,6 +462,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get navFlash => 'Flash';
 
   @override
+  String get navExams => 'Examens';
+
+  @override
   String get navBadges => 'Badges';
 
   @override
@@ -701,6 +704,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get placeMillions => 'Millions (7)';
+
+  @override
+  String get placeTenMillions => 'Dizaines de millions (8)';
+
+  @override
+  String get placeHundredMillions => 'Centaines de millions (9)';
 
   @override
   String get addFriendsLabel => 'Plus (+)';
@@ -1142,7 +1151,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get onboardingOpenStudioStickers => 'Ajouter dans le Studio';
 
   @override
-  String get onboardingSkipAndStart => 'Passer et commencer';
+  String get onboardingSkipAndStart => 'Enregistrer et commencer';
 
   @override
   String get flashTabTraining => 'Entraînement';

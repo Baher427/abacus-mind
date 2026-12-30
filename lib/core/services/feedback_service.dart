@@ -44,18 +44,70 @@ class FeedbackService {
     }
   }
 
-  void playBeadUp() {
-    if (soundEnabled && beadVolume > 0.001) {
-      _invoke('playBeadUp', {'volume': beadVolume.clamp(0.0, 1.0)});
-    }
-    _vibrate(baseDurationMs: 14, amplitudeFactor: 0.75);
+  /// Wakes Android's `AudioFlinger` standby mixer silently so the very first
+  /// bead snap plays with zero latency.
+  void warmUpAudio() {
+    _channel.invokeMethod<void>('warmUpAudio').catchError((_) {});
   }
 
+  /// Synchronized beam impact: crisp wooden snap + sharp tactile click fired
+  /// in a single atomic native IPC call.
+  void playBeadUp() {
+    final playSound = soundEnabled && beadVolume > 0.001;
+    final playHaptic = hapticsEnabled && hasVibrator;
+    if (!playSound && !playHaptic) return;
+    _playBeadImpact(
+      towardBeam: true,
+      playSound: playSound,
+      playHaptic: playHaptic,
+      baseDurationMs: 12,
+      amplitudeFactor: 0.85,
+    );
+  }
+
+  /// Synchronized bottom/frame impact: deeper wooden click + gentle tactile
+  /// tick fired in a single atomic native IPC call.
   void playBeadDown() {
-    if (soundEnabled && beadVolume > 0.001) {
-      _invoke('playBeadDown', {'volume': beadVolume.clamp(0.0, 1.0)});
-    }
-    _vibrate(baseDurationMs: 12, amplitudeFactor: 0.65);
+    final playSound = soundEnabled && beadVolume > 0.001;
+    final playHaptic = hapticsEnabled && hasVibrator;
+    if (!playSound && !playHaptic) return;
+    _playBeadImpact(
+      towardBeam: false,
+      playSound: playSound,
+      playHaptic: playHaptic,
+      baseDurationMs: 9,
+      amplitudeFactor: 0.65,
+    );
+  }
+
+  void _playBeadImpact({
+    required bool towardBeam,
+    required bool playSound,
+    required bool playHaptic,
+    required int baseDurationMs,
+    required double amplitudeFactor,
+  }) {
+    final intensity = hapticIntensity.clamp(0.2, 1.0);
+    final duration = hasAmplitudeControl
+        ? baseDurationMs
+        : (baseDurationMs * (0.65 + intensity * 0.75)).round().clamp(6, 45);
+    final amp = (intensity * amplitudeFactor * 255).round().clamp(30, 255);
+    _channel.invokeMethod<void>('playBeadImpact', {
+      'towardBeam': towardBeam,
+      'soundEnabled': playSound,
+      'volume': beadVolume.clamp(0.0, 1.0),
+      'hapticsEnabled': playHaptic,
+      'durationMs': duration,
+      'amplitude': amp,
+      'hapticIntensity': intensity,
+    }).catchError((_) {
+      if (playSound) SystemSound.play(SystemSoundType.click);
+      if (playHaptic) {
+        towardBeam
+            ? HapticFeedback.selectionClick()
+            : HapticFeedback.lightImpact();
+      }
+    });
   }
 
   void playBeadClick() => playBeadUp();

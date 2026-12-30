@@ -91,8 +91,12 @@ String localizedPlaceDigitsLabel(AppLocalizations l10n, int digits) {
       return l10n.placeTenThousands;
     case 6:
       return l10n.placeHundredThousands;
-    default:
+    case 7:
       return l10n.placeMillions;
+    case 8:
+      return l10n.placeTenMillions;
+    default:
+      return l10n.placeHundredMillions;
   }
 }
 

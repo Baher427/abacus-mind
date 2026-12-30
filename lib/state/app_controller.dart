@@ -144,8 +144,15 @@ class AppController extends ChangeNotifier {
       Map.unmodifiable(_challengeRecords);
   PlayerStats get stats => _stats;
 
-  Future<void> completeOnboarding() =>
-      updateSettings(_settings.copyWith(hasCompletedOnboarding: true));
+  Future<void> setOnboardingStep(int step) =>
+      updateSettings(_settings.copyWith(onboardingStep: step.clamp(0, 1)));
+
+  Future<void> completeOnboarding() => updateSettings(
+        _settings.copyWith(
+          hasCompletedOnboarding: true,
+          onboardingStep: 0,
+        ),
+      );
 
   String challengeKey(SorobanOperation op, Difficulty difficulty) =>
       '${op.name}_${difficulty.name}';

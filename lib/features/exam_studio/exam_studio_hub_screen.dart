@@ -11,9 +11,14 @@ import 'exam_wizard_screen.dart';
 /// Clean Entry Hub for the Abacus Exam Sheet Studio (no canned templates —
 /// straight into custom blank exam creation + saved exams library).
 class ExamStudioHubScreen extends StatefulWidget {
-  const ExamStudioHubScreen({super.key, this.controllerOverride});
+  const ExamStudioHubScreen({
+    super.key,
+    this.controllerOverride,
+    this.isTab = false,
+  });
 
   final ExamStudioController? controllerOverride;
+  final bool isTab;
 
   @override
   State<ExamStudioHubScreen> createState() => _ExamStudioHubScreenState();
@@ -80,7 +85,10 @@ class _ExamStudioHubScreenState extends State<ExamStudioHubScreen> {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.examStudioTitle)),
+      appBar: AppBar(
+        automaticallyImplyLeading: !widget.isTab,
+        title: Text(l10n.examStudioTitle),
+      ),
       body: AdaptivePageContainer(
         child: AnimatedBuilder(
           animation: _controller,

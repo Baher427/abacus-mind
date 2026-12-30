@@ -180,7 +180,7 @@ class ExamQuestionEngine {
             category == ExamCategory.subtraction)) {
       final ruleEngine = SorobanRuleEngine(rng);
       final rc = c.abacusRuleConfig.copyWith(
-        rowCount: c.abacusRuleConfig.rowCount.clamp(2, 15),
+        rowCount: c.abacusRuleConfig.rowCount.clamp(2, 20),
         allowSubtraction: category == ExamCategory.subtraction
             ? true
             : c.abacusRuleConfig.allowSubtraction,
@@ -333,7 +333,7 @@ class ExamQuestionEngine {
       if (!c.useCustomRange) {
         final gen = SorobanProblemGenerator(rng);
         final p = gen.generateCustomMultiplication(
-          firstDigits: c.firstDigits.clamp(1, 5),
+          firstDigits: c.firstDigits.clamp(1, 6),
           secondDigits: c.secondDigits.clamp(1, 5),
           rodCount: kMaxSorobanRods,
         );

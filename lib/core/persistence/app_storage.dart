@@ -62,6 +62,7 @@ class AppSettings {
     this.lessonQuestionCount = 25,
     this.customStudioPalette = const [],
     this.hasCompletedOnboarding = false,
+    this.onboardingStep = 0,
   });
 
   final bool soundEnabled;
@@ -88,6 +89,7 @@ class AppSettings {
   final int lessonQuestionCount;
   final List<int> customStudioPalette;
   final bool hasCompletedOnboarding;
+  final int onboardingStep;
 
   AppSettings copyWith({
     bool? soundEnabled,
@@ -115,6 +117,7 @@ class AppSettings {
     int? lessonQuestionCount,
     List<int>? customStudioPalette,
     bool? hasCompletedOnboarding,
+    int? onboardingStep,
   }) =>
       AppSettings(
         soundEnabled: soundEnabled ?? this.soundEnabled,
@@ -145,6 +148,7 @@ class AppSettings {
         customStudioPalette: customStudioPalette ?? this.customStudioPalette,
         hasCompletedOnboarding:
             hasCompletedOnboarding ?? this.hasCompletedOnboarding,
+        onboardingStep: (onboardingStep ?? this.onboardingStep).clamp(0, 1),
       );
 
   Map<String, dynamic> toJson() => {
@@ -172,6 +176,7 @@ class AppSettings {
         'lessonQuestionCount': lessonQuestionCount,
         'customStudioPalette': customStudioPalette,
         'hasCompletedOnboarding': hasCompletedOnboarding,
+        'onboardingStep': onboardingStep,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -242,6 +247,7 @@ class AppSettings {
           ((json['lessonQuestionCount'] as num?)?.toInt() ?? 25).clamp(10, 30),
       customStudioPalette: savedPalette,
       hasCompletedOnboarding: (json['hasCompletedOnboarding'] as bool?) ?? false,
+      onboardingStep: ((json['onboardingStep'] as num?)?.toInt() ?? 0).clamp(0, 1),
     );
   }
 }

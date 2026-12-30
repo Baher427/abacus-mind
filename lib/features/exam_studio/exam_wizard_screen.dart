@@ -26,6 +26,20 @@ class _ExamWizardScreenState extends State<ExamWizardScreen> {
 
   void _goToStep(int target) {
     final next = target.clamp(0, 4);
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    if (next >= 2 && widget.controller.config.sections.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isArabic
+                ? 'أضف قسماً واحداً على الأقل للمتابعة.'
+                : 'Add at least one section to continue.',
+          ),
+        ),
+      );
+      setState(() => _step = 1);
+      return;
+    }
     if (next >= 2 && !widget.controller.config.isAllocationValid) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -71,12 +85,32 @@ class _ExamWizardScreenState extends State<ExamWizardScreen> {
         final cfg = widget.controller.config;
         return Scaffold(
           appBar: AppBar(
-            title: Text(
-              cfg.metadata.title.trim().isEmpty
-                  ? l10n.examStudioTitle
-                  : cfg.metadata.title.trim(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  cfg.metadata.title.trim().isEmpty
+                      ? l10n.examStudioTitle
+                      : cfg.metadata.title.trim(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  '${labels[_step]} (${_step + 1}/5)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
             actions: [
               IconButton(
@@ -84,55 +118,7 @@ class _ExamWizardScreenState extends State<ExamWizardScreen> {
                 onPressed: _saveQuick,
                 icon: const Icon(LucideIcons.save, size: 20),
               ),
-              if (_step != 4)
-                IconButton(
-                  tooltip: l10n.examStepPreview,
-                  onPressed: () => _goToStep(4),
-                  icon: const Icon(LucideIcons.fileOutput, size: 20),
-                ),
             ],
-            bottom: PreferredSize(
-              preferredSize: const Size.fromHeight(48),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.fromLTRB(
-                  rm.horizontalPadding,
-                  0,
-                  rm.horizontalPadding,
-                  8,
-                ),
-                child: Row(
-                  children: [
-                    for (var i = 0; i < labels.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          key: Key('exam_wizard_step_$i'),
-                          selected: _step == i,
-                          avatar: CircleAvatar(
-                            radius: 10,
-                            backgroundColor: _step == i
-                                ? cs.primary
-                                : cs.surfaceContainerHighest,
-                            child: Text(
-                              '${i + 1}',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                color: _step == i
-                                    ? cs.onPrimary
-                                    : cs.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                          label: Text(labels[i]),
-                          onSelected: (_) => _goToStep(i),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
           ),
           body: AdaptivePageContainer(
             maxWidth: _step == 4 ? 1024 : rm.contentMaxWidth,
@@ -157,6 +143,7 @@ class _ExamWizardScreenState extends State<ExamWizardScreen> {
                   if (_step > 0)
                     Expanded(
                       child: OutlinedButton.icon(
+                        key: const Key('exam_wizard_prev_button'),
                         onPressed: () => _goToStep(_step - 1),
                         icon: const Icon(LucideIcons.arrowLeft, size: 17),
                         label: Text(l10n.prev),

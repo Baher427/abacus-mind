@@ -28,7 +28,8 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
   static final SorobanBoard _previewBoard =
       SorobanBoard.fromInt(2026, rodCount: 7);
 
-  int _step = 0; // 0 = Abacus style & colors, 1 = Stickers choice
+  int _step = 0; // 0 = Abacus style & colors, 1 = Stickers & Save/Start
+  bool _stepInitialized = false;
   MaterialCategory _materialFilter = MaterialCategory.wood;
 
   static const _locales = [
@@ -38,8 +39,22 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
     ('de', 'Deutsch'),
   ];
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_stepInitialized) {
+      _stepInitialized = true;
+      _step = AppScope.of(context).settings.onboardingStep.clamp(0, 1);
+    }
+  }
+
+  void _setStep(int next) {
+    final safe = next.clamp(0, 1);
+    setState(() => _step = safe);
+    AppScope.of(context).setOnboardingStep(safe);
+  }
+
   Future<void> _openStudioForStickers() async {
-    final controller = AppScope.of(context);
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => const AbacusStudioScreen(
@@ -47,8 +62,10 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
         ),
       ),
     );
+    // Explicitly stay on Step 2 after returning so user previews their setup
+    // and confirms via the "Save & Start" button before entering Home.
     if (!mounted) return;
-    await controller.completeOnboarding();
+    setState(() {});
   }
 
   Future<void> _finishOnboarding() async {
@@ -63,13 +80,21 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
     final rm = ResponsiveMetrics.of(context);
     final theme = controller.activeTheme;
 
-    return Scaffold(
-      body: SafeArea(
-        child: AdaptivePageContainer(
-          maxWidth: rm.contentMaxWidth,
-          child: _step == 0
-              ? _buildStep1(context, controller, l10n, cs, rm, theme)
-              : _buildStep2(context, controller, l10n, cs, rm, theme),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _step > 0) {
+          _setStep(0);
+        }
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: AdaptivePageContainer(
+            maxWidth: rm.contentMaxWidth,
+            child: _step == 0
+                ? _buildStep1(context, controller, l10n, cs, rm, theme)
+                : _buildStep2(context, controller, l10n, cs, rm, theme),
+          ),
         ),
       ),
     );
@@ -396,7 +421,7 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
           ),
           child: UnifiedPrimaryButton(
             buttonKey: const Key('onboarding_next_button'),
-            onPressed: () => setState(() => _step = 1),
+            onPressed: () => _setStep(1),
             icon: LucideIcons.arrowLeft,
             label: l10n.onboardingNext,
           ),
@@ -429,7 +454,7 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
             l10n: l10n,
             cs: cs,
             stepNumber: 2,
-            onBack: () => setState(() => _step = 0),
+            onBack: () => _setStep(0),
           ),
           Expanded(
             child: Center(
@@ -458,24 +483,17 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
               ),
             ),
           ),
-          UnifiedPrimaryButton(
-            buttonKey: const Key('onboarding_add_stickers_button'),
-            onPressed: _openStudioForStickers,
-            icon: LucideIcons.sparkles,
-            label: l10n.onboardingOpenStudioStickers,
-          ),
-          const SizedBox(height: 10),
           ConstrainedBox(
             constraints: BoxConstraints(
               minWidth: double.infinity,
               minHeight: rm.primaryButtonHeight - 2,
             ),
             child: OutlinedButton.icon(
-              key: const Key('onboarding_skip_stickers_button'),
-              onPressed: _finishOnboarding,
-              icon: const Icon(LucideIcons.check, size: 18),
+              key: const Key('onboarding_add_stickers_button'),
+              onPressed: _openStudioForStickers,
+              icon: const Icon(LucideIcons.sparkles, size: 18),
               label: Text(
-                l10n.onboardingSkipAndStart,
+                l10n.onboardingOpenStudioStickers,
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -485,6 +503,13 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
                 ),
               ),
             ),
+          ),
+          const SizedBox(height: 10),
+          UnifiedPrimaryButton(
+            buttonKey: const Key('onboarding_skip_stickers_button'),
+            onPressed: _finishOnboarding,
+            icon: LucideIcons.check,
+            label: l10n.onboardingSkipAndStart,
           ),
         ],
       ),

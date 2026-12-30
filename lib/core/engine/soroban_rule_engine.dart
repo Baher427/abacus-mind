@@ -303,7 +303,7 @@ class SorobanRuleConfig {
     int? questionCount,
   }) =>
       SorobanRuleConfig(
-        digits: (digits ?? this.digits).clamp(1, 7),
+        digits: (digits ?? this.digits).clamp(1, 9),
         mixedDigits: mixedDigits ?? this.mixedDigits,
         allowSubtraction: allowSubtraction ?? this.allowSubtraction,
         ruleMode: ruleMode ?? this.ruleMode,
@@ -387,7 +387,7 @@ class SorobanRuleConfig {
     final safeBigEmpty = bigAdd.isEmpty && bigSub.isEmpty;
 
     return SorobanRuleConfig(
-      digits: ((json['digits'] as num?)?.toInt() ?? 1).clamp(1, 7),
+      digits: ((json['digits'] as num?)?.toInt() ?? 1).clamp(1, 9),
       mixedDigits: (json['mixedDigits'] as bool?) ?? false,
       allowSubtraction: (json['allowSubtraction'] as bool?) ?? true,
       ruleMode: mode,
@@ -585,7 +585,7 @@ class SorobanProblemValidator {
     if (terms.length != config.rowCount) {
       return 'Expected ${config.rowCount} rows, got ${terms.length}';
     }
-    final digits = config.digits.clamp(1, 7);
+    final digits = config.digits.clamp(1, 9);
     final minExact = digits == 1 ? BigInt.one : BigInt.from(10).pow(digits - 1);
     final maxExact = BigInt.from(10).pow(digits) - BigInt.one;
     var running = BigInt.zero;
@@ -988,7 +988,7 @@ class SorobanRuleEngine {
     int maxRods = kMaxSorobanRods,
     bool requireTargetRuleHit = false,
   }) {
-    final digits = config.digits.clamp(1, 7);
+    final digits = config.digits.clamp(1, 9);
     final maxBoard = SorobanBoard.maxValueForRods(maxRods);
     final effectiveConfig = exceedsStrictDirectAddOnlyCeiling(config)
         ? config.copyWith(rowCount: maxStrictDirectAddOnlyRows)
@@ -1039,7 +1039,9 @@ class SorobanRuleEngine {
       if (ok && (!mustHit || targetHit)) {
         final neededRods = computeRequiredRods(
           [peak, running, ...terms.map((t) => t.value)],
-          minRods: digits >= 4 ? 9 : 7,
+          minRods: digits >= 7
+              ? min(kMaxSorobanRods, digits + 2)
+              : (digits >= 4 ? 9 : 7),
         );
         _counter++;
         final problem = SorobanProblem(

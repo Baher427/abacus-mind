@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../features/exam_studio/exam_studio_hub_screen.dart';
 import '../features/flash_anzan/flash_setup_screen.dart';
 import '../features/home/main_menu_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -50,9 +51,9 @@ class _KeepAliveTabState extends State<_KeepAliveTab>
   }
 }
 
-/// Root 3-tab shell hosting Home, Flash Anzan, and Settings inside a smooth
-/// guarded [PageView] with synchronized bottom bar, tab history, and Home-only
-/// exit confirmation dialog.
+/// Root 4-tab shell hosting Home, Flash Anzan, Exam Studio, and Settings
+/// inside a smooth guarded [PageView] with synchronized bottom bar, tab
+/// history, and Home-only exit confirmation dialog.
 class AppShellScreen extends StatefulWidget {
   const AppShellScreen({super.key, this.initialIndex = 0});
 
@@ -73,7 +74,7 @@ class _AppShellScreenState extends State<AppShellScreen> {
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex.clamp(0, 2);
+    _currentIndex = widget.initialIndex.clamp(0, 3);
     _pageController = PageController(initialPage: _currentIndex);
   }
 
@@ -183,6 +184,7 @@ class _AppShellScreenState extends State<AppShellScreen> {
           children: const [
             _KeepAliveTab(child: MainMenuScreen(isTab: true)),
             _KeepAliveTab(child: FlashSetupScreen(isTab: true)),
+            _KeepAliveTab(child: ExamStudioHubScreen(isTab: true)),
             _KeepAliveTab(child: SettingsScreen(isTab: true)),
           ],
         ),
@@ -205,6 +207,12 @@ class _AppShellScreenState extends State<AppShellScreen> {
               icon: const Icon(LucideIcons.zap),
               selectedIcon: const Icon(LucideIcons.zap),
               label: l10n.navFlash,
+            ),
+            NavigationDestination(
+              key: const Key('bottom_nav_exams'),
+              icon: const Icon(LucideIcons.fileSpreadsheet),
+              selectedIcon: const Icon(LucideIcons.fileSpreadsheet),
+              label: l10n.navExams,
             ),
             NavigationDestination(
               key: const Key('bottom_nav_settings'),

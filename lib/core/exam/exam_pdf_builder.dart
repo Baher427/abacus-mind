@@ -352,6 +352,14 @@ class ExamPdfBuilder {
     return result;
   }
 
+  static final RegExp _arabicRegExp =
+      RegExp(r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]');
+
+  static bool _hasArabic(String s) => _arabicRegExp.hasMatch(s);
+
+  static pw.TextDirection _dirFor(String s, pw.TextDirection fallback) =>
+      _hasArabic(s) ? pw.TextDirection.rtl : fallback;
+
   static int _maxVerticalCols(
     List<ExamQuestion> questions,
     bool isLandscape,
@@ -365,7 +373,9 @@ class ExamPdfBuilder {
     }
     if (maxDigits <= 2) return isLandscape ? 14 : 10;
     if (maxDigits == 3) return isLandscape ? 11 : 8;
-    return isLandscape ? 9 : 6;
+    if (maxDigits <= 5) return isLandscape ? 9 : 6;
+    if (maxDigits <= 7) return isLandscape ? 6 : 4;
+    return isLandscape ? 5 : 3;
   }
 
   static List<pw.Widget> _buildSheetBody({
@@ -529,32 +539,45 @@ class ExamPdfBuilder {
     bool compact = false,
   }) {
     final title = sec.sectionTitle.trim();
-    if (title.isEmpty && sec.sectionInstructions.trim().isEmpty) {
+    final inst = sec.sectionInstructions.trim();
+    if (title.isEmpty && inst.isEmpty) {
       return pw.SizedBox.shrink();
     }
+    final titleDir = _dirFor(title, textDir);
+    final instDir = _dirFor(inst, textDir);
+    final isTitleRtl = titleDir == pw.TextDirection.rtl;
     return pw.Row(
       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
       crossAxisAlignment: pw.CrossAxisAlignment.end,
       children: [
         pw.Expanded(
-          child: pw.Text(
-            title.isNotEmpty ? '$title :' : '',
-            textDirection: textDir,
-            style: pw.TextStyle(
-              font: fonts.bold,
-              fontSize: compact ? 10.2 : 11.2,
-              color: accent,
+          child: pw.Align(
+            alignment: isTitleRtl
+                ? pw.Alignment.centerRight
+                : pw.Alignment.centerLeft,
+            child: pw.Text(
+              title.isNotEmpty ? '$title :' : '',
+              textDirection: titleDir,
+              textAlign: isTitleRtl ? pw.TextAlign.right : pw.TextAlign.left,
+              style: pw.TextStyle(
+                font: fonts.bold,
+                fontSize: compact ? 10.2 : 11.2,
+                color: accent,
+              ),
             ),
           ),
         ),
-        if (sec.sectionInstructions.trim().isNotEmpty)
-          pw.Text(
-            sec.sectionInstructions.trim(),
-            textDirection: textDir,
-            style: pw.TextStyle(
-              font: fonts.regular,
-              fontSize: compact ? 8.0 : 8.5,
-              color: PdfColors.grey700,
+        if (inst.isNotEmpty)
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 6),
+            child: pw.Text(
+              inst,
+              textDirection: instDir,
+              style: pw.TextStyle(
+                font: fonts.regular,
+                fontSize: compact ? 8.0 : 8.5,
+                color: PdfColors.grey700,
+              ),
             ),
           ),
       ],
@@ -588,9 +611,13 @@ class ExamPdfBuilder {
         if (len > maxDigits) maxDigits = len;
       }
     }
-    final digitFontSize = (ordered.length >= 10
-            ? (maxDigits >= 3 ? 8.8 : 9.8)
-            : (maxDigits >= 4 ? 9.2 : 10.2)) -
+    final digitFontSize = (maxDigits >= 8
+            ? 8.4
+            : maxDigits >= 6
+                ? 8.8
+                : (ordered.length >= 10
+                    ? (maxDigits >= 3 ? 8.8 : 9.8)
+                    : (maxDigits >= 4 ? 9.2 : 10.2))) -
         (compact ? 0.4 : 0.0);
     final digitsWidth =
         maxDigits * (digitFontSize * (isArabicNums ? 0.54 : 0.61));
@@ -988,15 +1015,48 @@ class ExamPdfBuilder {
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
-          pw.Text(
-            isAnswerKey ? '$title — ${lbl.answerKeyTitle}' : title,
-            textDirection: textDir,
-            style: pw.TextStyle(
-              font: fonts.bold,
-              fontSize: 9.0,
-              color: accent,
-            ),
-          ),
+          isAnswerKey
+              ? pw.Row(
+                  mainAxisSize: pw.MainAxisSize.min,
+                  crossAxisAlignment: pw.CrossAxisAlignment.center,
+                  children: [
+                    pw.Text(
+                      title,
+                      textDirection: _dirFor(title, textDir),
+                      style: pw.TextStyle(
+                        font: fonts.bold,
+                        fontSize: 9.0,
+                        color: accent,
+                      ),
+                    ),
+                    pw.Text(
+                      ' — ',
+                      style: pw.TextStyle(
+                        font: fonts.bold,
+                        fontSize: 9.0,
+                        color: PdfColors.grey600,
+                      ),
+                    ),
+                    pw.Text(
+                      lbl.answerKeyTitle,
+                      textDirection: _dirFor(lbl.answerKeyTitle, textDir),
+                      style: pw.TextStyle(
+                        font: fonts.bold,
+                        fontSize: 8.6,
+                        color: PdfColors.grey700,
+                      ),
+                    ),
+                  ],
+                )
+              : pw.Text(
+                  title,
+                  textDirection: _dirFor(title, textDir),
+                  style: pw.TextStyle(
+                    font: fonts.bold,
+                    fontSize: 9.0,
+                    color: accent,
+                  ),
+                ),
           pw.Text(
             'Abacus Mind',
             textDirection: pw.TextDirection.ltr,
@@ -1055,7 +1115,6 @@ class ExamPdfBuilder {
     final style = config.style;
     final rawTitle =
         meta.title.trim().isEmpty ? lbl.defaultExamTitle : meta.title.trim();
-    final title = isAnswerKey ? '$rawTitle — ${lbl.answerKeyTitle}' : rawTitle;
     final showLogo =
         logoImage != null && style.logoPlacement != ExamLogoPlacement.none;
 
@@ -1083,25 +1142,38 @@ class ExamPdfBuilder {
           )
         : null;
 
+    final titleDir = _dirFor(rawTitle, textDir);
     final titleBlock = pw.Column(
-      crossAxisAlignment: style.headerStyle == ExamHeaderStyle.centeredBanner ||
-              style.logoPlacement == ExamLogoPlacement.center
-          ? pw.CrossAxisAlignment.center
-          : pw.CrossAxisAlignment.start,
+      crossAxisAlignment: pw.CrossAxisAlignment.center,
       children: [
         pw.Text(
-          title,
-          textDirection: textDir,
+          rawTitle,
+          textDirection: titleDir,
+          textAlign: pw.TextAlign.center,
           style: pw.TextStyle(
             font: fonts.bold,
             fontSize: isAnswerKey ? 12.8 : 14.5,
             color: accent,
           ),
         ),
+        if (isAnswerKey) ...[
+          pw.SizedBox(height: 1.5),
+          pw.Text(
+            lbl.answerKeyTitle,
+            textDirection: _dirFor(lbl.answerKeyTitle, textDir),
+            textAlign: pw.TextAlign.center,
+            style: pw.TextStyle(
+              font: fonts.bold,
+              fontSize: 9.2,
+              color: PdfColors.grey700,
+            ),
+          ),
+        ],
         if (!showLogo)
           pw.Text(
             'Abacus Mind',
             textDirection: pw.TextDirection.ltr,
+            textAlign: pw.TextAlign.center,
             style: pw.TextStyle(
               font: fonts.regular,
               fontSize: 8.5,
@@ -1111,31 +1183,37 @@ class ExamPdfBuilder {
       ],
     );
 
+    final slotWidth = isAnswerKey ? 36.0 : 44.0;
     pw.Widget topRow;
     if (style.logoPlacement == ExamLogoPlacement.center && brandBlock != null) {
       topRow = pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [brandBlock, pw.SizedBox(height: 3), titleBlock],
       );
-    } else if (style.logoPlacement == ExamLogoPlacement.topRight &&
-        brandBlock != null) {
-      topRow = pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: pw.CrossAxisAlignment.center,
-        children: textDir == pw.TextDirection.rtl
-            ? [brandBlock, pw.SizedBox(width: 10), pw.Expanded(child: titleBlock)]
-            : [pw.Expanded(child: titleBlock), pw.SizedBox(width: 10), brandBlock],
-      );
     } else if (brandBlock != null) {
-      topRow = pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: pw.CrossAxisAlignment.center,
-        children: textDir == pw.TextDirection.rtl
-            ? [pw.Expanded(child: titleBlock), pw.SizedBox(width: 10), brandBlock]
-            : [brandBlock, pw.SizedBox(width: 10), pw.Expanded(child: titleBlock)],
+      // Symmetric 3-slot LTR row keeps the Exam Title mathematically centered!
+      final placeRight = style.logoPlacement == ExamLogoPlacement.topRight;
+      topRow = pw.Directionality(
+        textDirection: pw.TextDirection.ltr,
+        child: pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.center,
+          children: [
+            pw.SizedBox(
+              width: slotWidth,
+              child: placeRight ? pw.SizedBox.shrink() : brandBlock,
+            ),
+            pw.Expanded(
+              child: pw.Center(child: titleBlock),
+            ),
+            pw.SizedBox(
+              width: slotWidth,
+              child: placeRight ? brandBlock : pw.SizedBox.shrink(),
+            ),
+          ],
+        ),
       );
     } else {
-      topRow = titleBlock;
+      topRow = pw.Center(child: titleBlock);
     }
 
     final metaCells = <pw.Widget>[];
@@ -1343,7 +1421,7 @@ class ExamPdfBuilder {
             pw.SizedBox(height: 4),
             pw.Text(
               '${lbl.instructions}: ${meta.instructions.trim()}',
-              textDirection: textDir,
+              textDirection: _dirFor(meta.instructions, textDir),
               style: pw.TextStyle(
                 font: fonts.regular,
                 fontSize: 8.2,
@@ -1388,20 +1466,25 @@ class ExamPdfBuilder {
     ExamPdfFonts fonts,
     pw.TextDirection textDir,
   ) {
-    return pw.RichText(
+    final valDir = _dirFor(value, textDir);
+    return pw.Directionality(
       textDirection: textDir,
-      text: pw.TextSpan(
+      child: pw.Row(
+        mainAxisSize: pw.MainAxisSize.min,
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [
-          pw.TextSpan(
-            text: label,
+          pw.Text(
+            label,
+            textDirection: textDir,
             style: pw.TextStyle(
               font: fonts.bold,
               fontSize: 8.8,
               color: PdfColors.grey800,
             ),
           ),
-          pw.TextSpan(
-            text: value,
+          pw.Text(
+            value,
+            textDirection: valDir,
             style: pw.TextStyle(
               font: fonts.regular,
               fontSize: 8.8,

@@ -48,6 +48,12 @@ android {
         )
     }
 
+    packaging {
+        jniLibs {
+            excludes += listOf("lib/x86/**", "lib/x86_64/**")
+        }
+    }
+
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {

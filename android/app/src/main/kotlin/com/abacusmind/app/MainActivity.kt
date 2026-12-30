@@ -11,9 +11,13 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileInputStream
 import java.security.MessageDigest
 import kotlin.random.Random
 
@@ -22,6 +26,13 @@ class MainActivity : FlutterActivity() {
     private val platformChannelName = "com.abacusmind.app/platform"
 
     private var soundPool: SoundPool? = null
+    private val loadedSoundIds = mutableSetOf<Int>()
+    private var audioWarmedUp = false
+
+    private var cachedVibrator: Vibrator? = null
+    private var cachedHasVibrator: Boolean = false
+    private var cachedHasAmplitudeControl: Boolean = false
+
     private var beadUpId: Int = 0
     private var beadDownId: Int = 0
     private var sweepId: Int = 0
@@ -35,12 +46,38 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        initVibratorCache()
         initSoundPool()
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, soundChannelName)
             .setMethodCallHandler { call, result ->
                 val volArg = (call.argument<Double>("volume") ?: 1.0).toFloat().coerceIn(0f, 1f)
                 when (call.method) {
+                    "warmUpAudio" -> {
+                        warmUpAudioPipeline()
+                        result.success(null)
+                    }
+                    "playBeadImpact" -> {
+                        // Single atomic IPC call: fires sound + physical impact haptic
+                        // simultaneously with zero double-channel overhead.
+                        val towardBeam = call.argument<Boolean>("towardBeam") ?: true
+                        val soundEnabled = call.argument<Boolean>("soundEnabled") ?: true
+                        val hapticsEnabled = call.argument<Boolean>("hapticsEnabled") ?: true
+                        val durationMs = (call.argument<Int>("durationMs") ?: if (towardBeam) 12 else 9)
+                            .toLong().coerceIn(5L, 80L)
+                        val amplitude = (call.argument<Int>("amplitude") ?: if (towardBeam) 200 else 155)
+                            .coerceIn(1, 255)
+
+                        if (soundEnabled && volArg > 0f) {
+                            val id = if (towardBeam) beadUpId else beadDownId
+                            val scale = if (towardBeam) 0.94f else 0.92f
+                            playSample(id, scale * volArg)
+                        }
+                        if (hapticsEnabled) {
+                            triggerImpactHaptic(towardBeam, durationMs, amplitude)
+                        }
+                        result.success(null)
+                    }
                     "playBeadUp" -> {
                         playSample(beadUpId, 0.92f * volArg)
                         result.success(null)
@@ -85,15 +122,10 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "getHapticCapabilities" -> {
-                        val vib = getVibrator()
-                        val hasVib = vib?.hasVibrator() == true
-                        val hasAmp = hasVib &&
-                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                            vib.hasAmplitudeControl()
                         result.success(
                             mapOf(
-                                "hasVibrator" to hasVib,
-                                "hasAmplitudeControl" to hasAmp,
+                                "hasVibrator" to cachedHasVibrator,
+                                "hasAmplitudeControl" to cachedHasAmplitudeControl,
                             )
                         )
                     }
@@ -118,9 +150,84 @@ class MainActivity : FlutterActivity() {
                         val url = call.argument<String>("url") ?: ""
                         result.success(openExternalUrl(url))
                     }
+                    "verifyDownloadedApk" -> {
+                        val filePath = call.argument<String>("filePath") ?: ""
+                        val expectedSha = call.argument<String>("expectedSha256")
+                        val currentVersionCode =
+                            (call.argument<Number>("currentVersionCode") ?: 1L).toLong()
+                        Thread {
+                            val res = verifyDownloadedApk(filePath, expectedSha, currentVersionCode)
+                            runOnUiThread { result.success(res) }
+                        }.start()
+                    }
+                    "canRequestPackageInstalls" -> result.success(canRequestPackageInstalls())
+                    "openInstallPermissionSettings" ->
+                        result.success(openInstallPermissionSettings())
+                    "installApk" -> {
+                        val filePath = call.argument<String>("filePath") ?: ""
+                        result.success(installApk(filePath))
+                    }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun initVibratorCache() {
+        cachedVibrator = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                vm?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+        } catch (_: Exception) {
+            null
+        }
+        cachedHasVibrator = cachedVibrator?.hasVibrator() == true
+        cachedHasAmplitudeControl = cachedHasVibrator &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            cachedVibrator?.hasAmplitudeControl() == true
+    }
+
+    private fun warmUpAudioPipeline() {
+        if (audioWarmedUp) return
+        val pool = soundPool ?: return
+        if (beadUpId != 0 && loadedSoundIds.contains(beadUpId)) {
+            audioWarmedUp = true
+            try {
+                pool.play(beadUpId, 0f, 0f, 0, 0, 1.0f)
+            } catch (_: Exception) {
+                audioWarmedUp = false
+            }
+        }
+    }
+
+    private fun triggerImpactHaptic(towardBeam: Boolean, durationMs: Long, amplitude: Int) {
+        val vib = cachedVibrator ?: return
+        if (!cachedHasVibrator) return
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !cachedHasAmplitudeControl) {
+                val effectId = if (towardBeam) {
+                    VibrationEffect.EFFECT_CLICK
+                } else {
+                    VibrationEffect.EFFECT_TICK
+                }
+                val effect = VibrationEffect.createPredefined(effectId)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val attrs = VibrationAttributes.Builder()
+                        .setUsage(VibrationAttributes.USAGE_TOUCH)
+                        .build()
+                    vib.vibrate(effect, attrs)
+                } else {
+                    vib.vibrate(effect)
+                }
+            } else {
+                triggerVibration(durationMs, amplitude)
+            }
+        } catch (_: Exception) {
+            // Gracefully ignore OEM vibration errors.
+        }
     }
 
     private fun readVersionInfo(): Map<String, Any> {
@@ -168,11 +275,183 @@ class MainActivity : FlutterActivity() {
         )
     }
 
+    private fun isInsideUpdatesDir(file: File): Boolean {
+        return try {
+            val updatesDir = File(cacheDir, "updates").canonicalFile
+            val canonical = file.canonicalFile
+            canonical.path.startsWith(updatesDir.path + File.separator)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun verifyDownloadedApk(
+        filePath: String,
+        expectedSha256: String?,
+        currentVersionCode: Long,
+    ): Map<String, Any> {
+        val file = File(filePath)
+        if (!file.exists() || !isInsideUpdatesDir(file)) {
+            return mapOf("valid" to false, "reason" to "invalid_path")
+        }
+
+        // Layer 1: Stream full file SHA-256 verification.
+        if (!expectedSha256.isNullOrBlank()) {
+            val normalizedExpected = expectedSha256.trim().lowercase()
+            val actualSha = try {
+                computeFileSha256(file)
+            } catch (_: Exception) {
+                ""
+            }
+            if (actualSha.isEmpty() || actualSha != normalizedExpected) {
+                file.delete()
+                return mapOf("valid" to false, "reason" to "sha256_mismatch")
+            }
+        }
+
+        // Layer 2: Verify APK archive package name, anti-downgrade versionCode,
+        // and official signing certificate fingerprint.
+        return try {
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                @Suppress("DEPRECATION")
+                PackageManager.GET_SIGNATURES
+            }
+            val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageArchiveInfo(
+                    file.absolutePath,
+                    PackageManager.PackageInfoFlags.of(flags.toLong())
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageArchiveInfo(file.absolutePath, flags)
+            }
+            if (archiveInfo == null) {
+                file.delete()
+                return mapOf("valid" to false, "reason" to "corrupt_apk")
+            }
+            if (archiveInfo.packageName != packageName) {
+                file.delete()
+                return mapOf("valid" to false, "reason" to "package_mismatch")
+            }
+            val archiveVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                archiveInfo.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                archiveInfo.versionCode.toLong()
+            }
+            if (archiveVersion <= currentVersionCode) {
+                file.delete()
+                return mapOf("valid" to false, "reason" to "version_downgrade")
+            }
+
+            val expectedCert = BuildConfig.EXPECTED_CERT_SHA256.uppercase()
+            val sigHashes = extractArchiveCertSha256List(archiveInfo)
+            val certMatches = expectedCert.isNotEmpty() &&
+                sigHashes.any { it.equals(expectedCert, ignoreCase = true) }
+            if (!BuildConfig.DEBUG && !certMatches) {
+                file.delete()
+                return mapOf("valid" to false, "reason" to "signature_mismatch")
+            }
+
+            mapOf(
+                "valid" to true,
+                "versionCode" to archiveVersion,
+                "reason" to "ok",
+            )
+        } catch (_: Exception) {
+            file.delete()
+            mapOf("valid" to false, "reason" to "verify_exception")
+        }
+    }
+
+    private fun computeFileSha256(file: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        val buf = ByteArray(64 * 1024)
+        FileInputStream(file).use { fis ->
+            var n = fis.read(buf)
+            while (n > 0) {
+                md.update(buf, 0, n)
+                n = fis.read(buf)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun extractArchiveCertSha256List(pkgInfo: android.content.pm.PackageInfo): List<String> {
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signingInfo = pkgInfo.signingInfo ?: return emptyList()
+            if (signingInfo.hasMultipleSigners()) {
+                signingInfo.apkContentsSigners
+            } else {
+                signingInfo.signingCertificateHistory
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            pkgInfo.signatures ?: emptyArray()
+        }
+        val md = MessageDigest.getInstance("SHA-256")
+        return signatures.map { sig ->
+            md.reset()
+            md.digest(sig.toByteArray()).joinToString("") { "%02X".format(it) }
+        }
+    }
+
+    private fun canRequestPackageInstalls(): Boolean {
+        return try {
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                packageManager.canRequestPackageInstalls()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun openInstallPermissionSettings(): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:$packageName")
+                ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(intent)
+                true
+            } else {
+                true
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun installApk(filePath: String): Boolean {
+        val file = File(filePath)
+        if (!file.exists() || !isInsideUpdatesDir(file)) return false
+        return try {
+            val uri = FileProvider.getUriForFile(
+                this,
+                "$packageName.fileprovider",
+                file
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun getSigningCertSha256List(): List<String> {
         return try {
-            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val pkgInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 val flags = PackageManager.GET_SIGNING_CERTIFICATES
-                val pkgInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     packageManager.getPackageInfo(
                         packageName,
                         PackageManager.PackageInfoFlags.of(flags.toLong())
@@ -181,29 +460,14 @@ class MainActivity : FlutterActivity() {
                     @Suppress("DEPRECATION")
                     packageManager.getPackageInfo(packageName, flags)
                 }
-                val signingInfo = pkgInfo.signingInfo
-                if (signingInfo == null) {
-                    emptyArray()
-                } else if (signingInfo.hasMultipleSigners()) {
-                    signingInfo.apkContentsSigners
-                } else {
-                    signingInfo.signingCertificateHistory
-                }
             } else {
                 @Suppress("DEPRECATION")
-                val pkgInfo = packageManager.getPackageInfo(
+                packageManager.getPackageInfo(
                     packageName,
                     PackageManager.GET_SIGNATURES
                 )
-                @Suppress("DEPRECATION")
-                pkgInfo.signatures ?: emptyArray()
             }
-
-            val md = MessageDigest.getInstance("SHA-256")
-            signatures.map { sig ->
-                md.reset()
-                md.digest(sig.toByteArray()).joinToString("") { "%02X".format(it) }
-            }
+            extractArchiveCertSha256List(pkgInfo)
         } catch (_: Exception) {
             emptyList()
         }
@@ -223,26 +487,12 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun getVibrator(): Vibrator? {
-        return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                vm?.defaultVibrator
-            } else {
-                @Suppress("DEPRECATION")
-                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-            }
-        } catch (_: Exception) {
-            null
-        }
-    }
-
     private fun triggerVibration(durationMs: Long, amplitude: Int) {
-        val vib = getVibrator() ?: return
-        if (!vib.hasVibrator()) return
+        val vib = cachedVibrator ?: return
+        if (!cachedHasVibrator) return
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val amp = if (vib.hasAmplitudeControl()) {
+                val amp = if (cachedHasAmplitudeControl) {
                     amplitude
                 } else {
                     VibrationEffect.DEFAULT_AMPLITUDE
@@ -275,6 +525,14 @@ class MainActivity : FlutterActivity() {
             .setMaxStreams(8)
             .setAudioAttributes(attrs)
             .build()
+        pool.setOnLoadCompleteListener { _, sampleId, status ->
+            if (status == 0) {
+                loadedSoundIds.add(sampleId)
+                if (sampleId == beadUpId && !audioWarmedUp) {
+                    warmUpAudioPipeline()
+                }
+            }
+        }
         soundPool = pool
 
         beadUpId = loadAsset(pool, "flutter_assets/assets/audio/bead_up.wav")
@@ -301,18 +559,30 @@ class MainActivity : FlutterActivity() {
 
     private fun playSample(soundId: Int, volume: Float, jitter: Boolean = true) {
         if (soundId == 0 || volume <= 0f) return
-        val pitchRate = if (jitter) 0.95f + Random.nextFloat() * 0.10f else 1.0f
+        val pitchRate = if (jitter) 0.96f + Random.nextFloat() * 0.08f else 1.0f
         val vol = if (jitter) {
-            (volume * (0.90f + Random.nextFloat() * 0.10f)).coerceIn(0f, 1f)
+            (volume * (0.92f + Random.nextFloat() * 0.08f)).coerceIn(0f, 1f)
         } else {
             volume.coerceIn(0f, 1f)
         }
         soundPool?.play(soundId, vol, vol, 1, 0, pitchRate)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (loadedSoundIds.contains(beadUpId)) {
+            try {
+                soundPool?.play(beadUpId, 0f, 0f, 0, 0, 1.0f)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     override fun onDestroy() {
         soundPool?.release()
         soundPool = null
+        loadedSoundIds.clear()
+        audioWarmedUp = false
         super.onDestroy()
     }
 }

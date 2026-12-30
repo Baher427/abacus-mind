@@ -319,10 +319,10 @@ class ExamQuestionConstraint {
         maxFirst: maxFirst ?? this.maxFirst,
         minSecond: minSecond ?? this.minSecond,
         maxSecond: maxSecond ?? this.maxSecond,
-        firstDigits: (firstDigits ?? this.firstDigits).clamp(1, 7),
-        secondDigits: (secondDigits ?? this.secondDigits).clamp(1, 7),
+        firstDigits: (firstDigits ?? this.firstDigits).clamp(1, 9),
+        secondDigits: (secondDigits ?? this.secondDigits).clamp(1, 9),
         useCustomRange: useCustomRange ?? this.useCustomRange,
-        operandCount: (operandCount ?? this.operandCount).clamp(2, 15),
+        operandCount: (operandCount ?? this.operandCount).clamp(2, 20),
         carryMode: carryMode ?? this.carryMode,
         borrowMode: borrowMode ?? this.borrowMode,
         divisionMode: divisionMode ?? this.divisionMode,
@@ -389,10 +389,10 @@ class ExamQuestionConstraint {
       maxFirst: (json['maxFirst'] as num?)?.toInt() ?? 99,
       minSecond: (json['minSecond'] as num?)?.toInt() ?? 10,
       maxSecond: (json['maxSecond'] as num?)?.toInt() ?? 99,
-      firstDigits: ((json['firstDigits'] as num?)?.toInt() ?? 2).clamp(1, 7),
-      secondDigits: ((json['secondDigits'] as num?)?.toInt() ?? 2).clamp(1, 7),
+      firstDigits: ((json['firstDigits'] as num?)?.toInt() ?? 2).clamp(1, 9),
+      secondDigits: ((json['secondDigits'] as num?)?.toInt() ?? 2).clamp(1, 9),
       useCustomRange: (json['useCustomRange'] as bool?) ?? false,
-      operandCount: ((json['operandCount'] as num?)?.toInt() ?? 2).clamp(2, 15),
+      operandCount: ((json['operandCount'] as num?)?.toInt() ?? 2).clamp(2, 20),
       carryMode: _enumByName(
         CarryConstraint.values,
         json['carryMode'],
@@ -427,9 +427,9 @@ class ExamQuestionConstraint {
     );
   }
 
-  /// Convenience bounds helper for `1..7` digit integers.
+  /// Convenience bounds helper for `1..9` digit integers.
   static (int, int) rangeForDigits(int digits, {bool allowZero = false}) {
-    final d = digits.clamp(1, 7);
+    final d = digits.clamp(1, 9);
     if (d == 1) return (allowZero ? 0 : 1, 9);
     final lo = pow(10, d - 1).toInt();
     final hi = pow(10, d).toInt() - 1;
@@ -1054,7 +1054,7 @@ class ExamLayoutConfig {
     this.questionSpacingMm = 7.0,
     this.fontSizePt = 11.5,
     this.numberAlignment = ExamNumberAlignment.right,
-    this.numberingMode = ExamNumberingMode.continuous,
+    this.numberingMode = ExamNumberingMode.perSection,
     this.answerBoxStyle = ExamAnswerBoxStyle.line,
     this.showPageNumbers = true,
     this.showBorders = true,
@@ -1161,7 +1161,7 @@ class ExamLayoutConfig {
         numberingMode: _enumByName(
           ExamNumberingMode.values,
           json['numberingMode'],
-          ExamNumberingMode.continuous,
+          ExamNumberingMode.perSection,
         ),
         answerBoxStyle: _enumByName(
           ExamAnswerBoxStyle.values,
@@ -1389,36 +1389,12 @@ class ExamDocumentConfig {
         instructions: '',
         useAppLogo: true,
       ),
-      sections: [
-        ExamSectionConfig(
-          id: 'sec_1',
-          title: isArabic ? 'الحساب الذهني (سوروبان)' : 'Mental Arithmetic',
-          category: ExamCategory.addition,
-          questionCount: 10,
-          displayStyle: QuestionDisplayStyle.vertical,
-          constraint: ExamQuestionConstraint.forPreset('add_abacus_rules'),
-        ),
-        ExamSectionConfig(
-          id: 'sec_2',
-          title: isArabic ? 'الضرب' : 'Multiplication',
-          category: ExamCategory.multiplication,
-          questionCount: 8,
-          displayStyle: QuestionDisplayStyle.horizontal,
-          constraint: ExamQuestionConstraint.forPreset('mul_2x1'),
-        ),
-        ExamSectionConfig(
-          id: 'sec_3',
-          title: isArabic ? 'القسمة' : 'Division',
-          category: ExamCategory.division,
-          questionCount: 8,
-          displayStyle: QuestionDisplayStyle.horizontal,
-          constraint: ExamQuestionConstraint.forPreset('div_3d_1d'),
-        ),
-      ],
+      sections: const [],
       layout: const ExamLayoutConfig(
         paperSize: ExamPaperSize.a4,
         orientation: ExamPageOrientation.portrait,
         layoutStyle: ExamLayoutStyle.mixed,
+        numberingMode: ExamNumberingMode.perSection,
         answerBoxStyle: ExamAnswerBoxStyle.box,
         showPageNumbers: true,
         showBorders: true,

@@ -8,6 +8,7 @@ import 'control_config.dart';
 import 'control_evaluator.dart';
 import 'control_storage.dart';
 import 'fcm_control_handler.dart';
+import 'in_app_updater.dart';
 import 'platform_security_bridge.dart';
 
 typedef RemoteConfigFetcher = Future<AppControlConfig?> Function(String url);
@@ -19,13 +20,26 @@ class AppControlController extends ChangeNotifier {
     required this._storage,
     PlatformSecurityBridge? bridge,
     RemoteConfigFetcher? fetcher,
+    InAppUpdater? updater,
     DateTime Function()? clock,
     this.configUrl = kControlConfigJsonUrl,
     this.enableFcm = true,
     this._bypassed = false,
   })  : _bridge = bridge ?? MethodChannelPlatformSecurityBridge(),
         _fetcher = fetcher ?? _defaultHttpFetcher,
-        _clock = clock ?? DateTime.now;
+        _clock = clock ?? DateTime.now {
+    this.updater = updater ?? InAppUpdater(bridge: _bridge);
+    this.updater.addListener(_forwardUpdater);
+  }
+
+  void _forwardUpdater() => notifyListeners();
+
+  @override
+  void dispose() {
+    updater.removeListener(_forwardUpdater);
+    updater.dispose();
+    super.dispose();
+  }
 
   /// Test-friendly controller that immediately grants access without I/O.
   factory AppControlController.bypassed() => AppControlController(
@@ -42,6 +56,7 @@ class AppControlController extends ChangeNotifier {
   final String configUrl;
   final bool enableFcm;
   final bool _bypassed;
+  late final InAppUpdater updater;
 
   AppControlConfig _config = AppControlConfig.defaults();
   AppVersionInfo _versionInfo = const AppVersionInfo(
@@ -103,6 +118,7 @@ class AppControlController extends ChangeNotifier {
 
     _versionInfo = await _bridge.getAppVersionInfo();
     _sigResult = await _bridge.verifySigningCertificate();
+    unawaited(updater.cleanupStaleFiles(_versionInfo.versionCode));
 
     _recomputeDecision(now);
     _initialized = true;
@@ -121,6 +137,7 @@ class AppControlController extends ChangeNotifier {
 
   Future<void> onAppResumed() async {
     if (_bypassed || !_initialized) return;
+    unawaited(updater.onAppResumed());
     final now = _clock().toUtc();
     // Re-read cache in case the FCM background isolate saved a newer config.
     if (_storage != null) {
@@ -203,6 +220,15 @@ class AppControlController extends ChangeNotifier {
   }
 
   Future<bool> openUpdateUrl() => _bridge.openExternalUrl(_config.updateUrl);
+
+  Future<void> startInAppUpdate() => updater.startOrResume(
+        _config,
+        currentVersionCode: _versionInfo.versionCode,
+      );
+
+  Future<void> installInAppUpdate() => updater.installReadyApk();
+
+  void pauseInAppUpdate() => updater.pause();
 
   void _recomputeDecision(DateTime now) {
     _decision = evaluateControlDecision(

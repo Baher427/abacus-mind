@@ -461,6 +461,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get navFlash => 'الفلاش';
 
   @override
+  String get navExams => 'الامتحانات';
+
+  @override
   String get navBadges => 'الشارات';
 
   @override
@@ -700,6 +703,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get placeMillions => 'ملايين (7)';
+
+  @override
+  String get placeTenMillions => 'عشرات الملايين (8)';
+
+  @override
+  String get placeHundredMillions => 'مئات الملايين (9)';
 
   @override
   String get addFriendsLabel => 'جمع (+)';
@@ -1140,7 +1149,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get onboardingOpenStudioStickers => 'إضافة ملصقات من الاستوديو';
 
   @override
-  String get onboardingSkipAndStart => 'تخطي والبدء الآن';
+  String get onboardingSkipAndStart => 'حفظ والبدء';
 
   @override
   String get flashTabTraining => 'تدريب';

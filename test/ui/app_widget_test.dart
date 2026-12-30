@@ -329,11 +329,13 @@ void main() {
     await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
-    // 3-tab bottom bar exists (Home, Flash, Settings) and Badges are completely removed.
+    // 4-tab bottom bar exists (Home, Flash, Exams, Settings); Badges & Home Exam card are removed.
     expect(find.byKey(const Key('bottom_nav_home')), findsOneWidget);
     expect(find.byKey(const Key('bottom_nav_flash')), findsOneWidget);
+    expect(find.byKey(const Key('bottom_nav_exams')), findsOneWidget);
     expect(find.byKey(const Key('bottom_nav_badges')), findsNothing);
     expect(find.byKey(const Key('bottom_nav_settings')), findsOneWidget);
+    expect(find.byKey(const Key('nav_exam_studio')), findsNothing);
     expect(find.text('Customize & Progress'), findsNothing);
     expect(find.byKey(const Key('nav_themes')), findsNothing);
 

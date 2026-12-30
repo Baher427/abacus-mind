@@ -148,7 +148,7 @@ void main() {
       }
     });
 
-    testWidgets('Hub opens Wizard and walks Steps 1 -> 4 cleanly', (tester) async {
+    testWidgets('Hub opens Wizard and walks Steps 1 -> 4 cleanly via Prev/Next', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.5;
       addTearDown(() {
@@ -168,25 +168,46 @@ void main() {
       await tester.tap(find.byKey(const Key('exam_new_blank_button')));
       await tester.pumpAndSettle();
 
-      // Step 1: Info
+      // Top step chips are removed.
+      expect(find.byKey(const Key('exam_wizard_step_0')), findsNothing);
+      expect(find.byKey(const Key('exam_wizard_step_1')), findsNothing);
+
+      // Step 1: Info -> Next to Step 2
       expect(find.byKey(const Key('exam_title_field')), findsOneWidget);
-      // Step 2: Sections & Allocation
-      final step1Chip = find.byKey(const Key('exam_wizard_step_1'));
-      await tester.ensureVisible(step1Chip);
-      await tester.tap(step1Chip);
+      await tester.tap(find.byKey(const Key('exam_wizard_next_button')));
+      await tester.pumpAndSettle();
+
+      // Step 2: Starts empty -> cannot jump to Step 3 until a section is added.
+      expect(find.byKey(const Key('exam_allocation_bar')), findsOneWidget);
+      expect(find.byKey(const Key('exam_empty_sections_card')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('exam_wizard_next_button')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('exam_allocation_bar')), findsOneWidget);
-      // Step 3: Ordering
-      final step2Chip = find.byKey(const Key('exam_wizard_step_2'));
-      await tester.ensureVisible(step2Chip);
-      await tester.tap(step2Chip);
+
+      // Add a Mental Arithmetic section (Soroban vertical, no legacy preset dropdown).
+      await tester.tap(find.byKey(const Key('exam_add_section_button')));
       await tester.pumpAndSettle();
-      // Step 4: Layout & Design
-      final step3Chip = find.byKey(const Key('exam_wizard_step_3'));
-      await tester.ensureVisible(step3Chip);
-      await tester.tap(step3Chip);
+      await tester.tap(find.byKey(const Key('exam_add_cat_addition')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('exam_section_save_button')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('exam_section_save_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('exam_empty_sections_card')), findsNothing);
+
+      // Next -> Step 3: Ordering
+      await tester.tap(find.byKey(const Key('exam_wizard_next_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('exam_wizard_prev_button')), findsOneWidget);
+
+      // Next -> Step 4: Layout & Design
+      await tester.tap(find.byKey(const Key('exam_wizard_next_button')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('exam_wizard_next_button')), findsOneWidget);
+
+      // Prev -> back to Step 3
+      await tester.tap(find.byKey(const Key('exam_wizard_prev_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('exam_wizard_prev_button')), findsOneWidget);
     });
 
     final cases = <(String, Size, String, double)>[
@@ -211,6 +232,17 @@ void main() {
           repository: repo,
           initialArabic: locale == 'ar',
         );
+        // Pre-add one section so Next walks cleanly through Steps 1 -> 4.
+        ctrl.addSection(
+          ExamSectionConfig(
+            id: 'sec_stress',
+            title: locale == 'ar' ? 'الحساب الذهني' : 'Mental',
+            category: ExamCategory.addition,
+            questionCount: 5,
+            displayStyle: QuestionDisplayStyle.vertical,
+            constraint: ExamQuestionConstraint.forPreset('add_abacus_rules'),
+          ),
+        );
 
         await tester.pumpWidget(
           _wrapApp(
@@ -232,16 +264,16 @@ void main() {
         );
         await tester.pump();
         for (var i = 0; i < 4; i++) {
-          final chip = find.byKey(Key('exam_wizard_step_$i'));
-          await tester.ensureVisible(chip);
-          await tester.tap(chip);
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 50));
           expect(
             tester.takeException(),
             isNull,
             reason: 'Wizard step $i overflow: $name',
           );
+          if (i < 3) {
+            await tester.tap(find.byKey(const Key('exam_wizard_next_button')));
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 50));
+          }
         }
       });
     }

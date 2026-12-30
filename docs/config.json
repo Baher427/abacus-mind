@@ -1,11 +1,14 @@
 {
   "app_enabled": true,
   "maintenance_message": "التطبيق تحت الصيانة حالياً لتحسين الأداء. يرجى المحاولة بعد قليل.",
-  "min_version_code": 3,
-  "latest_version_code": 3,
-  "update_url": "https://github.com/Baher427/abacus-mind/releases/latest",
-  "force_update_message": "يتوفر تحديث مهم وإجباري من Abacus Mind (الإصدار 1.0.2) يتضمن استوديو أوراق الامتحان المحدّث وتوحيد ألوان التطبيق مع الشعار الجديد وتحسينات الضرب والقسمة في الفلاش. يرجى التحديث الآن للمتابعة.",
-  "optional_update_message": "يتوفر تحديث جديد من Abacus Mind يتضمن تحسينات ومزايا رائعة.",
+  "min_version_code": 4,
+  "latest_version_code": 4,
+  "update_url": "https://github.com/Baher427/abacus-mind/releases/tag/v1.0.3",
+  "apk_url": "https://github.com/Baher427/abacus-mind/releases/download/v1.0.3/Abacus-Mind-v1.0.3-arm.apk",
+  "apk_sha256": "544e6adf3085f4781f8027be181bf18459dfd6c8e180cd2eda39d9223f084c24",
+  "apk_size_bytes": 56383385,
+  "force_update_message": "يتوفر تحديث مهم وإجباري من Abacus Mind (الإصدار 1.0.3) يتضمن محرك السوروبان السريع المتزامن بالصوت والاهتزاز، والتحديث المباشر الآمن من داخل التطبيق، وتبويب استوديو الامتحانات، وإصلاحات الطباعة العربية. يرجى التحديث الآن للمتابعة.",
+  "optional_update_message": "يتوفر تحديث جديد من Abacus Mind (الإصدار 1.0.3) يتضمن تحسينات في الأداء والتحديث المباشر.",
   "offline_grace_days": 3,
-  "config_version": 3
+  "config_version": 4
 }
