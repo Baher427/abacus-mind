@@ -28,31 +28,44 @@ Future<void> abacusMindFcmBackgroundHandler(RemoteMessage message) async {
   }
 }
 
-/// Safe zero-cost FCM topic listener (`app_control`). Silently no-ops if
-/// `google-services.json` is not yet configured so offline builds keep working.
+/// Safe zero-cost FCM topic listener (`app_control`). Registers the background
+/// isolate handler early and automatically re-subscribes on token refresh.
 class FcmControlService {
   FcmControlService._();
 
-  static bool _initialized = false;
+  static bool _coreReady = false;
+  static bool _listenersReady = false;
+
+  /// Call as early as possible in `main()` so terminated/background FCM data
+  /// messages always have a registered handler.
+  static Future<void> ensureCoreInitialized() async {
+    if (_coreReady) return;
+    try {
+      await Firebase.initializeApp();
+      FirebaseMessaging.onBackgroundMessage(abacusMindFcmBackgroundHandler);
+      _coreReady = true;
+    } catch (_) {
+      // Safe fallback when Play Services or google-services.json is unavailable.
+    }
+  }
 
   static Future<void> initialize({
     required Future<void> Function(AppControlConfig config) onConfigReceived,
   }) async {
-    if (_initialized) return;
-    try {
-      await Firebase.initializeApp();
-      _initialized = true;
-    } catch (_) {
-      // google-services.json not installed yet; fallback HTTPS config.json handles control.
-      return;
-    }
+    await ensureCoreInitialized();
+    if (!_coreReady || _listenersReady) return;
+    _listenersReady = true;
 
     try {
-      FirebaseMessaging.onBackgroundMessage(abacusMindFcmBackgroundHandler);
-
       final messaging = FirebaseMessaging.instance;
-      // Silent data-only topic subscription requires NO notification permission prompt.
       await messaging.subscribeToTopic(kControlTopic);
+
+      // Re-subscribe whenever FCM rotates the device registration token.
+      messaging.onTokenRefresh.listen((_) async {
+        try {
+          await messaging.subscribeToTopic(kControlTopic);
+        } catch (_) {}
+      });
 
       FirebaseMessaging.onMessage.listen((message) async {
         if (message.data.isEmpty) return;

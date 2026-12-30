@@ -4,11 +4,13 @@ import 'package:flutter/services.dart';
 import 'app/app.dart';
 import 'core/control/control_controller.dart';
 import 'core/control/control_storage.dart';
+import 'core/control/fcm_control_handler.dart';
 import 'core/persistence/app_storage.dart';
 import 'state/app_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await FcmControlService.ensureCoreInitialized();
   await SystemChrome.setPreferredOrientations(const [
     DeviceOrientation.portraitUp,
   ]);

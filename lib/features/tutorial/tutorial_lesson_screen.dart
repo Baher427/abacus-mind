@@ -59,6 +59,9 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
   int _wrongTick = 0;
   bool _solvedFlash = false;
   bool _showingWalkthrough = false;
+  int _activeRowIndex = 0;
+  final Map<int, SorobanBoard> _rowCheckpoints = {};
+  Timer? _autoCheckTimer;
   bool _initialized = false;
 
   SorobanLesson get _lesson => widget.lesson;
@@ -86,6 +89,7 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
 
   @override
   void dispose() {
+    _autoCheckTimer?.cancel();
     _demoTimer?.cancel();
     super.dispose();
   }
@@ -194,10 +198,14 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
     _wrongAttempts = 0;
     _solvedFlash = false;
     _showingWalkthrough = false;
+    _activeRowIndex = 0;
     final rods = _drill
         .map((p) => p.requiredRods)
         .fold<int>(_lesson.rodCount, (a, b) => a > b ? a : b);
     _board = SorobanBoard.empty(rodCount: rods);
+    _rowCheckpoints
+      ..clear()
+      ..[0] = _board;
   }
 
   List<SorobanProblem> _buildDynamicChapter1Drill(int count) {
@@ -350,6 +358,7 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
 
   void _submitPracticeAnswer() {
     if (_solvedFlash) return;
+    _autoCheckTimer?.cancel();
     final controller = AppScope.of(context);
     if (_board.value == _problem.answer) {
       controller.feedback.playSuccess();
@@ -370,7 +379,11 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
             _wrongAttempts = 0;
             _solvedFlash = false;
             _showingWalkthrough = false;
+            _activeRowIndex = 0;
             _board = _board.reset();
+            _rowCheckpoints
+              ..clear()
+              ..[0] = _board;
           });
         }
       });
@@ -383,7 +396,64 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
     }
   }
 
+  void _onPracticeBoardChanged(SorobanBoard next) {
+    if (_solvedFlash) return;
+    _autoCheckTimer?.cancel();
+    final controller = AppScope.of(context);
+    final highlightOn = controller.settings.rowHighlightEnabled;
+    final confirmBtn = controller.settings.confirmAnswerWithButton;
+    final totals = _problem.runningTotals;
+
+    if (highlightOn && totals.isNotEmpty && _activeRowIndex < totals.length) {
+      if (next.value == totals[_activeRowIndex]) {
+        if (_activeRowIndex < totals.length - 1) {
+          setState(() {
+            _board = next;
+            _activeRowIndex++;
+            _rowCheckpoints[_activeRowIndex] = next;
+          });
+          return;
+        }
+        setState(() => _board = next);
+        _autoCheckTimer = Timer(const Duration(milliseconds: 420), () {
+          if (mounted && !_solvedFlash && _board.value == _problem.answer) {
+            _submitPracticeAnswer();
+          }
+        });
+        return;
+      }
+      setState(() => _board = next);
+      return;
+    }
+
+    setState(() => _board = next);
+    if (confirmBtn) return;
+
+    if (next.value == _problem.answer) {
+      _autoCheckTimer = Timer(const Duration(milliseconds: 420), () {
+        if (mounted && !_solvedFlash && _board.value == _problem.answer) {
+          _submitPracticeAnswer();
+        }
+      });
+    }
+  }
+
+  void _handlePracticeRowSelected(int idx) {
+    if (_solvedFlash) return;
+    _autoCheckTimer?.cancel();
+    if (idx < _activeRowIndex && _rowCheckpoints.containsKey(idx)) {
+      AppScope.of(context).feedback.playBeadDown();
+      setState(() {
+        _board = _rowCheckpoints[idx]!;
+        _activeRowIndex = idx;
+      });
+      return;
+    }
+    setState(() => _activeRowIndex = idx);
+  }
+
   Future<void> _skipPracticeQuestion() async {
+    _autoCheckTimer?.cancel();
     final controller = AppScope.of(context);
     final nextIdx = _qIndex + 1;
     if (nextIdx >= _drill.length) {
@@ -399,7 +469,11 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
         _wrongAttempts = 0;
         _solvedFlash = false;
         _showingWalkthrough = false;
+        _activeRowIndex = 0;
         _board = _board.reset();
+        _rowCheckpoints
+          ..clear()
+          ..[0] = _board;
       });
     }
   }
@@ -694,7 +768,7 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
     final showFormulaHint = _wrongAttempts >= 2;
     final railW = VerticalQuestionRail.idealRailWidth(
       _problem.verticalTerms,
-      rowHighlightEnabled: false,
+      rowHighlightEnabled: controller.settings.rowHighlightEnabled,
       hintText: showFormulaHint ? '${l10n.lessonFormulaLabel}: ${_lesson.formula}' : null,
     );
 
@@ -709,18 +783,19 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
           ? controller.feedback.playBeadUp()
           : controller.feedback.playBeadDown(),
       onQuickClear: controller.feedback.playSweep,
-      onBoardChanged: (next) => setState(() => _board = next),
-      maxHeight: (MediaQuery.sizeOf(context).height * 0.76)
-          .clamp(280.0, 560.0),
+      onBoardChanged: _onPracticeBoardChanged,
+      maxHeight: (MediaQuery.sizeOf(context).height * 0.80)
+          .clamp(280.0, 620.0),
     );
 
     final railPane = VerticalQuestionRail(
       terms: _problem.verticalTerms,
       theme: theme,
-      rowHighlightEnabled: false,
-      activeRowIndex: 0,
-      onActiveRowChanged: (_) {},
-      onToggleRowHighlight: () {},
+      rowHighlightEnabled: controller.settings.rowHighlightEnabled,
+      activeRowIndex: _activeRowIndex,
+      onActiveRowChanged: _handlePracticeRowSelected,
+      onToggleRowHighlight: () =>
+          controller.setRowHighlight(!controller.settings.rowHighlightEnabled),
       onSubmitAnswer: _submitPracticeAnswer,
       submitLabel: l10n.checkAnswer,
       wrongFeedbackTick: _wrongTick,

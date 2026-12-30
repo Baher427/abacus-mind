@@ -6,6 +6,7 @@ import '../features/flash_anzan/flash_setup_screen.dart';
 import '../features/home/main_menu_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../l10n/app_localizations.dart';
+import '../shared/widgets/responsive.dart';
 
 /// Guarded horizontal page physics requiring a deliberate swipe (higher fling
 /// velocity & drag threshold) so slight wobbles during vertical scrolling never
@@ -164,6 +165,7 @@ class _AppShellScreenState extends State<AppShellScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
+    final rm = ResponsiveMetrics.of(context);
 
     return PopScope(
       canPop: false,
@@ -189,7 +191,7 @@ class _AppShellScreenState extends State<AppShellScreen> {
           onDestinationSelected: _selectTab,
           backgroundColor: cs.surface,
           elevation: 2,
-          height: 64,
+          height: rm.navBarHeight,
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           destinations: [
             NavigationDestination(

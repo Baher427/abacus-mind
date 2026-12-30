@@ -108,9 +108,37 @@ class FlashPlayScreen extends StatefulWidget {
   State<FlashPlayScreen> createState() => _FlashPlayScreenState();
 }
 
+/// Canonicalizes a decimal or integer string so `"12.5"`, `"012.50"`, and
+/// `"12."` compare reliably against formatted answers.
+String canonicalDecimalString(String raw) {
+  var s = raw.trim().replaceAll(',', '').replaceAll('٫', '.');
+  if (s.isEmpty) return '0';
+  final negative = s.startsWith('-') || s.startsWith('−');
+  if (negative) s = s.substring(1);
+  final dotIdx = s.indexOf('.');
+  var intPart = dotIdx == -1 ? s : s.substring(0, dotIdx);
+  var fracPart = dotIdx == -1 ? '' : s.substring(dotIdx + 1);
+  intPart = intPart.replaceFirst(RegExp(r'^0+'), '');
+  if (intPart.isEmpty) intPart = '0';
+  fracPart = fracPart.replaceFirst(RegExp(r'0+$'), '');
+  final sign = (negative && (intPart != '0' || fracPart.isNotEmpty)) ? '−' : '';
+  return fracPart.isEmpty ? '$sign$intPart' : '$sign$intPart.$fracPart';
+}
+
+String _formatScaledBigInt(BigInt value, int decimalPlaces) {
+  if (decimalPlaces <= 0) return SorobanBoard.formatBigInt(value);
+  final raw = value.abs().toString().padLeft(decimalPlaces + 1, '0');
+  final split = raw.length - decimalPlaces;
+  final intPart = raw.substring(0, split);
+  final fracPart = raw.substring(split);
+  final sign = value.isNegative ? '−' : '';
+  return '$sign$intPart.$fracPart';
+}
+
 class _FlashPlayScreenState extends State<FlashPlayScreen>
     with TickerProviderStateMixin {
   final _ruleEngine = SorobanRuleEngine();
+  final _generator = SorobanProblemGenerator();
   final ValueNotifier<_FlashFrameState> _frameNotifier =
       ValueNotifier<_FlashFrameState>(
     const _FlashFrameState(termIndex: -1, visible: false, phase: 0.0),
@@ -133,7 +161,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
   bool _isReplay = false;
 
   String _keypadBuffer = '';
-  BigInt _lastSubmitted = BigInt.zero;
+  String _lastSubmittedDisplay = '';
   int _questionsPlayed = 0;
   int _correctTotal = 0;
   int _streak = 0;
@@ -186,13 +214,28 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
     _holdController.reset();
     _ticker?.stop();
     if (!isReplay) {
-      final rc = _config.ruleConfig;
-      _problem = _ruleEngine.generateRuleProblem(
-        rc,
-        maxRods: kMaxSorobanRods,
-        requireTargetRuleHit: rc.ruleMode != SorobanRuleMode.allRules &&
-            rc.ruleMode != SorobanRuleMode.directOnly,
-      );
+      if (_config.operation == SorobanOperation.multiplication1Digit) {
+        _problem = _generator.generateCustomMultiplication(
+          firstDigits: _config.multDivConfig.multFirstDigits,
+          secondDigits: _config.multDivConfig.multSecondDigits,
+          rodCount: kMaxSorobanRods,
+        );
+      } else if (_config.operation == SorobanOperation.division) {
+        _problem = _generator.generateCustomDivision(
+          dividendDigits: _config.multDivConfig.divDividendDigits,
+          divisorDigits: _config.multDivConfig.divDivisorDigits,
+          allowDecimals: _config.multDivConfig.divAllowDecimals,
+          rodCount: kMaxSorobanRods,
+        );
+      } else {
+        final rc = _config.ruleConfig;
+        _problem = _ruleEngine.generateRuleProblem(
+          rc,
+          maxRods: kMaxSorobanRods,
+          requireTargetRuleHit: rc.ruleMode != SorobanRuleMode.allRules &&
+              rc.ruleMode != SorobanRuleMode.directOnly,
+        );
+      }
       _activeSpeedMs = _config.speedMs;
     } else {
       _activeSpeedMs = (speedOverrideMs ?? _activeSpeedMs).clamp(150, 3500);
@@ -292,10 +335,12 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
     }
   }
 
-  void _submitAnswer(BigInt entered) {
+  void _submitResult({
+    required bool isCorrect,
+    required String submittedDisplay,
+  }) {
     final controller = AppScope.of(context);
-    final isCorrect = entered == _problem.answer;
-    _lastSubmitted = entered;
+    _lastSubmittedDisplay = submittedDisplay;
 
     if (!_isReplay) {
       _questionsPlayed++;
@@ -351,12 +396,24 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
       setState(() => _keypadBuffer = '');
       return;
     }
-    if (key == 'submit') {
-      if (_keypadBuffer.isEmpty) return;
-      _submitAnswer(BigInt.parse(_keypadBuffer));
+    if (key == '.') {
+      if (_problem.decimalPlaces <= 0 || _keypadBuffer.contains('.')) return;
+      setState(() {
+        _keypadBuffer = _keypadBuffer.isEmpty ? '0.' : '$_keypadBuffer.';
+      });
       return;
     }
-    if (_keypadBuffer.length >= 10) return;
+    if (key == 'submit') {
+      if (_keypadBuffer.isEmpty) return;
+      final enteredNorm = canonicalDecimalString(_keypadBuffer);
+      final targetNorm = canonicalDecimalString(_problem.formattedAnswer);
+      _submitResult(
+        isCorrect: enteredNorm == targetNorm,
+        submittedDisplay: enteredNorm,
+      );
+      return;
+    }
+    if (_keypadBuffer.length >= 14) return;
     setState(() => _keypadBuffer += key);
   }
 
@@ -465,8 +522,8 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                       ? 12
                       : 0,
                 ),
-                child: SizedBox(
-                  height: 36,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 38),
                   child: Row(
                     children: [
                       IconButton(
@@ -605,9 +662,11 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
           Widget numberStage = const SizedBox.expand();
           if (frame.visible && currentIdx >= 0 && currentIdx < totalTerms) {
             final term = _problem.verticalTerms[currentIdx];
-            final displayText = term.isSubtract
-                ? '−${SorobanBoard.formatBigInt(term.value)}'
-                : SorobanBoard.formatBigInt(term.value);
+            final displayText = term.operatorSymbol != null
+                ? '${term.operatorSymbol} ${SorobanBoard.formatBigInt(term.value)}'
+                : (term.isSubtract
+                    ? '−${SorobanBoard.formatBigInt(term.value)}'
+                    : SorobanBoard.formatBigInt(term.value));
             final digits = displayText.length;
 
             final t = frame.phase.clamp(0.0, 1.0);
@@ -803,56 +862,69 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
           _holdController.reverse();
         }
       },
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SizedBox(
-              width: 260,
-              height: 260,
-              child: AnimatedBuilder(
-                animation: _holdController,
-                builder: (_, child) => CustomPaint(
-                  key: const Key('flash_hold_ring'),
-                  painter: _HoldProgressRingPainter(
-                    progress: _holdController.value,
-                    color: accent,
-                    trackColor: hudFg.withValues(alpha: 0.16),
-                  ),
-                  child: child,
-                ),
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        answerText,
-                        key: const Key('flash_training_revealed_answer'),
-                        style: TextStyle(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final ringSize = (math.min(constraints.maxWidth, constraints.maxHeight) *
+                  0.62)
+              .clamp(170.0, 280.0);
+          return Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: ringSize,
+                    height: ringSize,
+                    child: AnimatedBuilder(
+                      animation: _holdController,
+                      builder: (_, child) => CustomPaint(
+                        key: const Key('flash_hold_ring'),
+                        painter: _HoldProgressRingPainter(
+                          progress: _holdController.value,
                           color: accent,
-                          fontSize: answerText.length <= 3 ? 96 : 64,
-                          fontWeight: FontWeight.w900,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                          trackColor: hudFg.withValues(alpha: 0.16),
+                        ),
+                        child: child,
+                      ),
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              answerText,
+                              key: const Key('flash_training_revealed_answer'),
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: answerText.length <= 3 ? 96 : 64,
+                                fontWeight: FontWeight.w900,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 14),
+                  Text(
+                    l10n.flashHoldTwoSecondsNext,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: hudFg.withValues(alpha: 0.80),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
-            Text(
-              l10n.flashHoldTwoSecondsNext,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: hudFg.withValues(alpha: 0.80),
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -871,6 +943,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
       foregroundColor: Color(p.hudFgArgb),
       buttonForegroundColor: Color(p.buttonFgArgb),
       utilityBackgroundColor: utilBg,
+      allowDecimal: _problem.decimalPlaces > 0,
       onKeyPressed: _onKeypadKey,
     );
   }
@@ -913,7 +986,13 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                   foregroundColor: Color(p.buttonFgArgb),
                   visualDensity: VisualDensity.compact,
                 ),
-                onPressed: () => _submitAnswer(_board.value),
+                onPressed: () => _submitResult(
+                  isCorrect: _board.value == _problem.answer,
+                  submittedDisplay: _formatScaledBigInt(
+                    _board.value,
+                    _problem.decimalPlaces,
+                  ),
+                ),
                 icon: const Icon(LucideIcons.check, size: 16),
                 label: Text(
                   l10n.checkAnswer,
@@ -931,6 +1010,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
               beadShape: controller.settings.beadShape,
               showPlaceValues: controller.settings.showPlaceValues,
               showRodDigits: controller.settings.showNumericReadout,
+              decimalPlaces: _problem.decimalPlaces,
               onBeadMovedDirection: (towardBeam) => towardBeam
                   ? controller.feedback.playBeadUp()
                   : controller.feedback.playBeadDown(),
@@ -1021,9 +1101,7 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      l10n.yourAnswerIs(
-                        SorobanBoard.formatBigInt(_lastSubmitted),
-                      ),
+                      l10n.yourAnswerIs(_lastSubmittedDisplay),
                       style: TextStyle(
                         color: resultColor,
                         fontSize: 15,
@@ -1099,40 +1177,66 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                     color: surface,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < _problem.verticalTerms.length; i++)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                '${i + 1}. ${_problem.verticalTerms[i].signLabel}${SorobanBoard.formatBigInt(_problem.verticalTerms[i].value)}',
+                  child: _problem.verticalTerms
+                          .any((t) => t.operatorSymbol != null)
+                      ? Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '${_problem.displayExpression} = ${_problem.formattedAnswer}',
+                                key: const Key('flash_review_expression'),
                                 style: TextStyle(
                                   color: hudFg,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
                                   ],
                                 ),
                               ),
-                              if (i < totals.length)
-                                Text(
-                                  '= ${SorobanBoard.formatBigInt(totals[i])}',
-                                  style: TextStyle(
-                                    color: hudFg.withValues(alpha: 0.65),
-                                    fontWeight: FontWeight.w600,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                            ],
+                            ),
                           ),
+                        )
+                      : Column(
+                          children: [
+                            for (var i = 0;
+                                i < _problem.verticalTerms.length;
+                                i++)
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 3),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      '${i + 1}. ${_problem.verticalTerms[i].signLabel}${SorobanBoard.formatBigInt(_problem.verticalTerms[i].value)}',
+                                      style: TextStyle(
+                                        color: hudFg,
+                                        fontWeight: FontWeight.w700,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                    if (i < totals.length)
+                                      Text(
+                                        '= ${SorobanBoard.formatBigInt(totals[i])}',
+                                        style: TextStyle(
+                                          color: hudFg.withValues(alpha: 0.65),
+                                          fontWeight: FontWeight.w600,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
-                    ],
-                  ),
                 ),
               ],
             ],

@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/soroban_logo.dart';
+import '../theme/brand_palette.dart';
 import 'control_controller.dart';
 import 'control_evaluator.dart';
 
@@ -26,10 +27,10 @@ class _AppControlGateState extends State<AppControlGate>
     with WidgetsBindingObserver {
   bool _dialogOpen = false;
 
-  static const _bg = Color(0xFF161E26);
-  static const _card = Color(0xFF1F2A36);
-  static const _gold = Color(0xFFE5B869);
-  static const _teal = Color(0xFF4ECDC4);
+  static const _bg = kBrandNavy;
+  static const _card = kBrandNavySurface;
+  static const _gold = kBrandGold;
+  static const _teal = kBrandTeal;
   static const _danger = Color(0xFFFF6B6B);
 
   @override

@@ -1170,7 +1170,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get watchWalkthrough => 'شاهد الحل على المعداد';
 
   @override
-  String get walkthroughSkipNext => 'تخطي ← التالي';
+  String get walkthroughSkipNext => 'التالي';
 
   @override
   String get opGroupAddSubRules => 'جمع وطرح (قواعد)';
@@ -1199,4 +1199,327 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get divAllowDecimalsSubtitle =>
       'مسائل بقسمة عشرية نظيفة (منزلة أو منزلتان) مع علامة الفاصلة على المعداد.';
+
+  @override
+  String get examStudioTitle => 'استوديو أوراق الامتحان';
+
+  @override
+  String get examStudioSubtitle =>
+      'صمّم اختبارات PDF احترافية مع نموذج الإجابات';
+
+  @override
+  String get examNewBlank => 'ورقة امتحان جديدة';
+
+  @override
+  String get examTemplatesSection => 'القوالب الجاهزة';
+
+  @override
+  String get examSavedSection => 'الامتحانات المحفوظة';
+
+  @override
+  String get examEmptySaved =>
+      'لا توجد امتحانات محفوظة بعد. ابدأ بقالب جاهز أو أنشئ ورقة جديدة.';
+
+  @override
+  String get examDuplicate => 'نسخ';
+
+  @override
+  String get examReopen => 'تعديل';
+
+  @override
+  String get examDelete => 'حذف';
+
+  @override
+  String get examSave => 'حفظ الامتحان';
+
+  @override
+  String get examSavedDone => 'تم حفظ الامتحان في المكتبة';
+
+  @override
+  String get examStepBasic => 'البيانات';
+
+  @override
+  String get examStepSections => 'الأقسام';
+
+  @override
+  String get examStepOrder => 'الترتيب';
+
+  @override
+  String get examStepLayout => 'التنسيق';
+
+  @override
+  String get examStepPreview => 'التصدير';
+
+  @override
+  String get examTitleField => 'عنوان الامتحان';
+
+  @override
+  String get examShowStudentLine => 'إظهار خانة اسم الطالب';
+
+  @override
+  String get examStudentName => 'اسم الطالب (اختياري)';
+
+  @override
+  String get examTrainerName => 'اسم المدرب / المعلم';
+
+  @override
+  String get examDate => 'التاريخ';
+
+  @override
+  String get examShowDate => 'إظهار خانة التاريخ';
+
+  @override
+  String get examClassGroup => 'الصف / المجموعة';
+
+  @override
+  String get examGradeLevel => 'المستوى / الدرجة';
+
+  @override
+  String get examDuration => 'الزمن (بالدقائق)';
+
+  @override
+  String get examInstructions => 'التعليمات';
+
+  @override
+  String get examSchoolName => 'اسم المدرسة / الأكاديمية';
+
+  @override
+  String get examTotalModeAuto => 'إجمالي تلقائي';
+
+  @override
+  String get examTotalModeQuota => 'عدد محدد';
+
+  @override
+  String get examTargetTotal => 'العدد المستهدف';
+
+  @override
+  String get examAllocated => 'الموزع';
+
+  @override
+  String get examRemaining => 'المتبقي';
+
+  @override
+  String get examDistributeRemaining => 'توزيع المتبقي';
+
+  @override
+  String get examSyncTotal => 'مطابقة الإجمالي';
+
+  @override
+  String get examAddSection => 'إضافة قسم';
+
+  @override
+  String get examSectionTitle => 'عنوان القسم';
+
+  @override
+  String get examSectionInstructions => 'تعليمات القسم';
+
+  @override
+  String get examCatAddition => 'الحساب الذهني (جمع وطرح)';
+
+  @override
+  String get examCatSubtraction => 'الطرح';
+
+  @override
+  String get examCatMultiplication => 'الضرب';
+
+  @override
+  String get examCatDivision => 'القسمة';
+
+  @override
+  String get examCatMixed => 'مختلط';
+
+  @override
+  String get examDisplayInherit => 'تلقائي';
+
+  @override
+  String get examDisplayVertical => 'عمودي';
+
+  @override
+  String get examDisplayHorizontal => 'أفقي';
+
+  @override
+  String get examPlacementAuto => 'تدفق تلقائي';
+
+  @override
+  String get examPlacementNewCol => 'عمود جديد';
+
+  @override
+  String get examPlacementFullWidth => 'عرض كامل';
+
+  @override
+  String get examPlacementNewPage => 'صفحة جديدة';
+
+  @override
+  String get examSectionOrderTab => 'ترتيب الأقسام';
+
+  @override
+  String get examIndividualOrderTab => 'الأسئلة';
+
+  @override
+  String get examRegenerateAll => 'إعادة توليد الكل';
+
+  @override
+  String get examNumberingContinuous => 'متواصل (1..N)';
+
+  @override
+  String get examNumberingPerSection => 'يبدأ لكل قسم';
+
+  @override
+  String get examLayoutTab => 'تخطيط الصفحة';
+
+  @override
+  String get examDesignTab => 'التصميم والشعار';
+
+  @override
+  String get examPaperSize => 'حجم الورق';
+
+  @override
+  String get examOrientation => 'اتجاه الصفحة';
+
+  @override
+  String get examPortrait => 'عمودي';
+
+  @override
+  String get examLandscape => 'أفقي';
+
+  @override
+  String get examLayoutStyle => 'نمط التوزيع';
+
+  @override
+  String get examLayoutSingle => 'عمود واحد';
+
+  @override
+  String get examLayoutTwo => 'عمودان';
+
+  @override
+  String get examLayoutThree => '3 أعمدة';
+
+  @override
+  String get examLayoutGrid => 'شبكة';
+
+  @override
+  String get examLayoutMental => 'أعمدة ذهنية';
+
+  @override
+  String get examLayoutMixed => 'مختلط';
+
+  @override
+  String get examMargins => 'الهوامش (مم)';
+
+  @override
+  String get examColumnGap => 'المسافة بين الأعمدة (مم)';
+
+  @override
+  String get examQuestionGap => 'المسافة بين الأسئلة (مم)';
+
+  @override
+  String get examFontSize => 'حجم الخط (نقطة)';
+
+  @override
+  String get examGridColumns => 'عدد الأعمدة بالشبكة';
+
+  @override
+  String get examAnswerBoxStyle => 'شكل خانة الإجابة';
+
+  @override
+  String get examShowPageNumbers => 'إظهار أرقام الصفحات';
+
+  @override
+  String get examShowBorders => 'إظهار حدود الأسئلة';
+
+  @override
+  String get examShowSeparators => 'فواصل الأقسام';
+
+  @override
+  String get examShowScoreBox => 'إظهار مربع الدرجة';
+
+  @override
+  String get examTemplateMinimal => 'تعليمي بسيط';
+
+  @override
+  String get examTemplateProfessional => 'امتحان احترافي';
+
+  @override
+  String get examTemplateChildFriendly => 'مناسب للأطفال';
+
+  @override
+  String get examTemplateMental => 'حساب ذهني (سوروبان)';
+
+  @override
+  String get examTemplateCompetition => 'مسابقة رسمية';
+
+  @override
+  String get examLogoPlacement => 'موضع الشعار';
+
+  @override
+  String get examPickCustomLogo => 'اختيار شعار مخصص';
+
+  @override
+  String get examUseAppLogo => 'استخدام شعار التطبيق';
+
+  @override
+  String get examFooterText => 'نص التذييل';
+
+  @override
+  String get examExportQuestionsOnly => 'أسئلة فقط';
+
+  @override
+  String get examExportWithAnswers => 'مع الإجابات';
+
+  @override
+  String get examExportAnswerKey => 'نموذج الإجابات';
+
+  @override
+  String get examExportBoth => 'الامتحان + النموذج';
+
+  @override
+  String get examPrint => 'طباعة';
+
+  @override
+  String get examSharePdf => 'مشاركة / حفظ PDF';
+
+  @override
+  String get examTestSample => 'معاينة 3 عينات';
+
+  @override
+  String get examUseAbacusRules => 'استخدام قواعد السوروبان';
+
+  @override
+  String get examUseCustomRange => 'نطاق مخصص (من / إلى)';
+
+  @override
+  String get examOperandCount => 'عدد الأرقام / الأسطر';
+
+  @override
+  String get examCarryMode => 'شرط الحمل بالجمع';
+
+  @override
+  String get examBorrowMode => 'شرط الاستلاف بالطرح';
+
+  @override
+  String get examConstraintAny => 'الكل';
+
+  @override
+  String get examConstraintNone => 'بدون';
+
+  @override
+  String get examConstraintRequire => 'إلزامي';
+
+  @override
+  String get examDivisionMode => 'نوع القسمة';
+
+  @override
+  String get examDivExact => 'دقيقة';
+
+  @override
+  String get examDivDecimal => 'عشرية';
+
+  @override
+  String get examDivRemainder => 'بباقي';
+
+  @override
+  String get examAllowNegInter => 'السماح بنتائج وسيطة سالبة';
+
+  @override
+  String get examAllowNegResult => 'السماح بناتج سالب';
 }

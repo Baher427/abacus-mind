@@ -31,7 +31,7 @@ class SorobanLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: const Color(0xFF161E26),
+        color: const Color(0xFF141A28),
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(
           color: const Color(0x66E5B869),

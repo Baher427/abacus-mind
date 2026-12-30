@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/engine/soroban_board.dart';
+import '../../core/theme/brand_palette.dart';
 import '../../core/theme/soroban_theme.dart';
 import '../../core/theme/stickers_catalog.dart';
 import '../../l10n/app_localizations.dart';
@@ -90,11 +91,11 @@ class AbacusStudioScreen extends StatefulWidget {
 }
 
 class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
-  static const _bg = Color(0xFF111318);
-  static const _panel = Color(0xFF1B1E24);
-  static const _surface = Color(0xFF232730);
-  static const _border = Color(0xFF2F3644);
-  static const _accent = Color(0xFF2DD4BF);
+  static const _bg = kBrandNavy;
+  static const _panel = kBrandNavySurface;
+  static const _surface = kBrandNavyElevated;
+  static const _border = kBrandNavyOutline;
+  static const _accent = kBrandTeal;
 
   static final SorobanBoard _unifiedBoard = SorobanBoard.fromInt(
     kUnifiedPreviewBoardValue,

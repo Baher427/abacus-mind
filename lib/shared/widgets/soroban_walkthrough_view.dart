@@ -10,8 +10,11 @@ import '../../features/board/soroban_widget.dart';
 import '../../l10n/app_localizations.dart';
 import 'app_scope.dart';
 
-/// Builds exact rod-by-rod Soroban walkthrough frames for any [SorobanProblem].
-List<SorobanStep> buildProblemWalkthroughSteps(SorobanProblem problem) {
+/// Builds detailed, localized rod-by-rod Soroban walkthrough frames for any [SorobanProblem].
+List<SorobanStep> buildProblemWalkthroughSteps(
+  SorobanProblem problem, {
+  bool isArabic = false,
+}) {
   final rods = problem.requiredRods.clamp(kMinSorobanRods, kMaxSorobanRods);
   final hasNonAddSub =
       problem.verticalTerms.any((t) => t.operatorSymbol != null);
@@ -26,21 +29,25 @@ List<SorobanStep> buildProblemWalkthroughSteps(SorobanProblem problem) {
     return [
       SorobanStep(
         rodIndex: -1,
-        description: 'المعداد مصفّر للبدء: ${problem.displayExpression}',
+        description: isArabic
+            ? 'نبدأ بمعداد مصفّر لحل المسألة: ${problem.displayExpression}'
+            : 'Start with a cleared abacus for: ${problem.displayExpression}',
         technique: ComplementTechnique.initial,
         resultBoard: startBoard,
       ),
       SorobanStep(
         rodIndex: -1,
-        description:
-            'تمثيل العدد الأول: ${SorobanBoard.formatBigInt(problem.left)}',
+        description: isArabic
+            ? 'الخطوة 1: مثّل العدد الأول (${SorobanBoard.formatBigInt(problem.left)}) على المعداد.'
+            : 'Step 1: Set the first number (${SorobanBoard.formatBigInt(problem.left)}) on the abacus.',
         technique: ComplementTechnique.direct,
         resultBoard: dividendOrLeft,
       ),
       SorobanStep(
         rodIndex: rods - 1,
-        description:
-            'تطبيق العملية ($op ${SorobanBoard.formatBigInt(problem.right)}) → الناتج: ${problem.formattedAnswer}',
+        description: isArabic
+            ? 'الخطوة 2: نفّذ العملية ($op ${SorobanBoard.formatBigInt(problem.right)}) على المعداد لنصل إلى الناتج الصحيح: ${problem.formattedAnswer}'
+            : 'Step 2: Apply ($op ${SorobanBoard.formatBigInt(problem.right)}) to reach the exact answer: ${problem.formattedAnswer}',
         technique: ComplementTechnique.direct,
         resultBoard: finalBoard,
       ),
@@ -52,7 +59,9 @@ List<SorobanStep> buildProblemWalkthroughSteps(SorobanProblem problem) {
   steps.add(
     SorobanStep(
       rodIndex: -1,
-      description: 'ابدأ بمعداد مصفّر (0)',
+      description: isArabic
+          ? 'ابدأ بمعداد مصفّر (0) لحل المسألة خطوة بخطوة.'
+          : 'Start with a cleared abacus (0) to solve step by step.',
       technique: ComplementTechnique.initial,
       resultBoard: SorobanBoard.empty(rodCount: rods),
     ),
@@ -65,7 +74,9 @@ List<SorobanStep> buildProblemWalkthroughSteps(SorobanProblem problem) {
       steps.add(
         SorobanStep(
           rodIndex: rods - 1,
-          description: 'ضع الرقم الأول: ${SorobanBoard.formatBigInt(term.value)}',
+          description: isArabic
+              ? 'السطر 1: ضع الرقم الأول (${SorobanBoard.formatBigInt(term.value)}) على المعداد.'
+              : 'Row 1: Set the first number (${SorobanBoard.formatBigInt(term.value)}) on the abacus.',
           technique: ComplementTechnique.direct,
           resultBoard: SorobanBoard.fromValue(running, rodCount: rods),
         ),
@@ -78,15 +89,28 @@ List<SorobanStep> buildProblemWalkthroughSteps(SorobanProblem problem) {
             running,
             term.value,
             rodCount: rods,
+            isArabic: isArabic,
           )
         : SorobanCalculator.explainAddition(
             running,
             term.value,
             rodCount: rods,
+            isArabic: isArabic,
           );
-    // Skip duplicate initial step for each term.
     if (termSteps.length > 1) {
-      steps.addAll(termSteps.skip(1));
+      final header = isArabic
+          ? 'السطر ${i + 1} (${term.isSubtract ? "−" : "+"}${SorobanBoard.formatBigInt(term.value)}): '
+          : 'Row ${i + 1} (${term.isSubtract ? "−" : "+"}${SorobanBoard.formatBigInt(term.value)}): ';
+      for (final s in termSteps.skip(1)) {
+        steps.add(
+          SorobanStep(
+            rodIndex: s.rodIndex,
+            description: '$header${s.description}',
+            technique: s.technique,
+            resultBoard: s.resultBoard,
+          ),
+        );
+      }
     }
     running = term.isSubtract ? running - term.value : running + term.value;
   }
@@ -94,8 +118,9 @@ List<SorobanStep> buildProblemWalkthroughSteps(SorobanProblem problem) {
   return steps;
 }
 
-/// Interactive step-by-step Soroban solution player with smooth bead gliding,
-/// Play/Pause, Prev/Next, Slow mode, and a prominent Skip button.
+/// Interactive step-by-step Soroban solution player with detailed localized
+/// Arabic/English bead instructions, smooth gliding, Play/Pause, Prev/Next,
+/// Slow mode, and a clean Next button.
 class SorobanWalkthroughView extends StatefulWidget {
   const SorobanWalkthroughView({
     super.key,
@@ -119,17 +144,20 @@ class SorobanWalkthroughView extends StatefulWidget {
 }
 
 class _SorobanWalkthroughViewState extends State<SorobanWalkthroughView> {
-  late final List<SorobanStep> _steps;
+  List<SorobanStep>? _steps;
   int _index = 0;
   bool _playing = true;
   bool _slow = false;
   Timer? _timer;
 
   @override
-  void initState() {
-    super.initState();
-    _steps = buildProblemWalkthroughSteps(widget.problem);
-    _scheduleNext();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_steps == null) {
+      final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+      _steps = buildProblemWalkthroughSteps(widget.problem, isArabic: isArabic);
+      _scheduleNext();
+    }
   }
 
   @override
@@ -140,10 +168,11 @@ class _SorobanWalkthroughViewState extends State<SorobanWalkthroughView> {
 
   void _scheduleNext() {
     _timer?.cancel();
-    if (!_playing || _index >= _steps.length - 1) return;
-    _timer = Timer(Duration(milliseconds: _slow ? 2200 : 1400), () {
+    final steps = _steps;
+    if (steps == null || !_playing || _index >= steps.length - 1) return;
+    _timer = Timer(Duration(milliseconds: _slow ? 2600 : 1700), () {
       if (!mounted || !_playing) return;
-      if (_index < _steps.length - 1) {
+      if (_index < steps.length - 1) {
         setState(() => _index++);
         _scheduleNext();
       } else {
@@ -153,8 +182,9 @@ class _SorobanWalkthroughViewState extends State<SorobanWalkthroughView> {
   }
 
   void _togglePlay() {
+    final steps = _steps!;
     setState(() {
-      if (!_playing && _index >= _steps.length - 1) {
+      if (!_playing && _index >= steps.length - 1) {
         _index = 0;
       }
       _playing = !_playing;
@@ -163,10 +193,11 @@ class _SorobanWalkthroughViewState extends State<SorobanWalkthroughView> {
   }
 
   void _stepBy(int delta) {
+    final steps = _steps!;
     _timer?.cancel();
     setState(() {
       _playing = false;
-      _index = (_index + delta).clamp(0, _steps.length - 1);
+      _index = (_index + delta).clamp(0, steps.length - 1);
     });
   }
 
@@ -178,17 +209,18 @@ class _SorobanWalkthroughViewState extends State<SorobanWalkthroughView> {
     final cs = Theme.of(context).colorScheme;
     final fg = widget.foregroundColor ?? cs.onSurface;
     final accent = widget.accentColor ?? theme.primary;
-    final step = _steps[_index];
+    final steps = _steps!;
+    final step = steps[_index];
     final highlight =
         step.rodIndex >= 0 ? {step.rodIndex} : const <int>{};
 
     return Column(
       key: const Key('soroban_walkthrough_view'),
       children: [
-        // Step narration pill
+        // Detailed localized step narration card
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
             color: accent.withValues(alpha: 0.14),
             borderRadius: BorderRadius.circular(14),
@@ -203,17 +235,18 @@ class _SorobanWalkthroughViewState extends State<SorobanWalkthroughView> {
                     color: fg,
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
+                    height: 1.35,
                   ),
-                  maxLines: 2,
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Text(
-                '${_index + 1}/${_steps.length}',
+                '${_index + 1}/${steps.length}',
                 style: TextStyle(
                   color: accent,
-                  fontSize: 12,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w800,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -222,7 +255,6 @@ class _SorobanWalkthroughViewState extends State<SorobanWalkthroughView> {
           ),
         ),
         const SizedBox(height: 6),
-        // Animated Soroban board
         Expanded(
           child: Center(
             child: SorobanWidget(
@@ -234,15 +266,14 @@ class _SorobanWalkthroughViewState extends State<SorobanWalkthroughView> {
               decimalPlaces: widget.problem.decimalPlaces,
               highlightRods: highlight,
               interactive: false,
-              maxHeight: (MediaQuery.sizeOf(context).height * 0.60)
-                  .clamp(220.0, 480.0),
+              maxHeight: (MediaQuery.sizeOf(context).height * 0.62)
+                  .clamp(220.0, 520.0),
               beadAnimationDuration: Duration(milliseconds: _slow ? 1100 : 650),
               beadAnimationCurve: Curves.easeInOutCubic,
             ),
           ),
         ),
         const SizedBox(height: 6),
-        // Controls + prominent Skip button
         Wrap(
           spacing: 6,
           runSpacing: 6,
@@ -265,7 +296,7 @@ class _SorobanWalkthroughViewState extends State<SorobanWalkthroughView> {
             ),
             IconButton.filledTonal(
               visualDensity: VisualDensity.compact,
-              onPressed: _index < _steps.length - 1 ? () => _stepBy(1) : null,
+              onPressed: _index < steps.length - 1 ? () => _stepBy(1) : null,
               icon: const Icon(LucideIcons.chevronRight, size: 18),
             ),
             FilterChip(
@@ -277,16 +308,16 @@ class _SorobanWalkthroughViewState extends State<SorobanWalkthroughView> {
                 if (_playing) _scheduleNext();
               },
             ),
-            FilledButton.icon(
+            FilledButton(
               key: const Key('walkthrough_skip_button'),
               style: FilledButton.styleFrom(
                 backgroundColor: accent,
-                foregroundColor:
-                    accent.computeLuminance() > 0.5 ? const Color(0xFF12161C) : Colors.white,
+                foregroundColor: accent.computeLuminance() > 0.5
+                    ? const Color(0xFF12161C)
+                    : Colors.white,
               ),
               onPressed: widget.onSkip,
-              icon: const Icon(LucideIcons.arrowRight, size: 16),
-              label: Text(
+              child: Text(
                 widget.skipLabel ?? l10n.walkthroughSkipNext,
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),

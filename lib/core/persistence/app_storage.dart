@@ -22,16 +22,17 @@ AppThemeMode appThemeModeFromName(String? name) =>
       orElse: () => AppThemeMode.light,
     );
 
-/// Curated global Material 3 accent colors independent from Abacus themes.
+/// Curated global Material 3 accent colors led by the official Abacus Mind
+/// logo palette (midnight navy, accent teal, warm gold).
 const List<int> kGlobalAppAccentSwatches = [
-  0xFF3F51B5, // Indigo
-  0xFF00796B, // Teal
+  0xFF141A28, // Brand Midnight Navy
+  0xFF1D8A77, // Brand Teal
+  0xFFB87D14, // Brand Warm Gold
+  0xFF1F3A5F, // Steel Navy
+  0xFF334155, // Slate
   0xFF2E7D32, // Emerald
-  0xFF1565C0, // Cobalt
-  0xFF6A1B9A, // Plum
   0xFFC85A32, // Terracotta
-  0xFFD97706, // Amber
-  0xFF455A64, // Slate
+  0xFF6A1B9A, // Plum
 ];
 
 /// User-configurable preferences persisted locally on device.
@@ -43,15 +44,15 @@ class AppSettings {
     this.flashVolume = 0.85,
     this.hapticIntensity = 0.70,
     this.appThemeMode = AppThemeMode.light,
-    this.appAccentColorValue = 0xFF3F51B5,
+    this.appAccentColorValue = 0xFF141A28,
     this.showNumericReadout = true,
     this.showPlaceValues = true,
     this.rodCount = kDefaultSorobanRods,
     this.themeId = 'wood_unshu_tsuge',
     this.localeCode = 'en',
     this.questionSide = QuestionSide.left,
-    this.rowHighlightEnabled = false,
-    this.confirmAnswerWithButton = true,
+    this.rowHighlightEnabled = true,
+    this.confirmAnswerWithButton = false,
     this.beadShape = BeadShape.biconical,
     this.uiTextScale = 1.0,
     this.activeStickerId,
@@ -215,7 +216,9 @@ class AppSettings {
           ((json['hapticIntensity'] as num?)?.toDouble() ?? 0.70).clamp(0.2, 1.0),
       appThemeMode: appThemeModeFromName(json['appThemeMode'] as String?),
       appAccentColorValue:
-          (json['appAccentColorValue'] as num?)?.toInt() ?? 0xFF3F51B5,
+          (json['appAccentColorValue'] as num?)?.toInt() == 0xFF3F51B5
+              ? 0xFF141A28
+              : ((json['appAccentColorValue'] as num?)?.toInt() ?? 0xFF141A28),
       showNumericReadout: (json['showNumericReadout'] as bool?) ?? true,
       showPlaceValues: (json['showPlaceValues'] as bool?) ?? true,
       rodCount: clampedRods,
@@ -224,9 +227,9 @@ class AppSettings {
       questionSide: rawSide == null
           ? QuestionSide.left
           : questionSideFromName(rawSide),
-      rowHighlightEnabled: (json['rowHighlightEnabled'] as bool?) ?? false,
+      rowHighlightEnabled: (json['rowHighlightEnabled'] as bool?) ?? true,
       confirmAnswerWithButton:
-          (json['confirmAnswerWithButton'] as bool?) ?? true,
+          (json['confirmAnswerWithButton'] as bool?) ?? false,
       beadShape: beadShapeFromName(json['beadShape'] as String?),
       uiTextScale: rawScale.clamp(0.85, 1.35),
       activeStickerId: rawStickerId,

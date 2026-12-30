@@ -356,6 +356,22 @@ class SorobanCalculator {
     }
   }
 
+  static String _arabicPlaceName(int rodIndex, int rodCount) {
+    final pos = rodCount - 1 - rodIndex;
+    return switch (pos) {
+      0 => 'الآحاد',
+      1 => 'العشرات',
+      2 => 'المئات',
+      3 => 'الألوف',
+      4 => 'عشرات الألوف',
+      5 => 'مئات الألوف',
+      6 => 'الملايين',
+      7 => 'عشرات الملايين',
+      8 => 'مئات الملايين',
+      _ => 'العمود ${pos + 1}',
+    };
+  }
+
   /// Explains `a + b` left-to-right (traditional soroban direction).
   ///
   /// Returns an ordered list starting with the initial board representing [a]
@@ -364,6 +380,7 @@ class SorobanCalculator {
     BigInt a,
     BigInt b, {
     int rodCount = kDefaultSorobanRods,
+    bool isArabic = false,
   }) {
     final maxVal = SorobanBoard.maxValueForRods(rodCount);
     if (a < BigInt.zero || b < BigInt.zero) {
@@ -379,7 +396,9 @@ class SorobanCalculator {
     final steps = <SorobanStep>[
       SorobanStep(
         rodIndex: -1,
-        description: 'Set starting value ${SorobanBoard.formatBigInt(a)}.',
+        description: isArabic
+            ? 'نبدأ بتمثيل الرقم ${SorobanBoard.formatBigInt(a)} على المعداد.'
+            : 'Set starting value ${SorobanBoard.formatBigInt(a)}.',
         technique: ComplementTechnique.initial,
         resultBoard: current,
       ),
@@ -396,7 +415,7 @@ class SorobanCalculator {
       final h = rod.heavenActive;
       final e = rod.earthActiveCount;
       final d = rod.digitValue;
-      final place = current.placeLabel(i);
+      final place = isArabic ? _arabicPlaceName(i, rodCount) : current.placeLabel(i);
       final delta = BigInt.from(addDigit) * ten.pow(rodCount - 1 - i);
 
       ComplementTechnique technique;
@@ -404,31 +423,43 @@ class SorobanCalculator {
 
       if (addDigit < 5 && e + addDigit <= 4) {
         technique = ComplementTechnique.direct;
-        description =
-            '[$place rod] Add $addDigit directly: push $addDigit earth bead(s) up.';
+        description = isArabic
+            ? '[عمود $place] أضف $addDigit مباشرةً: ارفع $addDigit خرزات أرضية نحو العارضة.'
+            : '[$place rod] Add $addDigit directly: push $addDigit earth bead(s) up.';
       } else if (addDigit >= 5 && !h && e + (addDigit - 5) <= 4) {
         technique = ComplementTechnique.direct;
         final lower = addDigit - 5;
-        description = lower == 0
-            ? '[$place rod] Add 5 directly: push the heaven bead down.'
-            : '[$place rod] Add $addDigit directly: push heaven bead (5) down and $lower earth bead(s) up.';
+        if (isArabic) {
+          description = lower == 0
+              ? '[عمود $place] أضف 5 مباشرةً: أنزل خرزة السماء (5) نحو العارضة.'
+              : '[عمود $place] أضف $addDigit مباشرةً: أنزل خرزة السماء (5) نحو العارضة وارفع $lower خرزات أرضية.';
+        } else {
+          description = lower == 0
+              ? '[$place rod] Add 5 directly: push the heaven bead down.'
+              : '[$place rod] Add $addDigit directly: push heaven bead (5) down and $lower earth bead(s) up.';
+        }
       } else if (d + addDigit < 10) {
         technique = ComplementTechnique.fiveComplement;
         final sub = 5 - addDigit;
-        description =
-            '[$place rod] Add $addDigit via 5-complement (+5 − $sub): push heaven bead down and pull $sub earth bead(s) down.';
+        description = isArabic
+            ? '[عمود $place] أضف $addDigit بقاعدة أصدقاء الخمسة (+5 − $sub): أنزل خرزة السماء (5) نحو العارضة وأبعد $sub خرزات أرضية للأسفل.'
+            : '[$place rod] Add $addDigit via 5-complement (+5 − $sub): push heaven bead down and pull $sub earth bead(s) down.';
       } else {
         final comp = 10 - addDigit;
-        final leftPlace = i > 0 ? current.placeLabel(i - 1) : 'overflow';
+        final leftPlace = i > 0
+            ? (isArabic ? _arabicPlaceName(i - 1, rodCount) : current.placeLabel(i - 1))
+            : (isArabic ? 'العمود التالي' : 'overflow');
         if (h && e < comp && comp < 5) {
           technique = ComplementTechnique.mixedComplement;
           final earthAdd = 5 - comp;
-          description =
-              '[$place rod] Add $addDigit via combined complement (+10 − 5 + $earthAdd): add 1 on $leftPlace rod, clear heaven bead (5), push $earthAdd earth bead(s) up.';
+          description = isArabic
+              ? '[عمود $place] أضف $addDigit بالقاعدة المركّبة (+10 − 5 + $earthAdd): أضف 1 في عمود $leftPlace، وارفع خرزة السماء (5)، وارفع $earthAdd خرزات أرضية نحو العارضة.'
+              : '[$place rod] Add $addDigit via combined complement (+10 − 5 + $earthAdd): add 1 on $leftPlace rod, clear heaven bead (5), push $earthAdd earth bead(s) up.';
         } else {
           technique = ComplementTechnique.tenComplement;
-          description =
-              '[$place rod] Add $addDigit via 10-complement (+10 − $comp): add 1 on $leftPlace rod and subtract $comp on $place rod.';
+          description = isArabic
+              ? '[عمود $place] أضف $addDigit بقاعدة أصدقاء العشرة (+10 − $comp): أضف 1 في عمود $leftPlace واطرح $comp من عمود $place.'
+              : '[$place rod] Add $addDigit via 10-complement (+10 − $comp): add 1 on $leftPlace rod and subtract $comp on $place rod.';
         }
       }
 
@@ -436,6 +467,10 @@ class SorobanCalculator {
         current.value + delta,
         rodCount: rodCount,
       );
+      if (isArabic) {
+        description =
+            '$description (المجموع الآن: ${SorobanBoard.formatBigInt(current.value)})';
+      }
       steps.add(
         SorobanStep(
           rodIndex: i,
@@ -457,6 +492,7 @@ class SorobanCalculator {
     BigInt a,
     BigInt b, {
     int rodCount = kDefaultSorobanRods,
+    bool isArabic = false,
   }) {
     final maxVal = SorobanBoard.maxValueForRods(rodCount);
     if (a < BigInt.zero || b < BigInt.zero) {
@@ -475,7 +511,9 @@ class SorobanCalculator {
     final steps = <SorobanStep>[
       SorobanStep(
         rodIndex: -1,
-        description: 'Set starting value ${SorobanBoard.formatBigInt(a)}.',
+        description: isArabic
+            ? 'نبدأ بتمثيل الرقم ${SorobanBoard.formatBigInt(a)} على المعداد.'
+            : 'Set starting value ${SorobanBoard.formatBigInt(a)}.',
         technique: ComplementTechnique.initial,
         resultBoard: current,
       ),
@@ -492,7 +530,7 @@ class SorobanCalculator {
       final h = rod.heavenActive;
       final e = rod.earthActiveCount;
       final d = rod.digitValue;
-      final place = current.placeLabel(i);
+      final place = isArabic ? _arabicPlaceName(i, rodCount) : current.placeLabel(i);
       final delta = BigInt.from(subDigit) * ten.pow(rodCount - 1 - i);
 
       ComplementTechnique technique;
@@ -500,31 +538,43 @@ class SorobanCalculator {
 
       if (subDigit < 5 && e >= subDigit) {
         technique = ComplementTechnique.direct;
-        description =
-            '[$place rod] Subtract $subDigit directly: pull $subDigit earth bead(s) down.';
+        description = isArabic
+            ? '[عمود $place] اطرح $subDigit مباشرةً: أبعد $subDigit خرزات أرضية عن العارضة للأسفل.'
+            : '[$place rod] Subtract $subDigit directly: pull $subDigit earth bead(s) down.';
       } else if (subDigit >= 5 && h && e >= (subDigit - 5)) {
         technique = ComplementTechnique.direct;
         final lower = subDigit - 5;
-        description = lower == 0
-            ? '[$place rod] Subtract 5 directly: push heaven bead up.'
-            : '[$place rod] Subtract $subDigit directly: push heaven bead (5) up and pull $lower earth bead(s) down.';
+        if (isArabic) {
+          description = lower == 0
+              ? '[عمود $place] اطرح 5 مباشرةً: ارفع خرزة السماء (5) بعيداً عن العارضة.'
+              : '[عمود $place] اطرح $subDigit مباشرةً: ارفع خرزة السماء (5) وأبعد $lower خرزات أرضية للأسفل.';
+        } else {
+          description = lower == 0
+              ? '[$place rod] Subtract 5 directly: push heaven bead up.'
+              : '[$place rod] Subtract $subDigit directly: push heaven bead (5) up and pull $lower earth bead(s) down.';
+        }
       } else if (d >= subDigit) {
         technique = ComplementTechnique.fiveComplement;
         final add = 5 - subDigit;
-        description =
-            '[$place rod] Subtract $subDigit via 5-complement (−5 + $add): push heaven bead up and push $add earth bead(s) up.';
+        description = isArabic
+            ? '[عمود $place] اطرح $subDigit بقاعدة أصدقاء الخمسة (−5 + $add): ارفع خرزة السماء (5) وارفع $add خرزات أرضية نحو العارضة.'
+            : '[$place rod] Subtract $subDigit via 5-complement (−5 + $add): push heaven bead up and push $add earth bead(s) up.';
       } else {
         final comp = 10 - subDigit;
-        final leftPlace = i > 0 ? current.placeLabel(i - 1) : 'borrow';
+        final leftPlace = i > 0
+            ? (isArabic ? _arabicPlaceName(i - 1, rodCount) : current.placeLabel(i - 1))
+            : (isArabic ? 'استلاف' : 'borrow');
         if (!h && e + comp >= 5 && comp < 5) {
           technique = ComplementTechnique.mixedComplement;
           final earthSub = 5 - comp;
-          description =
-              '[$place rod] Subtract $subDigit via combined borrow (−10 + 5 − $earthSub): borrow 1 from $leftPlace rod, bring heaven bead down, pull $earthSub earth bead(s) down.';
+          description = isArabic
+              ? '[عمود $place] اطرح $subDigit بالاستلاف المركّب (−10 + 5 − $earthSub): استلف 1 من عمود $leftPlace، وأنزل خرزة السماء (5)، وأبعد $earthSub خرزات أرضية.'
+              : '[$place rod] Subtract $subDigit via combined borrow (−10 + 5 − $earthSub): borrow 1 from $leftPlace rod, bring heaven bead down, pull $earthSub earth bead(s) down.';
         } else {
           technique = ComplementTechnique.tenComplement;
-          description =
-              '[$place rod] Subtract $subDigit via 10-complement borrow (−10 + $comp): borrow 1 from $leftPlace rod and add $comp on $place rod.';
+          description = isArabic
+              ? '[عمود $place] اطرح $subDigit بقاعدة أصدقاء العشرة (−10 + $comp): استلف 1 من عمود $leftPlace وأضف $comp في عمود $place.'
+              : '[$place rod] Subtract $subDigit via 10-complement borrow (−10 + $comp): borrow 1 from $leftPlace rod and add $comp on $place rod.';
         }
       }
 
@@ -532,6 +582,10 @@ class SorobanCalculator {
         current.value - delta,
         rodCount: rodCount,
       );
+      if (isArabic) {
+        description =
+            '$description (المجموع الآن: ${SorobanBoard.formatBigInt(current.value)})';
+      }
       steps.add(
         SorobanStep(
           rodIndex: i,

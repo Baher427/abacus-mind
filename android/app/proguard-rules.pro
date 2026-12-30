@@ -12,10 +12,16 @@
 
 # Firebase Core & Messaging (safe reflection & background isolate entrypoints)
 -keep class com.google.firebase.** { *; }
+-keep class com.google.firebase.messaging.** { *; }
+-keep class io.flutter.plugins.firebase.** { *; }
 -keep class com.google.android.gms.** { *; }
 -dontwarn com.google.firebase.**
 -dontwarn com.google.android.gms.**
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions
+
+# Printing / PDF plugin (safe native PrintManager & FileProvider reflection)
+-keep class net.nfet.flutter.printing.** { *; }
+-dontwarn net.nfet.flutter.printing.**
 
 # Play Core / deferred components optional warnings from Flutter
 -dontwarn com.google.android.play.core.**

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/engine/soroban_curriculum_v10.dart';
+import '../../core/theme/brand_palette.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/app_scope.dart';
 import '../../shared/widgets/responsive.dart';
@@ -166,7 +167,10 @@ class _ChapterCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
           decoration: BoxDecoration(
             color: allDone
-                ? const Color(0xFF2E7D32).withValues(alpha: 0.14)
+                ? (Theme.of(context).brightness == Brightness.dark
+                        ? kBrandTeal
+                        : kBrandTealDeep)
+                    .withValues(alpha: 0.14)
                 : cs.primaryContainer.withValues(alpha: 0.65),
             borderRadius: BorderRadius.circular(999),
           ),
@@ -176,7 +180,9 @@ class _ChapterCard extends StatelessWidget {
               fontSize: 11.5,
               fontWeight: FontWeight.w800,
               color: allDone
-                  ? const Color(0xFF2E7D32)
+                  ? (Theme.of(context).brightness == Brightness.dark
+                      ? kBrandTeal
+                      : kBrandTealDeep)
                   : cs.onPrimaryContainer,
             ),
           ),
@@ -203,7 +209,9 @@ class _ChapterCard extends StatelessWidget {
                             : LucideIcons.lock),
                     size: 19,
                     color: isDone
-                        ? const Color(0xFF2E7D32)
+                        ? (Theme.of(context).brightness == Brightness.dark
+                            ? kBrandTeal
+                            : kBrandTealDeep)
                         : (unlocked
                             ? cs.primary
                             : cs.onSurfaceVariant.withValues(alpha: 0.45)),

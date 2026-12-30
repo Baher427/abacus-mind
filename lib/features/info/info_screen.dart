@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/theme/brand_palette.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/responsive.dart';
 import '../../shared/widgets/soroban_logo.dart';
@@ -23,10 +24,10 @@ class InfoScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFF161E26),
+                color: kBrandNavy,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: const Color(0x55E5B869),
+                  color: kBrandGold.withValues(alpha: 0.35),
                 ),
               ),
               child: Row(
@@ -40,7 +41,7 @@ class InfoScreen extends StatelessWidget {
                         Text(
                           l10n.appTitle,
                           style: const TextStyle(
-                            color: Color(0xFFF6E7C8),
+                            color: kBrandCream,
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
                           ),
@@ -61,16 +62,16 @@ class InfoScreen extends StatelessWidget {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0x224ECDC4),
+                            color: kBrandTeal.withValues(alpha: 0.16),
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(
-                              color: const Color(0x664ECDC4),
+                              color: kBrandTeal.withValues(alpha: 0.48),
                             ),
                           ),
                           child: const Text(
-                            'v1.0.1',
+                            'v1.0.2',
                             style: TextStyle(
-                              color: Color(0xFF4ECDC4),
+                              color: kBrandTeal,
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                             ),

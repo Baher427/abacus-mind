@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/engine/soroban_rule_engine.dart';
 import '../../l10n/app_localizations.dart';
 import 'l10n_helpers.dart';
+import 'unified_controls.dart';
 
 /// Shared rule & digit selector built with clean M3 dropdowns:
 /// - **Digits Dropdown** (`Ones 1` → `Millions 7`) + Fixed/Mixed toggle
@@ -31,21 +33,16 @@ class RuleConfigSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Digits Dropdown (1..7 Millions) + Fixed vs Mixed toggle
-        DropdownButtonFormField<int>(
-          key: const Key('rule_digits_dropdown'),
-          initialValue: config.digits.clamp(1, 7),
-          isExpanded: true,
-          decoration: InputDecoration(
-            labelText: l10n.digitsLabel,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          ),
+        UnifiedDropdownField<int>(
+          fieldKey: const Key('rule_digits_dropdown'),
+          value: config.digits.clamp(1, 7),
+          label: l10n.digitsLabel,
+          prefixIcon: LucideIcons.hash,
           items: List.generate(7, (idx) {
             final d = idx + 1;
-            return DropdownMenuItem(
-              value: d,
-              child: Text(localizedPlaceDigitsLabel(l10n, d)),
+            return UnifiedDropdownField.textItem(
+              d,
+              localizedPlaceDigitsLabel(l10n, d),
             );
           }),
           onChanged: (v) {
@@ -53,10 +50,8 @@ class RuleConfigSection extends StatelessWidget {
           },
         ),
         const SizedBox(height: 10),
-        SegmentedButton<bool>(
-          style: SegmentedButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-          ),
+        UnifiedSegmentedControl<bool>(
+          compact: true,
           segments: [
             ButtonSegment(
               value: false,
@@ -81,10 +76,8 @@ class RuleConfigSection extends StatelessWidget {
         ),
         if (showOperationsToggle) ...[
           const SizedBox(height: 10),
-          SegmentedButton<bool>(
-            style: SegmentedButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-            ),
+          UnifiedSegmentedControl<bool>(
+            compact: true,
             segments: [
               ButtonSegment(
                 value: false,
@@ -110,21 +103,16 @@ class RuleConfigSection extends StatelessWidget {
         ],
         const SizedBox(height: 14),
         // Calculation Rule Dropdown
-        DropdownButtonFormField<SorobanRuleMode>(
-          key: const Key('rule_mode_dropdown'),
-          initialValue: config.ruleMode,
-          isExpanded: true,
-          decoration: InputDecoration(
-            labelText: l10n.ruleModeLabel,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          ),
+        UnifiedDropdownField<SorobanRuleMode>(
+          fieldKey: const Key('rule_mode_dropdown'),
+          value: config.ruleMode,
+          label: l10n.ruleModeLabel,
+          prefixIcon: LucideIcons.sparkles,
           items: SorobanRuleMode.values
               .map(
-                (m) => DropdownMenuItem(
-                  value: m,
-                  child: Text(localizedRuleModeName(l10n, m)),
+                (m) => UnifiedDropdownField.textItem(
+                  m,
+                  localizedRuleModeName(l10n, m),
                 ),
               )
               .toList(),

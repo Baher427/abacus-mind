@@ -35,6 +35,11 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
 
+        // Ship pure ARM32 + ARM64 only (excludes x86 / x86_64 emulator stubs).
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        }
+
         // Uppercase SHA-256 fingerprint (no colons) of the official release certificate.
         buildConfigField(
             "String",

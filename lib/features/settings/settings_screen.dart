@@ -7,6 +7,7 @@ import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/app_scope.dart';
 import '../../shared/widgets/l10n_helpers.dart';
 import '../../shared/widgets/responsive.dart';
+import '../../shared/widgets/unified_controls.dart';
 import '../info/info_screen.dart';
 import '../themes/themes_screen.dart';
 
@@ -50,26 +51,11 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  Widget _sectionHeader(BuildContext context, String title) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w800,
-          color: cs.primary,
-          letterSpacing: 0.2,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final controller = AppScope.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final rm = ResponsiveMetrics.of(context);
     final s = controller.settings;
     final theme = controller.activeTheme;
     final cs = Theme.of(context).colorScheme;
@@ -81,17 +67,30 @@ class SettingsScreen extends StatelessWidget {
       ),
       body: AdaptivePageContainer(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+          padding: EdgeInsets.fromLTRB(
+            rm.horizontalPadding,
+            4,
+            rm.horizontalPadding,
+            28,
+          ),
           children: [
             // Section 1: Global Appearance (independent from Language & Abacus theme)
-            _sectionHeader(context, l10n.settingsSectionAppearance),
-            Card(
+            UnifiedSectionHeader(
+              icon: LucideIcons.palette,
+              title: l10n.settingsSectionAppearance,
+            ),
+            UnifiedSettingsCard(
               key: const Key('settings_appearance_card'),
-              margin: EdgeInsets.zero,
+              raw: true,
               child: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                    padding: EdgeInsets.fromLTRB(
+                      rm.cardPadding,
+                      12,
+                      rm.cardPadding,
+                      10,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -103,8 +102,9 @@ class SettingsScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        SegmentedButton<AppThemeMode>(
-                          key: const Key('settings_theme_mode_selector'),
+                        UnifiedSegmentedControl<AppThemeMode>(
+                          controlKey:
+                              const Key('settings_theme_mode_selector'),
                           segments: [
                             ButtonSegment(
                               value: AppThemeMode.light,
@@ -174,37 +174,23 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   const Divider(height: 1),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                    child: DropdownButtonFormField<double>(
-                      key: const Key('settings_font_dropdown'),
-                      initialValue: _nearestScale(s.uiTextScale),
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(LucideIcons.type, size: 19),
-                        labelText: l10n.uiFontSizeTitle,
-                        helperText: l10n.uiFontSizeSubtitle,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                      ),
+                    padding: EdgeInsets.fromLTRB(
+                      rm.cardPadding,
+                      12,
+                      rm.cardPadding,
+                      12,
+                    ),
+                    child: UnifiedDropdownField<double>(
+                      fieldKey: const Key('settings_font_dropdown'),
+                      value: _nearestScale(s.uiTextScale),
+                      label: l10n.uiFontSizeTitle,
+                      helperText: l10n.uiFontSizeSubtitle,
+                      prefixIcon: LucideIcons.type,
                       items: [
-                        DropdownMenuItem(value: 0.9, child: Text(l10n.fontSmall)),
-                        DropdownMenuItem(
-                          value: 1.0,
-                          child: Text(l10n.fontNormal),
-                        ),
-                        DropdownMenuItem(
-                          value: 1.12,
-                          child: Text(l10n.fontLarge),
-                        ),
-                        DropdownMenuItem(
-                          value: 1.24,
-                          child: Text(l10n.fontXLarge),
-                        ),
+                        UnifiedDropdownField.textItem(0.9, l10n.fontSmall),
+                        UnifiedDropdownField.textItem(1.0, l10n.fontNormal),
+                        UnifiedDropdownField.textItem(1.12, l10n.fontLarge),
+                        UnifiedDropdownField.textItem(1.24, l10n.fontXLarge),
                       ],
                       onChanged: (v) {
                         if (v != null) controller.setUiTextScale(v);
@@ -214,7 +200,7 @@ class SettingsScreen extends StatelessWidget {
                   const Divider(height: 1),
                   ListTile(
                     key: const Key('settings_themes_row'),
-                    leading: Icon(LucideIcons.palette, color: theme.primary),
+                    leading: Icon(LucideIcons.palette, color: cs.primary),
                     title: Text(
                       l10n.themes,
                       style: const TextStyle(fontWeight: FontWeight.w700),
@@ -232,71 +218,58 @@ class SettingsScreen extends StatelessWidget {
             ),
 
             // Section 2: Language (dedicated & completely separate from Appearance)
-            _sectionHeader(context, l10n.settingsSectionLanguage),
-            Card(
+            UnifiedSectionHeader(
+              icon: LucideIcons.languages,
+              title: l10n.settingsSectionLanguage,
+            ),
+            UnifiedSettingsCard(
               key: const Key('settings_language_card'),
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: DropdownButtonFormField<String>(
-                  key: const Key('settings_language_dropdown'),
-                  initialValue: s.localeCode,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(LucideIcons.languages, size: 19),
-                    labelText: l10n.language,
-                    helperText: l10n.languageSeparateNote,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                  ),
-                  items: const ['ar', 'en', 'fr', 'de']
-                      .map(
-                        (code) => DropdownMenuItem(
-                          value: code,
-                          child: Text(languageDisplayName(code)),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) controller.setLocale(v);
-                  },
-                ),
+              child: UnifiedDropdownField<String>(
+                fieldKey: const Key('settings_language_dropdown'),
+                value: s.localeCode,
+                label: l10n.language,
+                helperText: l10n.languageSeparateNote,
+                prefixIcon: LucideIcons.languages,
+                items: const ['ar', 'en', 'fr', 'de']
+                    .map(
+                      (code) => UnifiedDropdownField.textItem(
+                        code,
+                        languageDisplayName(code),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) controller.setLocale(v);
+                },
               ),
             ),
 
             // Section 3: Practice & Soroban
-            _sectionHeader(context, l10n.settingsSectionPractice),
-            Card(
-              margin: EdgeInsets.zero,
+            UnifiedSectionHeader(
+              icon: LucideIcons.grid3x3,
+              title: l10n.settingsSectionPractice,
+            ),
+            UnifiedSettingsCard(
+              raw: true,
               child: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                    child: DropdownButtonFormField<BeadShape>(
-                      key: const Key('settings_bead_shape_dropdown'),
-                      initialValue: s.beadShape,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(LucideIcons.circleDot, size: 19),
-                        labelText: l10n.beadShape,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                      ),
+                    padding: EdgeInsets.fromLTRB(
+                      rm.cardPadding,
+                      12,
+                      rm.cardPadding,
+                      12,
+                    ),
+                    child: UnifiedDropdownField<BeadShape>(
+                      fieldKey: const Key('settings_bead_shape_dropdown'),
+                      value: s.beadShape,
+                      label: l10n.beadShape,
+                      prefixIcon: LucideIcons.circleDot,
                       items: BeadShape.values
                           .map(
-                            (shape) => DropdownMenuItem(
-                              value: shape,
-                              child: Text(localizedBeadShapeName(l10n, shape)),
+                            (shape) => UnifiedDropdownField.textItem(
+                              shape,
+                              localizedBeadShapeName(l10n, shape),
                             ),
                           )
                           .toList(),
@@ -307,7 +280,12 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   const Divider(height: 1),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    padding: EdgeInsets.fromLTRB(
+                      rm.cardPadding,
+                      12,
+                      rm.cardPadding,
+                      12,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -319,7 +297,7 @@ class SettingsScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        SegmentedButton<QuestionSide>(
+                        UnifiedSegmentedControl<QuestionSide>(
                           segments: [
                             ButtonSegment(
                               value: QuestionSide.left,
@@ -376,7 +354,12 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   const Divider(height: 1),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    padding: EdgeInsets.fromLTRB(
+                      rm.cardPadding,
+                      12,
+                      rm.cardPadding,
+                      12,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -396,7 +379,7 @@ class SettingsScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        SegmentedButton<int>(
+                        UnifiedSegmentedControl<int>(
                           segments: const [
                             ButtonSegment(value: 7, label: Text('7')),
                             ButtonSegment(value: 9, label: Text('9')),
@@ -419,9 +402,12 @@ class SettingsScreen extends StatelessWidget {
             ),
 
             // Section 4: Audio & Haptics (independent volumes & native intensity)
-            _sectionHeader(context, l10n.settingsSectionAudio),
-            Card(
-              margin: EdgeInsets.zero,
+            UnifiedSectionHeader(
+              icon: LucideIcons.volume2,
+              title: l10n.settingsSectionAudio,
+            ),
+            UnifiedSettingsCard(
+              raw: true,
               child: Column(
                 children: [
                   SwitchListTile(
@@ -434,7 +420,7 @@ class SettingsScreen extends StatelessWidget {
                         controller.updateSettings(s.copyWith(soundEnabled: v)),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 10, 6),
+                    padding: EdgeInsets.fromLTRB(rm.cardPadding, 0, 12, 6),
                     child: Row(
                       children: [
                         Expanded(
@@ -465,7 +451,8 @@ class SettingsScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        IconButton(
+                        const SizedBox(width: 6),
+                        IconButton.filledTonal(
                           key: const Key('settings_preview_bead_sound'),
                           tooltip: l10n.previewAction,
                           onPressed: s.soundEnabled
@@ -477,7 +464,7 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 10, 8),
+                    padding: EdgeInsets.fromLTRB(rm.cardPadding, 0, 12, 8),
                     child: Row(
                       children: [
                         Expanded(
@@ -511,7 +498,8 @@ class SettingsScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        IconButton(
+                        const SizedBox(width: 6),
+                        IconButton.filledTonal(
                           key: const Key('settings_preview_flash_sound'),
                           tooltip: l10n.previewAction,
                           onPressed: s.soundEnabled
@@ -544,7 +532,7 @@ class SettingsScreen extends StatelessWidget {
                         : null,
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 10, 10),
+                    padding: EdgeInsets.fromLTRB(rm.cardPadding, 0, 12, 10),
                     child: Row(
                       children: [
                         Expanded(
@@ -577,7 +565,8 @@ class SettingsScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        IconButton(
+                        const SizedBox(width: 6),
+                        IconButton.filledTonal(
                           key: const Key('settings_preview_haptic'),
                           tooltip: l10n.previewAction,
                           onPressed: s.hapticsEnabled &&
@@ -593,10 +582,13 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
 
-            // Section 4: Guide & Data
-            _sectionHeader(context, l10n.settingsSectionGuide),
-            Card(
-              margin: EdgeInsets.zero,
+            // Section 5: Guide & Data
+            UnifiedSectionHeader(
+              icon: LucideIcons.info,
+              title: l10n.settingsSectionGuide,
+            ),
+            UnifiedSettingsCard(
+              raw: true,
               child: Column(
                 children: [
                   ListTile(

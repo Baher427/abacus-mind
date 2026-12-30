@@ -9,6 +9,7 @@ import '../../shared/widgets/app_scope.dart';
 import '../../shared/widgets/l10n_helpers.dart';
 import '../../shared/widgets/responsive.dart';
 import '../../shared/widgets/soroban_logo.dart';
+import '../../shared/widgets/unified_controls.dart';
 import '../board/soroban_widget.dart';
 import '../themes/abacus_studio_screen.dart';
 
@@ -89,7 +90,9 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
             tooltip: l10n.prev,
           )
         else
-          const AbacusMindLogo(size: 46),
+          AbacusMindLogo(
+            size: ResponsiveMetrics.of(context).isVeryCompact ? 38 : 46,
+          ),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -186,206 +189,199 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
                   onBeadMovedDirection: (towardBeam) => towardBeam
                       ? controller.feedback.playBeadUp()
                       : controller.feedback.playBeadDown(),
-                  maxHeight: rm.isTablet ? 260 : 195,
+                  maxHeight:
+                      rm.isTablet ? 260 : (rm.isShortHeight ? 155 : 195),
                 ),
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: rm.sectionGap),
               // Language quick selector
-              Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.settingsSectionLanguage,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                        ),
+              UnifiedSettingsCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.settingsSectionLanguage,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
                       ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: _locales.map((entry) {
-                          final (code, label) = entry;
-                          return ChoiceChip(
-                            key: Key('onboarding_lang_$code'),
-                            label: Text(label),
-                            selected: settings.localeCode == code,
-                            onSelected: (_) => controller.setLocale(code),
-                          );
-                        }).toList(),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _locales.map((entry) {
+                        final (code, label) = entry;
+                        return ChoiceChip(
+                          key: Key('onboarding_lang_$code'),
+                          label: Text(label),
+                          selected: settings.localeCode == code,
+                          onSelected: (_) => controller.setLocale(code),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.appThemeModeTitle,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        l10n.appThemeModeTitle,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final mode in AppThemeMode.values)
-                            ChoiceChip(
-                              key: Key('onboarding_theme_${mode.name}'),
-                              label: Text(
-                                switch (mode) {
-                                  AppThemeMode.light => l10n.themeModeLight,
-                                  AppThemeMode.dark => l10n.themeModeDark,
-                                  AppThemeMode.system => l10n.themeModeSystem,
-                                },
-                              ),
-                              selected: settings.appThemeMode == mode,
-                              onSelected: (_) =>
-                                  controller.setAppThemeMode(mode),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final mode in AppThemeMode.values)
+                          ChoiceChip(
+                            key: Key('onboarding_theme_${mode.name}'),
+                            label: Text(
+                              switch (mode) {
+                                AppThemeMode.light => l10n.themeModeLight,
+                                AppThemeMode.dark => l10n.themeModeDark,
+                                AppThemeMode.system => l10n.themeModeSystem,
+                              },
                             ),
-                        ],
-                      ),
-                    ],
-                  ),
+                            selected: settings.appThemeMode == mode,
+                            onSelected: (_) =>
+                                controller.setAppThemeMode(mode),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: rm.sectionGap),
               // Bead shape & Abacus themes
-              Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.onboardingChooseAbacus,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
+              UnifiedSettingsCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.onboardingChooseAbacus,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: BeadShape.values.map((shape) {
+                        return ChoiceChip(
+                          key: Key('onboarding_bead_${shape.name}'),
+                          label: Text(localizedBeadShapeName(l10n, shape)),
+                          selected: settings.beadShape == shape,
+                          onSelected: (_) => controller.setBeadShape(shape),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 12),
+                    UnifiedSegmentedControl<MaterialCategory>(
+                      segments: [
+                        ButtonSegment(
+                          value: MaterialCategory.wood,
+                          label: Text(
+                            l10n.sectionWood,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: BeadShape.values.map((shape) {
-                          return ChoiceChip(
-                            key: Key('onboarding_bead_${shape.name}'),
-                            label: Text(localizedBeadShapeName(l10n, shape)),
-                            selected: settings.beadShape == shape,
-                            onSelected: (_) => controller.setBeadShape(shape),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 12),
-                      SegmentedButton<MaterialCategory>(
-                        segments: [
-                          ButtonSegment(
-                            value: MaterialCategory.wood,
-                            label: Text(
-                              l10n.sectionWood,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                        ButtonSegment(
+                          value: MaterialCategory.glass,
+                          label: Text(
+                            l10n.sectionGlass,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          ButtonSegment(
-                            value: MaterialCategory.glass,
-                            label: Text(
-                              l10n.sectionGlass,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                        ),
+                        ButtonSegment(
+                          value: MaterialCategory.ceramic,
+                          label: Text(
+                            l10n.sectionCeramic,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          ButtonSegment(
-                            value: MaterialCategory.ceramic,
-                            label: Text(
-                              l10n.sectionCeramic,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                        selected: {_materialFilter},
-                        onSelectionChanged: (sel) =>
-                            setState(() => _materialFilter = sel.first),
-                      ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        height: 82,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: themes.length,
-                          separatorBuilder: (_, _) => const SizedBox(width: 8),
-                          itemBuilder: (_, idx) {
-                            final t = themes[idx];
-                            final selected = settings.themeId == t.id;
-                            return InkWell(
-                              key: Key('onboarding_abacus_theme_${t.id}'),
-                              borderRadius: BorderRadius.circular(14),
-                              onTap: () => controller.setTheme(t.id),
-                              child: Container(
-                                width: 126,
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(14),
-                                  gradient: LinearGradient(
-                                    colors: [t.frameInner, t.frameOuter],
-                                  ),
-                                  border: Border.all(
-                                    color: selected
-                                        ? cs.primary
-                                        : Colors.white.withValues(alpha: 0.25),
-                                    width: selected ? 2.5 : 1.0,
-                                  ),
+                        ),
+                      ],
+                      selected: {_materialFilter},
+                      onSelectionChanged: (sel) =>
+                          setState(() => _materialFilter = sel.first),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: (82 * rm.textScale).clamp(82, 102),
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: themes.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (_, idx) {
+                          final t = themes[idx];
+                          final selected = settings.themeId == t.id;
+                          return InkWell(
+                            key: Key('onboarding_abacus_theme_${t.id}'),
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => controller.setTheme(t.id),
+                            child: Container(
+                              width: rm.isVeryCompact ? 114 : 126,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                gradient: LinearGradient(
+                                  colors: [t.frameInner, t.frameOuter],
                                 ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        CircleAvatar(
-                                          radius: 7,
-                                          backgroundColor: t.activeHeavenBead,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        CircleAvatar(
-                                          radius: 7,
-                                          backgroundColor: t.activeEarthBead,
-                                        ),
-                                        const Spacer(),
-                                        if (selected)
-                                          const Icon(
-                                            LucideIcons.circleCheck,
-                                            size: 16,
-                                            color: Colors.white,
-                                          ),
-                                      ],
-                                    ),
-                                    Text(
-                                      t.name,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
+                                border: Border.all(
+                                  color: selected
+                                      ? cs.primary
+                                      : Colors.white.withValues(alpha: 0.25),
+                                  width: selected ? 2.5 : 1.0,
                                 ),
                               ),
-                            );
-                          },
-                        ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Row(
+                                    children: [
+                                      CircleAvatar(
+                                        radius: 7,
+                                        backgroundColor: t.activeHeavenBead,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      CircleAvatar(
+                                        radius: 7,
+                                        backgroundColor: t.activeEarthBead,
+                                      ),
+                                      const Spacer(),
+                                      if (selected)
+                                        const Icon(
+                                          LucideIcons.circleCheck,
+                                          size: 16,
+                                          color: Colors.white,
+                                        ),
+                                    ],
+                                  ),
+                                  Text(
+                                    t.name,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -398,21 +394,11 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
             rm.horizontalPadding,
             14,
           ),
-          child: SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: FilledButton.icon(
-              key: const Key('onboarding_next_button'),
-              onPressed: () => setState(() => _step = 1),
-              icon: const Icon(LucideIcons.arrowLeft, size: 18),
-              label: Text(
-                l10n.onboardingNext,
-                style: const TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
+          child: UnifiedPrimaryButton(
+            buttonKey: const Key('onboarding_next_button'),
+            onPressed: () => setState(() => _step = 1),
+            icon: LucideIcons.arrowLeft,
+            label: l10n.onboardingNext,
           ),
         ),
       ],
@@ -445,53 +431,54 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
             stepNumber: 2,
             onBack: () => setState(() => _step = 0),
           ),
-          const Spacer(),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: theme.effectiveBoardSurfaceColor,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: cs.outlineVariant.withValues(alpha: 0.6),
-              ),
-            ),
-            child: SorobanWidget(
-              board: _previewBoard,
-              theme: theme,
-              beadShape: settings.beadShape,
-              showPlaceValues: true,
-              showRodDigits: true,
-              interactive: false,
-              maxHeight: rm.isTablet ? 300 : 220,
-            ),
-          ),
-          const Spacer(),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton.icon(
-              key: const Key('onboarding_add_stickers_button'),
-              onPressed: _openStudioForStickers,
-              icon: const Icon(LucideIcons.sparkles, size: 19),
-              label: Text(
-                l10n.onboardingOpenStudioStickers,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
+          Expanded(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: theme.effectiveBoardSurfaceColor,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: cs.outlineVariant.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: SorobanWidget(
+                    board: _previewBoard,
+                    theme: theme,
+                    beadShape: settings.beadShape,
+                    showPlaceValues: true,
+                    showRodDigits: true,
+                    interactive: false,
+                    maxHeight:
+                        rm.isTablet ? 300 : (rm.isShortHeight ? 165 : 220),
+                  ),
                 ),
               ),
             ),
           ),
+          UnifiedPrimaryButton(
+            buttonKey: const Key('onboarding_add_stickers_button'),
+            onPressed: _openStudioForStickers,
+            icon: LucideIcons.sparkles,
+            label: l10n.onboardingOpenStudioStickers,
+          ),
           const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: double.infinity,
+              minHeight: rm.primaryButtonHeight - 2,
+            ),
             child: OutlinedButton.icon(
               key: const Key('onboarding_skip_stickers_button'),
               onPressed: _finishOnboarding,
               icon: const Icon(LucideIcons.check, size: 18),
               label: Text(
                 l10n.onboardingSkipAndStart,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w700,

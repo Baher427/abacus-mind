@@ -51,21 +51,21 @@ void main() {
       expect(shouldAcceptIncomingConfig(newer, current), isTrue);
     });
 
-    test('pulls on first launch, after 24h, or on backward clock jump > 6h', () {
+    test('pulls on first launch, after 5m, or on backward clock jump > 6h', () {
       expect(
         shouldPullRemoteConfig(now: baseTime, lastVerifiedAt: null),
         isTrue,
       );
       expect(
         shouldPullRemoteConfig(
-          now: baseTime.add(const Duration(hours: 23)),
+          now: baseTime.add(const Duration(minutes: 4)),
           lastVerifiedAt: baseTime,
         ),
         isFalse,
       );
       expect(
         shouldPullRemoteConfig(
-          now: baseTime.add(const Duration(hours: 24)),
+          now: baseTime.add(const Duration(minutes: 5)),
           lastVerifiedAt: baseTime,
         ),
         isTrue,

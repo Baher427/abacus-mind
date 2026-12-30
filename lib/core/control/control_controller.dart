@@ -114,12 +114,9 @@ class AppControlController extends ChangeNotifier {
       );
     }
 
-    if (shouldPullRemoteConfig(now: now, lastVerifiedAt: _lastVerifiedAt)) {
-      unawaited(refreshRemoteConfig(force: true));
-    } else if (storage != null) {
-      await storage.recordClockHighWater(now);
-      _lastSeenClockAt = storage.loadLastSeenClockAt();
-    }
+    // Always pull live config on cold start so Maintenance / Force Update
+    // apply within ~1s even if an FCM push fired while offline or before install.
+    unawaited(refreshRemoteConfig(force: true));
   }
 
   Future<void> onAppResumed() async {

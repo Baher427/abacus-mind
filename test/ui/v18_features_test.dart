@@ -1,11 +1,14 @@
 import 'dart:math';
 
 import 'package:abacus_mind/app/app.dart';
+import 'package:abacus_mind/core/engine/soroban_board.dart';
 import 'package:abacus_mind/core/engine/soroban_problem_generator.dart';
 import 'package:abacus_mind/core/engine/soroban_rule_engine.dart';
 import 'package:abacus_mind/core/persistence/app_storage.dart';
 import 'package:abacus_mind/features/challenge/challenge_setup_screen.dart';
 import 'package:abacus_mind/features/flash_anzan/flash_play_screen.dart';
+import 'package:abacus_mind/features/relax/relax_mode_screen.dart';
+import 'package:abacus_mind/features/relax/relax_setup_screen.dart';
 import 'package:abacus_mind/shared/widgets/numeric_bottom_keyboard.dart';
 import 'package:abacus_mind/state/app_controller.dart';
 import 'package:flutter/material.dart';
@@ -196,5 +199,70 @@ void main() {
     expect(find.byType(NumericBottomKeyboard), findsOneWidget);
     expect(find.byKey(const Key('flash_keypad_display')), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('NumericBottomKeyboard keeps 1 on LEFT of 3 in Arabic RTL', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: NumericBottomKeyboard(
+              value: '',
+              promptLabel: 'أدخل إجابتك',
+              submitLabel: 'تحقق',
+              accentColor: const Color(0xFF00E676),
+              surfaceColor: const Color(0xFF151A22),
+              foregroundColor: Colors.white,
+              buttonForegroundColor: Colors.black,
+              utilityBackgroundColor: const Color(0xFF1F2633),
+              onKeyPressed: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final x1 = tester.getCenter(find.byKey(const Key('flash_key_1'))).dx;
+    final x3 = tester.getCenter(find.byKey(const Key('flash_key_3'))).dx;
+    expect(x1, lessThan(x3));
+  });
+
+  testWidgets('Relax opens RelaxSetupScreen before entering RelaxModeScreen', (tester) async {
+    final controller = await _makeController();
+    await tester.pumpWidget(AbacusMindApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('nav_relax')),
+      200,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
+    await tester.tap(find.byKey(const Key('nav_relax')));
+    await tester.pumpAndSettle();
+    expect(find.byType(RelaxSetupScreen), findsOneWidget);
+    expect(find.byKey(const Key('start_relax_button')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('start_relax_button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byType(RelaxModeScreen), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('Detailed Arabic walkthrough explains rules and bead moves', () {
+    final addSteps = SorobanCalculator.explainAddition(
+      BigInt.from(3),
+      BigInt.from(4),
+      isArabic: true,
+    );
+    expect(addSteps.length, greaterThan(1));
+    expect(addSteps[1].description, contains('عمود الآحاد'));
+    expect(addSteps[1].description, contains('أصدقاء الخمسة'));
+    expect(addSteps[1].description, contains('المجموع الآن'));
   });
 }

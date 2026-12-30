@@ -2289,7 +2289,7 @@ abstract class AppLocalizations {
   /// No description provided for @walkthroughSkipNext.
   ///
   /// In en, this message translates to:
-  /// **'Skip → Next'**
+  /// **'Next'**
   String get walkthroughSkipNext;
 
   /// No description provided for @opGroupAddSubRules.
@@ -2345,6 +2345,648 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clean terminating decimals (1–2 places) with decimal dot marker on the abacus.'**
   String get divAllowDecimalsSubtitle;
+
+  /// No description provided for @examStudioTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Exam Sheet Studio'**
+  String get examStudioTitle;
+
+  /// No description provided for @examStudioSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Design custom printable PDF exams & answer keys'**
+  String get examStudioSubtitle;
+
+  /// No description provided for @examNewBlank.
+  ///
+  /// In en, this message translates to:
+  /// **'New Exam Sheet'**
+  String get examNewBlank;
+
+  /// No description provided for @examTemplatesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready-Made Templates'**
+  String get examTemplatesSection;
+
+  /// No description provided for @examSavedSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved Exams'**
+  String get examSavedSection;
+
+  /// No description provided for @examEmptySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved exams yet. Start from a template or create a new sheet.'**
+  String get examEmptySaved;
+
+  /// No description provided for @examDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get examDuplicate;
+
+  /// No description provided for @examReopen.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get examReopen;
+
+  /// No description provided for @examDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get examDelete;
+
+  /// No description provided for @examSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Exam'**
+  String get examSave;
+
+  /// No description provided for @examSavedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Exam saved to library'**
+  String get examSavedDone;
+
+  /// No description provided for @examStepBasic.
+  ///
+  /// In en, this message translates to:
+  /// **'Info'**
+  String get examStepBasic;
+
+  /// No description provided for @examStepSections.
+  ///
+  /// In en, this message translates to:
+  /// **'Sections'**
+  String get examStepSections;
+
+  /// No description provided for @examStepOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Order'**
+  String get examStepOrder;
+
+  /// No description provided for @examStepLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout'**
+  String get examStepLayout;
+
+  /// No description provided for @examStepPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get examStepPreview;
+
+  /// No description provided for @examTitleField.
+  ///
+  /// In en, this message translates to:
+  /// **'Exam Title'**
+  String get examTitleField;
+
+  /// No description provided for @examShowStudentLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Student Name Field'**
+  String get examShowStudentLine;
+
+  /// No description provided for @examStudentName.
+  ///
+  /// In en, this message translates to:
+  /// **'Student Name (optional)'**
+  String get examStudentName;
+
+  /// No description provided for @examTrainerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Trainer / Teacher Name'**
+  String get examTrainerName;
+
+  /// No description provided for @examDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get examDate;
+
+  /// No description provided for @examShowDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Date Field'**
+  String get examShowDate;
+
+  /// No description provided for @examClassGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Class / Group'**
+  String get examClassGroup;
+
+  /// No description provided for @examGradeLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Grade / Level'**
+  String get examGradeLevel;
+
+  /// No description provided for @examDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration (minutes)'**
+  String get examDuration;
+
+  /// No description provided for @examInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Instructions'**
+  String get examInstructions;
+
+  /// No description provided for @examSchoolName.
+  ///
+  /// In en, this message translates to:
+  /// **'School / Academy Name'**
+  String get examSchoolName;
+
+  /// No description provided for @examTotalModeAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto Total'**
+  String get examTotalModeAuto;
+
+  /// No description provided for @examTotalModeQuota.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed Quota'**
+  String get examTotalModeQuota;
+
+  /// No description provided for @examTargetTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Target Questions'**
+  String get examTargetTotal;
+
+  /// No description provided for @examAllocated.
+  ///
+  /// In en, this message translates to:
+  /// **'Allocated'**
+  String get examAllocated;
+
+  /// No description provided for @examRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining'**
+  String get examRemaining;
+
+  /// No description provided for @examDistributeRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Distribute Remaining'**
+  String get examDistributeRemaining;
+
+  /// No description provided for @examSyncTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Total'**
+  String get examSyncTotal;
+
+  /// No description provided for @examAddSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Section'**
+  String get examAddSection;
+
+  /// No description provided for @examSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Section Title'**
+  String get examSectionTitle;
+
+  /// No description provided for @examSectionInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Section Instructions'**
+  String get examSectionInstructions;
+
+  /// No description provided for @examCatAddition.
+  ///
+  /// In en, this message translates to:
+  /// **'Mental Arithmetic (+/−)'**
+  String get examCatAddition;
+
+  /// No description provided for @examCatSubtraction.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtraction'**
+  String get examCatSubtraction;
+
+  /// No description provided for @examCatMultiplication.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiplication'**
+  String get examCatMultiplication;
+
+  /// No description provided for @examCatDivision.
+  ///
+  /// In en, this message translates to:
+  /// **'Division'**
+  String get examCatDivision;
+
+  /// No description provided for @examCatMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mixed'**
+  String get examCatMixed;
+
+  /// No description provided for @examDisplayInherit.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get examDisplayInherit;
+
+  /// No description provided for @examDisplayVertical.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical'**
+  String get examDisplayVertical;
+
+  /// No description provided for @examDisplayHorizontal.
+  ///
+  /// In en, this message translates to:
+  /// **'Horizontal'**
+  String get examDisplayHorizontal;
+
+  /// No description provided for @examPlacementAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto Flow'**
+  String get examPlacementAuto;
+
+  /// No description provided for @examPlacementNewCol.
+  ///
+  /// In en, this message translates to:
+  /// **'New Column'**
+  String get examPlacementNewCol;
+
+  /// No description provided for @examPlacementFullWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Full Width'**
+  String get examPlacementFullWidth;
+
+  /// No description provided for @examPlacementNewPage.
+  ///
+  /// In en, this message translates to:
+  /// **'New Page'**
+  String get examPlacementNewPage;
+
+  /// No description provided for @examSectionOrderTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Section Order'**
+  String get examSectionOrderTab;
+
+  /// No description provided for @examIndividualOrderTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions'**
+  String get examIndividualOrderTab;
+
+  /// No description provided for @examRegenerateAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate All'**
+  String get examRegenerateAll;
+
+  /// No description provided for @examNumberingContinuous.
+  ///
+  /// In en, this message translates to:
+  /// **'Continuous (1..N)'**
+  String get examNumberingContinuous;
+
+  /// No description provided for @examNumberingPerSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart Per Section'**
+  String get examNumberingPerSection;
+
+  /// No description provided for @examLayoutTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Page Layout'**
+  String get examLayoutTab;
+
+  /// No description provided for @examDesignTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Design & Brand'**
+  String get examDesignTab;
+
+  /// No description provided for @examPaperSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper Size'**
+  String get examPaperSize;
+
+  /// No description provided for @examOrientation.
+  ///
+  /// In en, this message translates to:
+  /// **'Orientation'**
+  String get examOrientation;
+
+  /// No description provided for @examPortrait.
+  ///
+  /// In en, this message translates to:
+  /// **'Portrait'**
+  String get examPortrait;
+
+  /// No description provided for @examLandscape.
+  ///
+  /// In en, this message translates to:
+  /// **'Landscape'**
+  String get examLandscape;
+
+  /// No description provided for @examLayoutStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout Style'**
+  String get examLayoutStyle;
+
+  /// No description provided for @examLayoutSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'1 Column'**
+  String get examLayoutSingle;
+
+  /// No description provided for @examLayoutTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'2 Columns'**
+  String get examLayoutTwo;
+
+  /// No description provided for @examLayoutThree.
+  ///
+  /// In en, this message translates to:
+  /// **'3 Columns'**
+  String get examLayoutThree;
+
+  /// No description provided for @examLayoutGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid'**
+  String get examLayoutGrid;
+
+  /// No description provided for @examLayoutMental.
+  ///
+  /// In en, this message translates to:
+  /// **'Mental Columns'**
+  String get examLayoutMental;
+
+  /// No description provided for @examLayoutMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mixed'**
+  String get examLayoutMixed;
+
+  /// No description provided for @examMargins.
+  ///
+  /// In en, this message translates to:
+  /// **'Margins (mm)'**
+  String get examMargins;
+
+  /// No description provided for @examColumnGap.
+  ///
+  /// In en, this message translates to:
+  /// **'Column Gap (mm)'**
+  String get examColumnGap;
+
+  /// No description provided for @examQuestionGap.
+  ///
+  /// In en, this message translates to:
+  /// **'Question Gap (mm)'**
+  String get examQuestionGap;
+
+  /// No description provided for @examFontSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Font Size (pt)'**
+  String get examFontSize;
+
+  /// No description provided for @examGridColumns.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid Columns'**
+  String get examGridColumns;
+
+  /// No description provided for @examAnswerBoxStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer Style'**
+  String get examAnswerBoxStyle;
+
+  /// No description provided for @examShowPageNumbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Page Numbers'**
+  String get examShowPageNumbers;
+
+  /// No description provided for @examShowBorders.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Question Borders'**
+  String get examShowBorders;
+
+  /// No description provided for @examShowSeparators.
+  ///
+  /// In en, this message translates to:
+  /// **'Section Spacing'**
+  String get examShowSeparators;
+
+  /// No description provided for @examShowScoreBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Score Box'**
+  String get examShowScoreBox;
+
+  /// No description provided for @examTemplateMinimal.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimal Educational'**
+  String get examTemplateMinimal;
+
+  /// No description provided for @examTemplateProfessional.
+  ///
+  /// In en, this message translates to:
+  /// **'Professional Exam'**
+  String get examTemplateProfessional;
+
+  /// No description provided for @examTemplateChildFriendly.
+  ///
+  /// In en, this message translates to:
+  /// **'Child-Friendly'**
+  String get examTemplateChildFriendly;
+
+  /// No description provided for @examTemplateMental.
+  ///
+  /// In en, this message translates to:
+  /// **'Mental Arithmetic'**
+  String get examTemplateMental;
+
+  /// No description provided for @examTemplateCompetition.
+  ///
+  /// In en, this message translates to:
+  /// **'Competition Exam'**
+  String get examTemplateCompetition;
+
+  /// No description provided for @examLogoPlacement.
+  ///
+  /// In en, this message translates to:
+  /// **'Logo Placement'**
+  String get examLogoPlacement;
+
+  /// No description provided for @examPickCustomLogo.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick Logo Image'**
+  String get examPickCustomLogo;
+
+  /// No description provided for @examUseAppLogo.
+  ///
+  /// In en, this message translates to:
+  /// **'Use App Logo'**
+  String get examUseAppLogo;
+
+  /// No description provided for @examFooterText.
+  ///
+  /// In en, this message translates to:
+  /// **'Footer Text'**
+  String get examFooterText;
+
+  /// No description provided for @examExportQuestionsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions Only'**
+  String get examExportQuestionsOnly;
+
+  /// No description provided for @examExportWithAnswers.
+  ///
+  /// In en, this message translates to:
+  /// **'With Answers'**
+  String get examExportWithAnswers;
+
+  /// No description provided for @examExportAnswerKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer Key'**
+  String get examExportAnswerKey;
+
+  /// No description provided for @examExportBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Exam + Key'**
+  String get examExportBoth;
+
+  /// No description provided for @examPrint.
+  ///
+  /// In en, this message translates to:
+  /// **'Print'**
+  String get examPrint;
+
+  /// No description provided for @examSharePdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Share / Save PDF'**
+  String get examSharePdf;
+
+  /// No description provided for @examTestSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview 3 Samples'**
+  String get examTestSample;
+
+  /// No description provided for @examUseAbacusRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Abacus (Soroban) Rules'**
+  String get examUseAbacusRules;
+
+  /// No description provided for @examUseCustomRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Min / Max Range'**
+  String get examUseCustomRange;
+
+  /// No description provided for @examOperandCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Operands / Rows'**
+  String get examOperandCount;
+
+  /// No description provided for @examCarryMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Carry Constraint'**
+  String get examCarryMode;
+
+  /// No description provided for @examBorrowMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Borrow Constraint'**
+  String get examBorrowMode;
+
+  /// No description provided for @examConstraintAny.
+  ///
+  /// In en, this message translates to:
+  /// **'Any'**
+  String get examConstraintAny;
+
+  /// No description provided for @examConstraintNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No Carry/Borrow'**
+  String get examConstraintNone;
+
+  /// No description provided for @examConstraintRequire.
+  ///
+  /// In en, this message translates to:
+  /// **'Require'**
+  String get examConstraintRequire;
+
+  /// No description provided for @examDivisionMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Division Type'**
+  String get examDivisionMode;
+
+  /// No description provided for @examDivExact.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact'**
+  String get examDivExact;
+
+  /// No description provided for @examDivDecimal.
+  ///
+  /// In en, this message translates to:
+  /// **'Decimals'**
+  String get examDivDecimal;
+
+  /// No description provided for @examDivRemainder.
+  ///
+  /// In en, this message translates to:
+  /// **'Remainder'**
+  String get examDivRemainder;
+
+  /// No description provided for @examAllowNegInter.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow negative intermediate'**
+  String get examAllowNegInter;
+
+  /// No description provided for @examAllowNegResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow negative result'**
+  String get examAllowNegResult;
 }
 
 class _AppLocalizationsDelegate

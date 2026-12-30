@@ -13,6 +13,7 @@ import '../../shared/widgets/l10n_helpers.dart';
 import '../../shared/widgets/orientation_guard.dart';
 import '../../shared/widgets/quick_clear_button.dart';
 import '../../shared/widgets/rule_config_section.dart';
+import '../../shared/widgets/unified_controls.dart';
 import '../board/soroban_widget.dart';
 import '../challenge/vertical_question_rail.dart';
 
@@ -20,7 +21,12 @@ import '../challenge/vertical_question_rail.dart';
 /// bottom sheet (`digits 1–6`, Fixed/Mixed, rule modes + subsets, rows `2–15`),
 /// smart `✓` answer check, Undo (`↶`), and completed-row checkpoint rewind.
 class RelaxModeScreen extends StatefulWidget {
-  const RelaxModeScreen({super.key});
+  const RelaxModeScreen({
+    super.key,
+    this.initialOperation = SorobanOperation.verticalChain,
+  });
+
+  final SorobanOperation initialOperation;
 
   @override
   State<RelaxModeScreen> createState() => _RelaxModeScreenState();
@@ -32,8 +38,14 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
 
   final _generator = SorobanProblemGenerator();
   final _ruleEngine = SorobanRuleEngine();
-  SorobanOperation _operation = SorobanOperation.verticalChain;
+  late SorobanOperation _operation;
   int _activeRowIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _operation = widget.initialOperation;
+  }
   late SorobanProblem _problem;
   late SorobanBoard _board;
   final List<({SorobanBoard board, int activeRow})> _history = [];
@@ -184,7 +196,6 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
     final highlightOn = controller.settings.rowHighlightEnabled;
     final confirmBtn = controller.settings.confirmAnswerWithButton;
     final totals = _problem.runningTotals;
-    final isMultiRow = _problem.verticalTerms.length >= 3;
 
     _pushHistory(_board, _activeRowIndex);
 
@@ -198,8 +209,9 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
           });
           return;
         }
+        // Final row matched — settle briefly then auto-advance cleanly.
         setState(() => _board = next);
-        _autoCheckTimer = Timer(const Duration(milliseconds: 550), () {
+        _autoCheckTimer = Timer(const Duration(milliseconds: 420), () {
           if (mounted && _board.value == _problem.answer) {
             _markSolved();
           }
@@ -212,10 +224,10 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
 
     setState(() => _board = next);
 
-    if (isMultiRow || confirmBtn) return;
+    if (confirmBtn) return;
 
     if (next.value == _problem.answer) {
-      _autoCheckTimer = Timer(const Duration(milliseconds: 550), () {
+      _autoCheckTimer = Timer(const Duration(milliseconds: 420), () {
         if (mounted && _board.value == _problem.answer) {
           _markSolved();
         }
@@ -277,42 +289,13 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  SegmentedButton<SorobanOperation>(
-                    segments: [
-                      ButtonSegment(
-                        value: SorobanOperation.verticalChain,
-                        label: Text(
-                          l10n.opGroupAddSubRules,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      ButtonSegment(
-                        value: SorobanOperation.multiplication1Digit,
-                        label: Text(
-                          l10n.opGroupMultiply,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      ButtonSegment(
-                        value: SorobanOperation.division,
-                        label: Text(
-                          l10n.opGroupDivide,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                    selected: {
-                      isMult
-                          ? SorobanOperation.multiplication1Digit
-                          : (isDiv
-                              ? SorobanOperation.division
-                              : SorobanOperation.verticalChain),
-                    },
-                    onSelectionChanged: (sel) =>
-                        setSheetState(() => draftOp = sel.first),
+                  UnifiedOperationSelector(
+                    selected: isMult
+                        ? SorobanOperation.multiplication1Digit
+                        : (isDiv
+                            ? SorobanOperation.division
+                            : SorobanOperation.verticalChain),
+                    onChanged: (op) => setSheetState(() => draftOp = op),
                   ),
                   if (draftOp == SorobanOperation.verticalChain) ...[
                     const SizedBox(height: 14),
@@ -342,110 +325,15 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
                         );
                       }).toList(),
                     ),
-                  ] else if (isMult) ...[
+                  ] else if (isMult || isDiv) ...[
                     const SizedBox(height: 14),
-                    Text(
-                      l10n.multFirstDigitsLabel,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        for (var d = 1; d <= 5; d++)
-                          ChoiceChip(
-                            label: Text('$d'),
-                            selected: draftMd.multFirstDigits == d,
-                            onSelected: (_) => setSheetState(
-                              () => draftMd =
-                                  draftMd.copyWith(multFirstDigits: d),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      l10n.multSecondDigitsLabel,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        for (var d = 1; d <= 5; d++)
-                          ChoiceChip(
-                            label: Text('$d'),
-                            selected: draftMd.multSecondDigits == d,
-                            onSelected: (_) => setSheetState(
-                              () => draftMd =
-                                  draftMd.copyWith(multSecondDigits: d),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ] else if (isDiv) ...[
-                    const SizedBox(height: 14),
-                    Text(
-                      l10n.divDividendDigitsLabel,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        for (var d = 1; d <= 6; d++)
-                          ChoiceChip(
-                            label: Text('$d'),
-                            selected: draftMd.divDividendDigits == d,
-                            onSelected: (_) => setSheetState(
-                              () => draftMd =
-                                  draftMd.copyWith(divDividendDigits: d),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      l10n.divDivisorDigitsLabel,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        for (var d = 1; d <= 5; d++)
-                          ChoiceChip(
-                            label: Text('$d'),
-                            selected: draftMd.divDivisorDigits == d,
-                            onSelected: (_) => setSheetState(
-                              () => draftMd =
-                                  draftMd.copyWith(divDivisorDigits: d),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    SwitchListTile(
-                      key: const Key('relax_div_decimals_switch'),
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(l10n.divAllowDecimalsTitle),
-                      subtitle: Text(l10n.divAllowDecimalsSubtitle),
-                      value: draftMd.divAllowDecimals,
-                      onChanged: (v) => setSheetState(
-                        () => draftMd = draftMd.copyWith(divAllowDecimals: v),
-                      ),
+                    UnifiedMultDivSection(
+                      isDivision: isDiv,
+                      config: draftMd,
+                      decimalsSwitchKey:
+                          const Key('relax_div_decimals_switch'),
+                      onChanged: (next) =>
+                          setSheetState(() => draftMd = next),
                     ),
                   ],
                 ],

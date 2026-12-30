@@ -8,6 +8,7 @@ import '../../shared/widgets/app_scope.dart';
 import '../../shared/widgets/l10n_helpers.dart';
 import '../../shared/widgets/responsive.dart';
 import '../../shared/widgets/rule_config_section.dart';
+import '../../shared/widgets/unified_controls.dart';
 import 'challenge_play_screen.dart';
 
 /// Challenge Mode setup screen supporting:
@@ -92,232 +93,57 @@ class _ChallengeSetupScreenState extends State<ChallengeSetupScreen> {
   Widget build(BuildContext context) {
     final controller = AppScope.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final rm = ResponsiveMetrics.of(context);
     final ruleCfg = controller.challengeRuleConfig;
     final md = controller.challengeMultDivConfig;
+    final isRules = _mode == SorobanOperation.verticalChain;
+    final isDiv = _mode == SorobanOperation.division;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.challengeMode),
-      ),
+      appBar: AppBar(title: Text(l10n.challengeMode)),
       body: AdaptivePageContainer(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          padding: EdgeInsets.fromLTRB(
+            rm.horizontalPadding,
+            12,
+            rm.horizontalPadding,
+            28,
+          ),
           children: [
-            // Clean 3-mode operation selector
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: SegmentedButton<SorobanOperation>(
-                segments: [
-                  ButtonSegment(
-                    value: SorobanOperation.verticalChain,
-                    label: Text(
-                      l10n.opGroupAddSubRules,
-                      key: const Key('challenge_mode_rules'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  ButtonSegment(
-                    value: SorobanOperation.multiplication1Digit,
-                    label: Text(
-                      l10n.opGroupMultiply,
-                      key: const Key('challenge_mode_mult'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  ButtonSegment(
-                    value: SorobanOperation.division,
-                    label: Text(
-                      l10n.opGroupDivide,
-                      key: const Key('challenge_mode_div'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-                selected: {_mode},
-                onSelectionChanged: (sel) =>
-                    setState(() => _mode = sel.first),
+              padding: EdgeInsets.only(bottom: rm.sectionGap),
+              child: UnifiedOperationSelector(
+                selected: _mode,
+                rulesKey: const Key('challenge_mode_rules'),
+                multKey: const Key('challenge_mode_mult'),
+                divKey: const Key('challenge_mode_div'),
+                onChanged: (op) => setState(() => _mode = op),
               ),
             ),
-
-            if (_mode == SorobanOperation.verticalChain)
-              Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: RuleConfigSection(
-                    config: ruleCfg,
-                    onChanged: controller.updateChallengeRuleConfig,
-                  ),
-                ),
-              )
-            else if (_mode == SorobanOperation.multiplication1Digit)
-              Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.multFirstDigitsLabel,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          for (var d = 1; d <= 5; d++)
-                            ChoiceChip(
-                              key: Key('challenge_mult_d1_$d'),
-                              label: Text('$d'),
-                              selected: md.multFirstDigits == d,
-                              onSelected: (_) =>
-                                  controller.updateChallengeMultDivConfig(
-                                md.copyWith(multFirstDigits: d),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        l10n.multSecondDigitsLabel,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          for (var d = 1; d <= 5; d++)
-                            ChoiceChip(
-                              key: Key('challenge_mult_d2_$d'),
-                              label: Text('$d'),
-                              selected: md.multSecondDigits == d,
-                              onSelected: (_) =>
-                                  controller.updateChallengeMultDivConfig(
-                                md.copyWith(multSecondDigits: d),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else
-              Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.divDividendDigitsLabel,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          for (var d = 1; d <= 6; d++)
-                            ChoiceChip(
-                              key: Key('challenge_div_d1_$d'),
-                              label: Text('$d'),
-                              selected: md.divDividendDigits == d,
-                              onSelected: (_) =>
-                                  controller.updateChallengeMultDivConfig(
-                                md.copyWith(divDividendDigits: d),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        l10n.divDivisorDigitsLabel,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          for (var d = 1; d <= 5; d++)
-                            ChoiceChip(
-                              key: Key('challenge_div_d2_$d'),
-                              label: Text('$d'),
-                              selected: md.divDivisorDigits == d,
-                              onSelected: (_) =>
-                                  controller.updateChallengeMultDivConfig(
-                                md.copyWith(divDivisorDigits: d),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      SwitchListTile(
-                        key: const Key('challenge_div_decimals_switch'),
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(l10n.divAllowDecimalsTitle),
-                        subtitle: Text(l10n.divAllowDecimalsSubtitle),
-                        value: md.divAllowDecimals,
-                        onChanged: (v) =>
-                            controller.updateChallengeMultDivConfig(
-                          md.copyWith(divAllowDecimals: v),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-            Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (_mode == SorobanOperation.verticalChain) ...[
-                      Text(
-                        l10n.verticalRows,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: _rowOptions.map((r) {
-                          return ChoiceChip(
-                            label: Text('$r'),
-                            selected: ruleCfg.rowCount == r,
-                            onSelected: (_) =>
-                                controller.updateChallengeRuleConfig(
-                              ruleCfg.copyWith(rowCount: r),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 14),
-                    ],
+            UnifiedSettingsCard(
+              margin: EdgeInsets.only(bottom: rm.sectionGap),
+              child: isRules
+                  ? RuleConfigSection(
+                      config: ruleCfg,
+                      onChanged: controller.updateChallengeRuleConfig,
+                    )
+                  : UnifiedMultDivSection(
+                      isDivision: isDiv,
+                      config: md,
+                      keyPrefix: isDiv ? 'challenge_div' : 'challenge_mult',
+                      decimalsSwitchKey:
+                          const Key('challenge_div_decimals_switch'),
+                      onChanged: controller.updateChallengeMultDivConfig,
+                    ),
+            ),
+            UnifiedSettingsCard(
+              margin: EdgeInsets.only(bottom: rm.sectionGap + 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (isRules) ...[
                     Text(
-                      l10n.numQuestions,
+                      l10n.verticalRows,
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
@@ -327,72 +153,89 @@ class _ChallengeSetupScreenState extends State<ChallengeSetupScreen> {
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: _countOptions.map((c) {
+                      children: _rowOptions.map((r) {
                         return ChoiceChip(
-                          label: Text('$c'),
-                          selected: ruleCfg.questionCount == c,
+                          label: Text('$r'),
+                          selected: ruleCfg.rowCount == r,
                           onSelected: (_) =>
                               controller.updateChallengeRuleConfig(
-                            ruleCfg.copyWith(questionCount: c),
+                            ruleCfg.copyWith(rowCount: r),
                           ),
                         );
                       }).toList(),
                     ),
                     const SizedBox(height: 14),
-                    Text(
-                      l10n.timerModeLabel,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
+                  ],
+                  Text(
+                    l10n.numQuestions,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: _countOptions.map((c) {
+                      return ChoiceChip(
+                        label: Text('$c'),
+                        selected: ruleCfg.questionCount == c,
+                        onSelected: (_) =>
+                            controller.updateChallengeRuleConfig(
+                          ruleCfg.copyWith(questionCount: c),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    l10n.timerModeLabel,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  UnifiedSegmentedControl<bool>(
+                    segments: [
+                      ButtonSegment(
+                        value: false,
+                        label: Text(l10n.timerOpen),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    SegmentedButton<bool>(
-                      segments: [
-                        ButtonSegment(
-                          value: false,
-                          label: Text(l10n.timerOpen),
-                        ),
-                        ButtonSegment(
-                          value: true,
-                          label: Text(l10n.timerPerQuestion),
-                        ),
-                      ],
-                      selected: {_perQuestionTimer},
-                      onSelectionChanged: (sel) =>
-                          setState(() => _perQuestionTimer = sel.first),
-                    ),
-                    if (_perQuestionTimer) ...[
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        children: _timerOptions.map((sec) {
-                          return ChoiceChip(
-                            label: Text(l10n.secondsShort(sec)),
-                            selected: _secondsPerQuestion == sec,
-                            onSelected: (_) => setState(
-                              () => _secondsPerQuestion = sec,
-                            ),
-                          );
-                        }).toList(),
+                      ButtonSegment(
+                        value: true,
+                        label: Text(l10n.timerPerQuestion),
                       ),
                     ],
+                    selected: {_perQuestionTimer},
+                    onSelectionChanged: (sel) =>
+                        setState(() => _perQuestionTimer = sel.first),
+                  ),
+                  if (_perQuestionTimer) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: _timerOptions.map((sec) {
+                        return ChoiceChip(
+                          label: Text(l10n.secondsShort(sec)),
+                          selected: _secondsPerQuestion == sec,
+                          onSelected: (_) => setState(
+                            () => _secondsPerQuestion = sec,
+                          ),
+                        );
+                      }).toList(),
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: FilledButton.icon(
-                key: const Key('start_rule_challenge_button'),
-                onPressed: () => _startChallenge(l10n),
-                icon: const Icon(LucideIcons.play, size: 18),
-                label: Text(
-                  l10n.startCustomChallenge,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
+            UnifiedPrimaryButton(
+              buttonKey: const Key('start_rule_challenge_button'),
+              onPressed: () => _startChallenge(l10n),
+              icon: LucideIcons.play,
+              label: l10n.startCustomChallenge,
             ),
           ],
         ),

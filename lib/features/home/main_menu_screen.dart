@@ -3,14 +3,16 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/engine/soroban_board.dart';
 import '../../core/engine/tutorial_curriculum.dart';
+import '../../core/theme/brand_palette.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/app_scope.dart';
 import '../../shared/widgets/responsive.dart';
 import '../../shared/widgets/soroban_logo.dart';
 import '../board/soroban_widget.dart';
 import '../challenge/challenge_setup_screen.dart';
+import '../exam_studio/exam_studio_hub_screen.dart';
 import '../free_mode/free_mode_screen.dart';
-import '../relax/relax_mode_screen.dart';
+import '../relax/relax_setup_screen.dart';
 import '../tutorial/tutorial_list_screen.dart';
 
 /// Refined calm home screen with custom SVG [SorobanLogo], crisp [LucideIcons],
@@ -30,6 +32,9 @@ class MainMenuScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = controller.activeTheme;
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final brandTeal = isDark ? kBrandTeal : kBrandTealDeep;
+    final brandGold = isDark ? kBrandGold : kBrandGoldDeep;
     final rm = ResponsiveMetrics.of(context);
     final stats = controller.stats;
     final tutorialDone = controller.completedTutorialSteps.length;
@@ -54,14 +59,17 @@ class MainMenuScreen extends StatelessWidget {
                       padding: EdgeInsets.all(rm.isCompact ? 14 : 18),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(24),
-                        gradient: LinearGradient(
+                        gradient: const LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: [theme.frameInner, theme.frameOuter],
+                          colors: [kBrandNavyLight, kBrandNavy],
+                        ),
+                        border: Border.all(
+                          color: kBrandGold.withValues(alpha: 0.30),
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: theme.frameOuter.withValues(alpha: 0.22),
+                            color: kBrandNavy.withValues(alpha: 0.28),
                             blurRadius: 16,
                             offset: const Offset(0, 6),
                           ),
@@ -73,19 +81,24 @@ class MainMenuScreen extends StatelessWidget {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              const AbacusMindLogo(size: 56),
+                              AbacusMindLogo(size: rm.isVeryCompact ? 42 : 52),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      l10n.appTitle,
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: rm.isCompact ? 20 : 23,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.4,
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: AlignmentDirectional.centerStart,
+                                      child: Text(
+                                        l10n.appTitle,
+                                        maxLines: 1,
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: rm.isCompact ? 20 : 23,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -0.4,
+                                        ),
                                       ),
                                     ),
                                     Text(
@@ -96,50 +109,26 @@ class MainMenuScreen extends StatelessWidget {
                                         fontSize: 12,
                                         fontWeight: FontWeight.w500,
                                       ),
-                                      maxLines: 1,
+                                      maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ],
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      LucideIcons.shieldCheck,
-                                      color: Colors.white,
-                                      size: 13,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      l10n.noAdsBadge,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                              if (!rm.isCompact && rm.textScale <= 1.2) ...[
+                                const SizedBox(width: 8),
+                                _NoAdsPill(label: l10n.noAdsBadge),
+                              ],
                             ],
                           ),
                           const SizedBox(height: 12),
                           Center(
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                maxHeight: 112,
-                                maxWidth: 360,
+                              constraints: BoxConstraints(
+                                maxHeight: rm.isTablet
+                                    ? 140
+                                    : (rm.isCompact ? 94 : 112),
+                                maxWidth: rm.isTablet ? 440 : 360,
                               ),
                               child: AspectRatio(
                                 aspectRatio: 16 / 6.2,
@@ -151,7 +140,9 @@ class MainMenuScreen extends StatelessWidget {
                                   compact: true,
                                   showPlaceValues: false,
                                   showRodDigits: false,
-                                  maxHeight: 112,
+                                  maxHeight: rm.isTablet
+                                      ? 140
+                                      : (rm.isCompact ? 94 : 112),
                                 ),
                               ),
                             ),
@@ -161,6 +152,8 @@ class MainMenuScreen extends StatelessWidget {
                             spacing: 6,
                             runSpacing: 6,
                             children: [
+                              if (rm.isCompact || rm.textScale > 1.2)
+                                _NoAdsPill(label: l10n.noAdsBadge),
                               _StatPill(
                                 icon: LucideIcons.circleCheck,
                                 label:
@@ -193,7 +186,7 @@ class MainMenuScreen extends StatelessWidget {
                       title: l10n.freeMode,
                       subtitle: l10n.freeModeSubtitle,
                       icon: LucideIcons.grid3x3,
-                      accent: theme.primary,
+                      accent: cs.primary,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => const FreeModeScreen(),
@@ -209,7 +202,7 @@ class MainMenuScreen extends StatelessWidget {
                         kTotalTutorialSteps,
                       ),
                       icon: LucideIcons.graduationCap,
-                      accent: const Color(0xFF2E7D32),
+                      accent: brandTeal,
                       trailingBadge: tutorialDone >= kTotalTutorialSteps
                           ? l10n.done
                           : '${((tutorialDone / kTotalTutorialSteps) * 100).round()}%',
@@ -225,7 +218,7 @@ class MainMenuScreen extends StatelessWidget {
                       title: l10n.challengeMode,
                       subtitle: l10n.challengeModeSubtitle,
                       icon: LucideIcons.timer,
-                      accent: const Color(0xFFC65D1B),
+                      accent: brandGold,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => const ChallengeSetupScreen(),
@@ -238,10 +231,23 @@ class MainMenuScreen extends StatelessWidget {
                       title: l10n.relaxMode,
                       subtitle: l10n.relaxModeSubtitle,
                       icon: LucideIcons.leaf,
-                      accent: const Color(0xFF2C6E91),
+                      accent: brandTeal,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => const RelaxModeScreen(),
+                          builder: (_) => const RelaxSetupScreen(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _ModeCard(
+                      key: const Key('nav_exam_studio'),
+                      title: l10n.examStudioTitle,
+                      subtitle: l10n.examStudioSubtitle,
+                      icon: LucideIcons.fileSpreadsheet,
+                      accent: cs.primary,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const ExamStudioHubScreen(),
                         ),
                       ),
                     ),
@@ -252,6 +258,42 @@ class MainMenuScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _NoAdsPill extends StatelessWidget {
+  const _NoAdsPill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(LucideIcons.shieldCheck, color: Colors.white, size: 13),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

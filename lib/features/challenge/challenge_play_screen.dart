@@ -242,11 +242,10 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
     final highlightOn = controller.settings.rowHighlightEnabled;
     final confirmBtn = controller.settings.confirmAnswerWithButton;
     final totals = _current.runningTotals;
-    final isMultiRow = _current.verticalTerms.length >= 3;
 
     _pushHistory(_board, _activeRowIndex);
 
-    // Guided row-highlight mode: auto-advance through runningTotals, NEVER solve before last row.
+    // Guided row-highlight mode: auto-advance through runningTotals, auto-solve on final row.
     if (highlightOn && totals.isNotEmpty && _activeRowIndex < totals.length) {
       if (next.value == totals[_activeRowIndex]) {
         if (_activeRowIndex < totals.length - 1) {
@@ -257,9 +256,9 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
           });
           return;
         }
-        // Final row matched — settle briefly before advancing (or tap ✓ immediately).
+        // Final row matched — settle briefly then auto-advance cleanly.
         setState(() => _board = next);
-        _autoCheckTimer = Timer(const Duration(milliseconds: 550), () {
+        _autoCheckTimer = Timer(const Duration(milliseconds: 420), () {
           if (mounted && _board.value == _current.answer) {
             _markSolved();
           }
@@ -272,12 +271,12 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
 
     setState(() => _board = next);
 
-    // Free multi-row mode (or confirm toggle ON): NEVER auto-skip on accidental intermediate matches.
-    if (isMultiRow || confirmBtn) return;
+    // If user explicitly turned on manual confirm button, wait for ✓ press.
+    if (confirmBtn) return;
 
-    // Optional auto-check for 2-row drills only after 550ms settle debounce.
+    // Non-guided / Mult / Div: auto-advance once the exact final answer is reached.
     if (next.value == _current.answer) {
-      _autoCheckTimer = Timer(const Duration(milliseconds: 550), () {
+      _autoCheckTimer = Timer(const Duration(milliseconds: 420), () {
         if (mounted && _board.value == _current.answer) {
           _markSolved();
         }

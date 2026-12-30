@@ -117,6 +117,8 @@ void main() {
     });
 
     final controller = await _createController();
+    await controller.setRowHighlight(false);
+    await controller.setConfirmAnswerWithButton(true);
     await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
@@ -166,13 +168,19 @@ void main() {
     });
 
     final controller = await _createController();
+    await controller.setRowHighlight(false);
+    await controller.setConfirmAnswerWithButton(true);
     await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
       find.byKey(const Key('nav_free_mode')),
       150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
     );
     await tester.pumpAndSettle();
     Navigator.of(tester.element(find.byKey(const Key('nav_free_mode')))).push(
@@ -244,7 +252,11 @@ void main() {
     await tester.scrollUntilVisible(
       find.byKey(const Key('nav_free_mode')),
       150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
     );
     await tester.pumpAndSettle();
     Navigator.of(tester.element(find.byKey(const Key('nav_free_mode')))).push(
@@ -267,8 +279,7 @@ void main() {
     expect(find.text('+'), findsNothing, reason: 'Vertical column must not show + signs');
     expect(controller.settings.questionSide, QuestionSide.left);
 
-    await tester.tap(find.byKey(const Key('rail_highlight_toggle')));
-    await tester.pump(const Duration(milliseconds: 200));
+    // Guided auto-highlight is now ON by default!
     expect(controller.settings.rowHighlightEnabled, isTrue);
     expect(tester.widget<Text>(find.byKey(const Key('rail_row_counter'))).data, '1/15');
 
@@ -313,6 +324,8 @@ void main() {
     });
 
     final controller = await _createController();
+    await controller.setRowHighlight(false);
+    await controller.setConfirmAnswerWithButton(true);
     await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
@@ -489,6 +502,8 @@ void main() {
     });
 
     final controller = await _createController();
+    await controller.setRowHighlight(false);
+    await controller.setConfirmAnswerWithButton(true);
     await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
@@ -535,6 +550,8 @@ void main() {
     });
 
     final controller = await _createController();
+    await controller.setRowHighlight(false);
+    await controller.setConfirmAnswerWithButton(true);
     await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
@@ -645,6 +662,8 @@ void main() {
     });
 
     final controller = await _createController();
+    await controller.setRowHighlight(false);
+    await controller.setConfirmAnswerWithButton(true);
     await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
@@ -697,6 +716,8 @@ void main() {
     });
 
     final controller = await _createController();
+    await controller.setRowHighlight(false);
+    await controller.setConfirmAnswerWithButton(true);
     await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 
@@ -817,6 +838,8 @@ void main() {
     });
 
     final controller = await _createController();
+    await controller.setRowHighlight(false);
+    await controller.setConfirmAnswerWithButton(true);
     await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
 

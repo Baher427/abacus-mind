@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/theme/brand_palette.dart';
 import '../../core/theme/soroban_theme.dart';
 import '../../core/theme/stickers_catalog.dart';
 import '../../l10n/app_localizations.dart';
@@ -214,8 +215,8 @@ class _CustomAbacusStudioViewState extends State<CustomAbacusStudioView> {
         FilledButton.icon(
           key: const Key('studio_tab_open_pro_button'),
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF1B1E24),
-            foregroundColor: const Color(0xFF2DD4BF),
+            backgroundColor: kBrandNavySurface,
+            foregroundColor: kBrandTeal,
             minimumSize: const Size(double.infinity, 44),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),

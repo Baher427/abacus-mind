@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/theme/brand_palette.dart';
+
 /// Default 15 vibrant starter colors for the 4×5 (20-slot) Pro Palette Grid.
 /// Slots 15..19 start empty (`0x00000000`) so users can save their own colors.
 const List<int> kDefaultProPalette20 = [
@@ -85,10 +87,10 @@ class ProHsvColorWheelDialog extends StatefulWidget {
 }
 
 class _ProHsvColorWheelDialogState extends State<ProHsvColorWheelDialog> {
-  static const _bg = Color(0xFF1B1E24);
-  static const _panel = Color(0xFF232730);
-  static const _border = Color(0xFF3A4150);
-  static const _accent = Color(0xFF2DD4BF);
+  static const _bg = kBrandNavySurface;
+  static const _panel = kBrandNavyElevated;
+  static const _border = kBrandNavyOutline;
+  static const _accent = kBrandTeal;
 
   late HSVColor _hsv;
   late List<int> _palette;

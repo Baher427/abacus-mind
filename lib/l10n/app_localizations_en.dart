@@ -1175,7 +1175,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get watchWalkthrough => 'Watch on Abacus';
 
   @override
-  String get walkthroughSkipNext => 'Skip → Next';
+  String get walkthroughSkipNext => 'Next';
 
   @override
   String get opGroupAddSubRules => 'Add / Sub (Rules)';
@@ -1204,4 +1204,327 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get divAllowDecimalsSubtitle =>
       'Clean terminating decimals (1–2 places) with decimal dot marker on the abacus.';
+
+  @override
+  String get examStudioTitle => 'Exam Sheet Studio';
+
+  @override
+  String get examStudioSubtitle =>
+      'Design custom printable PDF exams & answer keys';
+
+  @override
+  String get examNewBlank => 'New Exam Sheet';
+
+  @override
+  String get examTemplatesSection => 'Ready-Made Templates';
+
+  @override
+  String get examSavedSection => 'Saved Exams';
+
+  @override
+  String get examEmptySaved =>
+      'No saved exams yet. Start from a template or create a new sheet.';
+
+  @override
+  String get examDuplicate => 'Duplicate';
+
+  @override
+  String get examReopen => 'Edit';
+
+  @override
+  String get examDelete => 'Delete';
+
+  @override
+  String get examSave => 'Save Exam';
+
+  @override
+  String get examSavedDone => 'Exam saved to library';
+
+  @override
+  String get examStepBasic => 'Info';
+
+  @override
+  String get examStepSections => 'Sections';
+
+  @override
+  String get examStepOrder => 'Order';
+
+  @override
+  String get examStepLayout => 'Layout';
+
+  @override
+  String get examStepPreview => 'Export';
+
+  @override
+  String get examTitleField => 'Exam Title';
+
+  @override
+  String get examShowStudentLine => 'Show Student Name Field';
+
+  @override
+  String get examStudentName => 'Student Name (optional)';
+
+  @override
+  String get examTrainerName => 'Trainer / Teacher Name';
+
+  @override
+  String get examDate => 'Date';
+
+  @override
+  String get examShowDate => 'Show Date Field';
+
+  @override
+  String get examClassGroup => 'Class / Group';
+
+  @override
+  String get examGradeLevel => 'Grade / Level';
+
+  @override
+  String get examDuration => 'Duration (minutes)';
+
+  @override
+  String get examInstructions => 'Instructions';
+
+  @override
+  String get examSchoolName => 'School / Academy Name';
+
+  @override
+  String get examTotalModeAuto => 'Auto Total';
+
+  @override
+  String get examTotalModeQuota => 'Fixed Quota';
+
+  @override
+  String get examTargetTotal => 'Target Questions';
+
+  @override
+  String get examAllocated => 'Allocated';
+
+  @override
+  String get examRemaining => 'Remaining';
+
+  @override
+  String get examDistributeRemaining => 'Distribute Remaining';
+
+  @override
+  String get examSyncTotal => 'Sync Total';
+
+  @override
+  String get examAddSection => 'Add Section';
+
+  @override
+  String get examSectionTitle => 'Section Title';
+
+  @override
+  String get examSectionInstructions => 'Section Instructions';
+
+  @override
+  String get examCatAddition => 'Mental Arithmetic (+/−)';
+
+  @override
+  String get examCatSubtraction => 'Subtraction';
+
+  @override
+  String get examCatMultiplication => 'Multiplication';
+
+  @override
+  String get examCatDivision => 'Division';
+
+  @override
+  String get examCatMixed => 'Mixed';
+
+  @override
+  String get examDisplayInherit => 'Auto';
+
+  @override
+  String get examDisplayVertical => 'Vertical';
+
+  @override
+  String get examDisplayHorizontal => 'Horizontal';
+
+  @override
+  String get examPlacementAuto => 'Auto Flow';
+
+  @override
+  String get examPlacementNewCol => 'New Column';
+
+  @override
+  String get examPlacementFullWidth => 'Full Width';
+
+  @override
+  String get examPlacementNewPage => 'New Page';
+
+  @override
+  String get examSectionOrderTab => 'Section Order';
+
+  @override
+  String get examIndividualOrderTab => 'Questions';
+
+  @override
+  String get examRegenerateAll => 'Regenerate All';
+
+  @override
+  String get examNumberingContinuous => 'Continuous (1..N)';
+
+  @override
+  String get examNumberingPerSection => 'Restart Per Section';
+
+  @override
+  String get examLayoutTab => 'Page Layout';
+
+  @override
+  String get examDesignTab => 'Design & Brand';
+
+  @override
+  String get examPaperSize => 'Paper Size';
+
+  @override
+  String get examOrientation => 'Orientation';
+
+  @override
+  String get examPortrait => 'Portrait';
+
+  @override
+  String get examLandscape => 'Landscape';
+
+  @override
+  String get examLayoutStyle => 'Layout Style';
+
+  @override
+  String get examLayoutSingle => '1 Column';
+
+  @override
+  String get examLayoutTwo => '2 Columns';
+
+  @override
+  String get examLayoutThree => '3 Columns';
+
+  @override
+  String get examLayoutGrid => 'Grid';
+
+  @override
+  String get examLayoutMental => 'Mental Columns';
+
+  @override
+  String get examLayoutMixed => 'Mixed';
+
+  @override
+  String get examMargins => 'Margins (mm)';
+
+  @override
+  String get examColumnGap => 'Column Gap (mm)';
+
+  @override
+  String get examQuestionGap => 'Question Gap (mm)';
+
+  @override
+  String get examFontSize => 'Font Size (pt)';
+
+  @override
+  String get examGridColumns => 'Grid Columns';
+
+  @override
+  String get examAnswerBoxStyle => 'Answer Style';
+
+  @override
+  String get examShowPageNumbers => 'Show Page Numbers';
+
+  @override
+  String get examShowBorders => 'Show Question Borders';
+
+  @override
+  String get examShowSeparators => 'Section Spacing';
+
+  @override
+  String get examShowScoreBox => 'Show Score Box';
+
+  @override
+  String get examTemplateMinimal => 'Minimal Educational';
+
+  @override
+  String get examTemplateProfessional => 'Professional Exam';
+
+  @override
+  String get examTemplateChildFriendly => 'Child-Friendly';
+
+  @override
+  String get examTemplateMental => 'Mental Arithmetic';
+
+  @override
+  String get examTemplateCompetition => 'Competition Exam';
+
+  @override
+  String get examLogoPlacement => 'Logo Placement';
+
+  @override
+  String get examPickCustomLogo => 'Pick Logo Image';
+
+  @override
+  String get examUseAppLogo => 'Use App Logo';
+
+  @override
+  String get examFooterText => 'Footer Text';
+
+  @override
+  String get examExportQuestionsOnly => 'Questions Only';
+
+  @override
+  String get examExportWithAnswers => 'With Answers';
+
+  @override
+  String get examExportAnswerKey => 'Answer Key';
+
+  @override
+  String get examExportBoth => 'Exam + Key';
+
+  @override
+  String get examPrint => 'Print';
+
+  @override
+  String get examSharePdf => 'Share / Save PDF';
+
+  @override
+  String get examTestSample => 'Preview 3 Samples';
+
+  @override
+  String get examUseAbacusRules => 'Use Abacus (Soroban) Rules';
+
+  @override
+  String get examUseCustomRange => 'Custom Min / Max Range';
+
+  @override
+  String get examOperandCount => 'Operands / Rows';
+
+  @override
+  String get examCarryMode => 'Carry Constraint';
+
+  @override
+  String get examBorrowMode => 'Borrow Constraint';
+
+  @override
+  String get examConstraintAny => 'Any';
+
+  @override
+  String get examConstraintNone => 'No Carry/Borrow';
+
+  @override
+  String get examConstraintRequire => 'Require';
+
+  @override
+  String get examDivisionMode => 'Division Type';
+
+  @override
+  String get examDivExact => 'Exact';
+
+  @override
+  String get examDivDecimal => 'Decimals';
+
+  @override
+  String get examDivRemainder => 'Remainder';
+
+  @override
+  String get examAllowNegInter => 'Allow negative intermediate';
+
+  @override
+  String get examAllowNegResult => 'Allow negative result';
 }

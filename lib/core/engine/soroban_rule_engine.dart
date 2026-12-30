@@ -412,6 +412,8 @@ class SorobanRuleConfig {
 /// Persisted Flash Anzan session settings.
 class FlashSessionConfig {
   const FlashSessionConfig({
+    this.operation = SorobanOperation.verticalChain,
+    this.multDivConfig = const MultDivConfig(),
     this.ruleConfig = const SorobanRuleConfig(
       digits: 1,
       rowCount: 5,
@@ -429,6 +431,12 @@ class FlashSessionConfig {
     this.antiConfusion = true,
     this.tickSound = true,
   });
+
+  /// Operation family (`verticalChain`, `multiplication1Digit`, or `division`).
+  final SorobanOperation operation;
+
+  /// Custom digit-count & decimal configuration for Multiply/Divide flashes.
+  final MultDivConfig multDivConfig;
 
   final SorobanRuleConfig ruleConfig;
 
@@ -451,6 +459,8 @@ class FlashSessionConfig {
   final bool tickSound;
 
   FlashSessionConfig copyWith({
+    SorobanOperation? operation,
+    MultDivConfig? multDivConfig,
     SorobanRuleConfig? ruleConfig,
     int? speedMs,
     bool? endlessSession,
@@ -464,6 +474,8 @@ class FlashSessionConfig {
     bool? tickSound,
   }) =>
       FlashSessionConfig(
+        operation: operation ?? this.operation,
+        multDivConfig: multDivConfig ?? this.multDivConfig,
         ruleConfig: ruleConfig ?? this.ruleConfig,
         speedMs: (speedMs ?? this.speedMs).clamp(150, 3000),
         endlessSession: endlessSession ?? this.endlessSession,
@@ -478,6 +490,8 @@ class FlashSessionConfig {
       );
 
   Map<String, dynamic> toJson() => {
+        'operation': operation.name,
+        'multDivConfig': multDivConfig.toJson(),
         'ruleConfig': ruleConfig.toJson(),
         'speedMs': speedMs,
         'endlessSession': endlessSession,
@@ -491,7 +505,22 @@ class FlashSessionConfig {
         'tickSound': tickSound,
       };
 
+  static SorobanOperation _parseFlashOperation(dynamic raw) {
+    if (raw == SorobanOperation.multiplication1Digit.name) {
+      return SorobanOperation.multiplication1Digit;
+    }
+    if (raw == SorobanOperation.division.name) {
+      return SorobanOperation.division;
+    }
+    return SorobanOperation.verticalChain;
+  }
+
   factory FlashSessionConfig.fromJson(Map<String, dynamic> json) {
+    final op = _parseFlashOperation(json['operation']);
+    final mdJson = json['multDivConfig'];
+    final md = mdJson is Map<String, dynamic>
+        ? MultDivConfig.fromJson(mdJson)
+        : const MultDivConfig();
     final ruleJson = json['ruleConfig'];
     final rule = ruleJson is Map<String, dynamic>
         ? SorobanRuleConfig.fromJson(ruleJson)
@@ -514,6 +543,8 @@ class FlashSessionConfig {
           )
         : (legacyTick ? FlashSoundProfile.woodTick : FlashSoundProfile.silent);
     return FlashSessionConfig(
+      operation: op,
+      multDivConfig: md,
       ruleConfig: rule,
       speedMs: ((json['speedMs'] as num?)?.toInt() ?? 1000).clamp(150, 3000),
       endlessSession: (json['endlessSession'] as bool?) ?? true,

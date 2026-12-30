@@ -416,29 +416,32 @@ class _SorobanWidgetState extends State<SorobanWidget> {
                   headerGap -
                   digitFooterH -
                   footerGap)
-              .clamp(64.0, compact ? 420.0 : 580.0)
+              .clamp(64.0, compact ? 420.0 : 640.0)
               .toDouble();
 
-          // True tablet proportions: cap rod width proportionally to height so
-          // 5/7-rod boards on wide tablets never stretch awkward empty gaps.
-          final maxBeadW = compact ? 54.0 : 94.0;
-          final targetBeadW = (rawInnerH / 3.45).clamp(18.0, maxBeadW);
-          final maxProportionalInnerW = rodCount * (targetBeadW / 0.86);
+          // Generous full-space sizing with clean margins: fills landscape phones
+          // comfortably while keeping balanced proportions on wide tablets.
+          final maxBeadW =
+              compact ? 58.0 : (maxAvailW >= 900 ? 114.0 : 96.0);
+          final maxRodW = compact
+              ? 64.0
+              : (rawInnerH * 0.44).clamp(68.0, 136.0);
+          final maxProportionalInnerW = rodCount * maxRodW;
           final boardInnerW = math
               .min(maxAvailInnerW, maxProportionalInnerW)
-              .clamp(110.0, 1360.0)
+              .clamp(110.0, 1380.0)
               .toDouble();
           final effectiveTotalW = boardInnerW + framePad * 2;
           final rodW = boardInnerW / rodCount;
 
           final beadW = (rodW * 0.90).clamp(11.0, maxBeadW);
-          final maxNaturalInnerH = (beadW * 0.58 * 5.20) / 0.70 + 18.0;
+          final maxNaturalInnerH = (beadW * 0.62 * 5.35) / 0.70 + 24.0;
           final boardInnerH = rawInnerH
               .clamp(
                 64.0,
                 compact
                     ? 420.0
-                    : math.max(120.0, math.min(maxNaturalInnerH, 580.0)),
+                    : math.max(120.0, math.min(maxNaturalInnerH, 640.0)),
               )
               .toDouble();
           final beamH = (boardInnerH * 0.068).clamp(7.0, 19.0);
