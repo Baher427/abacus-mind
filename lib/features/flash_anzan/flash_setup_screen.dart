@@ -27,7 +27,6 @@ class FlashSetupScreen extends StatefulWidget {
 
 class _FlashSetupScreenState extends State<FlashSetupScreen>
     with SingleTickerProviderStateMixin {
-  static const _countOptions = [3, 5, 7, 10, 12, 15, 20, 25, 30];
   static const _sessionSizeOptions = [5, 10, 15, 20, 30, 50];
 
   late TabController _tabController;
@@ -273,25 +272,21 @@ class _FlashSetupScreenState extends State<FlashSetupScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (isRules) ...[
-                  UnifiedDropdownField<int>(
-                    fieldKey: ValueKey('flash_count_dropdown_${mode.name}'),
-                    value: _countOptions.contains(rule.rowCount)
-                        ? rule.rowCount
-                        : 5,
+                  UnifiedStepperSlider(
+                    minusKey: ValueKey('flash_count_minus_${mode.name}'),
+                    plusKey: ValueKey('flash_count_plus_${mode.name}'),
+                    sliderKey: ValueKey('flash_count_slider_${mode.name}'),
+                    icon: LucideIcons.listOrdered,
                     label: l10n.flashCountLabel,
-                    prefixIcon: LucideIcons.listOrdered,
-                    items: _countOptions
-                        .map((c) => UnifiedDropdownField.textItem(c, '$c'))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) {
-                        update(
-                          cfg.copyWith(ruleConfig: rule.copyWith(rowCount: v)),
-                        );
-                      }
-                    },
+                    valueLabel: '${rule.rowCount.clamp(2, 30)}',
+                    value: rule.rowCount.clamp(2, 30),
+                    min: 2,
+                    max: 30,
+                    onChanged: (v) => update(
+                      cfg.copyWith(ruleConfig: rule.copyWith(rowCount: v)),
+                    ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
                 ],
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,

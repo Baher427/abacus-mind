@@ -385,3 +385,87 @@ class UnifiedPrimaryButton extends StatelessWidget {
     );
   }
 }
+
+/// Unified stepper + slider matching the Exam Studio "عدد الطوابق" visual style:
+/// icon + label/current value + filledTonal `−` / `+` buttons + smooth `Slider`.
+class UnifiedStepperSlider extends StatelessWidget {
+  const UnifiedStepperSlider({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.valueLabel,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+    this.minusKey,
+    this.plusKey,
+    this.sliderKey,
+  });
+
+  final IconData icon;
+  final String label;
+  final String valueLabel;
+  final int value;
+  final int min;
+  final int max;
+  final ValueChanged<int> onChanged;
+  final Key? minusKey;
+  final Key? plusKey;
+  final Key? sliderKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final clamped = value.clamp(min, max);
+    final divisions = max > min ? (max - min) : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 17, color: cs.primary),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                '$label: $valueLabel',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            IconButton.filledTonal(
+              key: minusKey,
+              visualDensity: VisualDensity.compact,
+              onPressed: clamped > min ? () => onChanged(clamped - 1) : null,
+              icon: const Icon(LucideIcons.minus, size: 16),
+            ),
+            IconButton.filledTonal(
+              key: plusKey,
+              visualDensity: VisualDensity.compact,
+              onPressed: clamped < max ? () => onChanged(clamped + 1) : null,
+              icon: const Icon(LucideIcons.plus, size: 16),
+            ),
+          ],
+        ),
+        Slider(
+          key: sliderKey,
+          min: min.toDouble(),
+          max: max.toDouble(),
+          divisions: divisions,
+          value: clamped.toDouble(),
+          label: valueLabel,
+          onChanged: (v) {
+            final next = v.round().clamp(min, max);
+            if (next != clamped) onChanged(next);
+          },
+        ),
+      ],
+    );
+  }
+}

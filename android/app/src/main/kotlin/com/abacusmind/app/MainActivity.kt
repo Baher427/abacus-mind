@@ -26,12 +26,14 @@ class MainActivity : FlutterActivity() {
     private val platformChannelName = "com.abacusmind.app/platform"
 
     private var soundPool: SoundPool? = null
+    private var lowLatencyAudio: LowLatencyAudioEngine? = null
     private val loadedSoundIds = mutableSetOf<Int>()
     private var audioWarmedUp = false
 
     private var cachedVibrator: Vibrator? = null
     private var cachedHasVibrator: Boolean = false
     private var cachedHasAmplitudeControl: Boolean = false
+    private var cachedSupportsPrimitives: Boolean = false
 
     private var beadUpId: Int = 0
     private var beadDownId: Int = 0
@@ -47,6 +49,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         initVibratorCache()
+        lowLatencyAudio = LowLatencyAudioEngine(this)
         initSoundPool()
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, soundChannelName)
@@ -54,44 +57,79 @@ class MainActivity : FlutterActivity() {
                 val volArg = (call.argument<Double>("volume") ?: 1.0).toFloat().coerceIn(0f, 1f)
                 when (call.method) {
                     "warmUpAudio" -> {
+                        lowLatencyAudio?.setSessionActive(true)
                         warmUpAudioPipeline()
                         result.success(null)
                     }
+                    "setAudioSessionActive" -> {
+                        val active = call.argument<Boolean>("active") ?: false
+                        lowLatencyAudio?.setSessionActive(active)
+                        result.success(null)
+                    }
+                    "playWalkthroughBead" -> {
+                        // Quiet bead snap ONLY — zero haptics during guided walkthrough.
+                        val towardBeam = call.argument<Boolean>("towardBeam") ?: true
+                        if (volArg > 0f) {
+                            val key = if (towardBeam) "bead_up" else "bead_down"
+                            val id = if (towardBeam) beadUpId else beadDownId
+                            if (lowLatencyAudio?.play(key, volArg) != true) {
+                                playSample(id, volArg, jitter = false)
+                            }
+                        }
+                        result.success(null)
+                    }
                     "playBeadImpact" -> {
-                        // Single atomic IPC call: fires sound + physical impact haptic
-                        // simultaneously with zero double-channel overhead.
+                        // Single atomic IPC call: fires low-latency audio + calibrated
+                        // physical impact haptic simultaneously.
                         val towardBeam = call.argument<Boolean>("towardBeam") ?: true
                         val soundEnabled = call.argument<Boolean>("soundEnabled") ?: true
                         val hapticsEnabled = call.argument<Boolean>("hapticsEnabled") ?: true
-                        val durationMs = (call.argument<Int>("durationMs") ?: if (towardBeam) 12 else 9)
-                            .toLong().coerceIn(5L, 80L)
-                        val amplitude = (call.argument<Int>("amplitude") ?: if (towardBeam) 200 else 155)
+                        val durationMs = (call.argument<Int>("durationMs") ?: if (towardBeam) 26 else 20)
+                            .toLong().coerceIn(10L, 80L)
+                        val amplitude = (call.argument<Int>("amplitude") ?: if (towardBeam) 235 else 190)
                             .coerceIn(1, 255)
+                        val intensity = (call.argument<Double>("hapticIntensity") ?: 0.7)
+                            .toFloat().coerceIn(0.2f, 1.0f)
 
                         if (soundEnabled && volArg > 0f) {
+                            val key = if (towardBeam) "bead_up" else "bead_down"
                             val id = if (towardBeam) beadUpId else beadDownId
-                            val scale = if (towardBeam) 0.94f else 0.92f
-                            playSample(id, scale * volArg)
+                            val gain = (if (towardBeam) 0.96f else 0.94f) * volArg
+                            if (lowLatencyAudio?.play(key, gain) != true) {
+                                playSample(id, gain, jitter = false)
+                            }
                         }
                         if (hapticsEnabled) {
-                            triggerImpactHaptic(towardBeam, durationMs, amplitude)
+                            triggerImpactHaptic(towardBeam, durationMs, amplitude, intensity)
                         }
                         result.success(null)
                     }
                     "playBeadUp" -> {
-                        playSample(beadUpId, 0.92f * volArg)
+                        val gain = 0.94f * volArg
+                        if (lowLatencyAudio?.play("bead_up", gain) != true) {
+                            playSample(beadUpId, gain, jitter = false)
+                        }
                         result.success(null)
                     }
                     "playBeadDown" -> {
-                        playSample(beadDownId, 0.90f * volArg)
+                        val gain = 0.92f * volArg
+                        if (lowLatencyAudio?.play("bead_down", gain) != true) {
+                            playSample(beadDownId, gain, jitter = false)
+                        }
                         result.success(null)
                     }
                     "playSweep" -> {
-                        playSample(sweepId, 0.94f * volArg, jitter = false)
+                        val gain = 0.94f * volArg
+                        if (lowLatencyAudio?.play("sweep", gain) != true) {
+                            playSample(sweepId, gain, jitter = false)
+                        }
                         result.success(null)
                     }
                     "playFlashTick" -> {
-                        playSample(flashTickId, 0.86f * volArg, jitter = false)
+                        val gain = 0.88f * volArg
+                        if (lowLatencyAudio?.play("flash_tick", gain) != true) {
+                            playSample(flashTickId, gain, jitter = false)
+                        }
                         result.success(null)
                     }
                     "playFlashProfile" -> {
@@ -104,20 +142,29 @@ class MainActivity : FlutterActivity() {
                             "silent" -> 0
                             else -> flashTickId
                         }
-                        if (id != 0 && volArg > 0f) {
-                            playSample(id, 0.90f * volArg, jitter = false)
+                        if (profile != "silent" && volArg > 0f) {
+                            val gain = 0.90f * volArg
+                            if (lowLatencyAudio?.play(profile, gain) != true && id != 0) {
+                                playSample(id, gain, jitter = false)
+                            }
                         }
                         result.success(null)
                     }
                     "playFlashGo" -> {
                         if (volArg > 0f) {
-                            playSample(flashGoId, 0.88f * volArg, jitter = false)
+                            val gain = 0.88f * volArg
+                            if (lowLatencyAudio?.play("flash_go", gain) != true) {
+                                playSample(flashGoId, gain, jitter = false)
+                            }
                         }
                         result.success(null)
                     }
                     "playFlashComplete" -> {
                         if (volArg > 0f) {
-                            playSample(flashCompleteId, 0.88f * volArg, jitter = false)
+                            val gain = 0.88f * volArg
+                            if (lowLatencyAudio?.play("flash_complete", gain) != true) {
+                                playSample(flashCompleteId, gain, jitter = false)
+                            }
                         }
                         result.success(null)
                     }
@@ -188,6 +235,16 @@ class MainActivity : FlutterActivity() {
         cachedHasAmplitudeControl = cachedHasVibrator &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             cachedVibrator?.hasAmplitudeControl() == true
+        cachedSupportsPrimitives = cachedHasVibrator &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            try {
+                cachedVibrator?.areAllPrimitivesSupported(
+                    VibrationEffect.Composition.PRIMITIVE_CLICK,
+                    VibrationEffect.Composition.PRIMITIVE_TICK,
+                ) == true
+            } catch (_: Exception) {
+                false
+            }
     }
 
     private fun warmUpAudioPipeline() {
@@ -203,17 +260,27 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun triggerImpactHaptic(towardBeam: Boolean, durationMs: Long, amplitude: Int) {
+    private fun triggerImpactHaptic(
+        towardBeam: Boolean,
+        durationMs: Long,
+        amplitude: Int,
+        intensity: Float,
+    ) {
         val vib = cachedVibrator ?: return
         if (!cachedHasVibrator) return
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !cachedHasAmplitudeControl) {
-                val effectId = if (towardBeam) {
-                    VibrationEffect.EFFECT_CLICK
+            vib.cancel()
+            if (cachedSupportsPrimitives && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val primId = if (towardBeam) {
+                    VibrationEffect.Composition.PRIMITIVE_CLICK
                 } else {
-                    VibrationEffect.EFFECT_TICK
+                    VibrationEffect.Composition.PRIMITIVE_TICK
                 }
-                val effect = VibrationEffect.createPredefined(effectId)
+                val scale = (if (towardBeam) intensity else intensity * 0.82f)
+                    .coerceIn(0.55f, 1.0f)
+                val effect = VibrationEffect.startComposition()
+                    .addPrimitive(primId, scale)
+                    .compose()
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     val attrs = VibrationAttributes.Builder()
                         .setUsage(VibrationAttributes.USAGE_TOUCH)
@@ -557,15 +624,16 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun playSample(soundId: Int, volume: Float, jitter: Boolean = true) {
+    private fun playSample(soundId: Int, volume: Float, jitter: Boolean = false) {
         if (soundId == 0 || volume <= 0f) return
-        val pitchRate = if (jitter) 0.96f + Random.nextFloat() * 0.08f else 1.0f
-        val vol = if (jitter) {
-            (volume * (0.92f + Random.nextFloat() * 0.08f)).coerceIn(0f, 1f)
-        } else {
-            volume.coerceIn(0f, 1f)
-        }
-        soundPool?.play(soundId, vol, vol, 1, 0, pitchRate)
+        // Force 1.0f rate so Android AudioFlinger stays on the FastMixer path.
+        val vol = volume.coerceIn(0f, 1f)
+        soundPool?.play(soundId, vol, vol, 1, 0, 1.0f)
+    }
+
+    override fun onPause() {
+        lowLatencyAudio?.onPause()
+        super.onPause()
     }
 
     override fun onResume() {
@@ -579,6 +647,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        lowLatencyAudio?.release()
+        lowLatencyAudio = null
         soundPool?.release()
         soundPool = null
         loadedSoundIds.clear()

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/engine/soroban_board.dart';
 import '../../core/theme/soroban_theme.dart';
 import '../../core/theme/stickers_catalog.dart';
 import '../../shared/widgets/sticker_overlay.dart';
@@ -25,6 +26,7 @@ class SorobanBackdrop extends StatelessWidget {
     this.stickerPlacement = StickerPlacement.hidden,
     this.stickerOpacity = 0.65,
     this.placedStickers = const [],
+    this.zoneLabels = const [],
   });
 
   final int rodCount;
@@ -39,6 +41,7 @@ class SorobanBackdrop extends StatelessWidget {
   final StickerPlacement stickerPlacement;
   final double stickerOpacity;
   final List<PlacedSticker> placedStickers;
+  final List<SorobanZoneLabel> zoneLabels;
 
   bool _hasUnitDot(int rodIndex) => (rodCount - 1 - rodIndex) % 3 == 0;
 
@@ -197,6 +200,24 @@ class SorobanBackdrop extends StatelessWidget {
                 ),
               ),
             ),
+          // Optional zone divider lines (used in 3-zone division walkthroughs).
+          if (zoneLabels.length > 1)
+            for (var z = 0; z < zoneLabels.length - 1; z++)
+              Positioned(
+                left: ((zoneLabels[z].endRod + zoneLabels[z + 1].startRod) / 2 +
+                            0.5) *
+                        rodW -
+                    1.0,
+                top: 0,
+                width: 2.0,
+                height: boardInnerH,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Color(zoneLabels[z + 1].accentHex)
+                        .withValues(alpha: 0.72),
+                  ),
+                ),
+              ),
           // Central reckoning beam with crisp zero-blur unit dots.
           Positioned(
             left: 0,

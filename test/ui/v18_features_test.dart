@@ -242,6 +242,8 @@ void main() {
           )
           .first,
     );
+    await tester.ensureVisible(find.byKey(const Key('nav_relax')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('nav_relax')));
     await tester.pumpAndSettle();
     expect(find.byType(RelaxSetupScreen), findsOneWidget);

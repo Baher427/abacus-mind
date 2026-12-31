@@ -124,19 +124,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Default tab is Challenge; row count dropdown visible for Rules.
+    // Default tab is Challenge; row count stepper+slider visible for Rules.
     expect(
-      find.byKey(const ValueKey('flash_count_dropdown_challenge')),
+      find.byKey(const ValueKey('flash_count_slider_challenge')),
       findsOneWidget,
     );
 
-    // Switch to Multiply -> row count dropdown hides, mult digit chips show.
+    // Switch to Multiply -> row count stepper hides, mult digit chips show.
     await tester.tap(find.byKey(const Key('flash_op_mult_challenge')));
     await tester.pumpAndSettle();
     expect(controller.flashConfig.operation,
         SorobanOperation.multiplication1Digit);
     expect(
-      find.byKey(const ValueKey('flash_count_dropdown_challenge')),
+      find.byKey(const ValueKey('flash_count_slider_challenge')),
       findsNothing,
     );
     expect(
@@ -165,7 +165,7 @@ void main() {
     await tester.tap(find.byKey(const Key('flash_tab_training')));
     await tester.pumpAndSettle();
     expect(
-      find.byKey(const ValueKey('flash_count_dropdown_training')),
+      find.byKey(const ValueKey('flash_count_slider_training')),
       findsNothing,
     );
     expect(
@@ -173,11 +173,15 @@ void main() {
       findsOneWidget,
     );
 
-    // Switch back to Rules -> row count dropdown returns.
+    // Switch back to Rules -> row count stepper+slider returns.
     await tester.tap(find.byKey(const Key('flash_op_rules_training')));
     await tester.pumpAndSettle();
     expect(
-      find.byKey(const ValueKey('flash_count_dropdown_training')),
+      find.byKey(const ValueKey('flash_count_slider_training')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('flash_count_plus_training')),
       findsOneWidget,
     );
   });

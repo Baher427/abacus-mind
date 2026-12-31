@@ -11,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/app_scope.dart';
 import '../../shared/widgets/orientation_guard.dart';
 import '../../shared/widgets/quick_clear_button.dart';
+import '../../shared/widgets/soroban_walkthrough_view.dart';
 import '../board/soroban_widget.dart';
 import 'vertical_question_rail.dart';
 
@@ -298,6 +299,7 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
       setState(() {
         _index++;
         _activeRowIndex = 0;
+        _wrongTick = 0;
         _board = _board.reset();
         _history.clear();
         _rowCheckpoints
@@ -532,6 +534,67 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
                   minHeight: 2.5,
                   borderRadius: BorderRadius.circular(999),
                 ),
+                if (_wrongTick > 0 && !_transitioning) ...[
+                  const SizedBox(height: 3),
+                  Container(
+                    key: const Key('challenge_wrong_banner'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cs.errorContainer.withValues(alpha: 0.75),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          LucideIcons.circleAlert,
+                          size: 16,
+                          color: cs.onErrorContainer,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            Localizations.localeOf(context).languageCode == 'ar'
+                                ? 'إجابتك: ${_board.formattedValue}  •  الإجابة الصحيحة: ${_current.formattedAnswer}'
+                                : 'Your answer: ${_board.formattedValue}  •  Correct: ${_current.formattedAnswer}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: cs.onErrorContainer,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        TextButton.icon(
+                          key: const Key('challenge_watch_walkthrough_button'),
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => SorobanWalkthroughScreen(
+                                title: _current.displayExpression,
+                                problem: _current,
+                              ),
+                            ),
+                          ),
+                          icon: const Icon(LucideIcons.playCircle, size: 15),
+                          label: Text(
+                            l10n.watchWalkthrough,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 3),
                 Expanded(
                   child: LayoutBuilder(

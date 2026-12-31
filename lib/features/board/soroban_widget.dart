@@ -1,11 +1,11 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../core/engine/soroban_board.dart';
 import '../../core/engine/soroban_rod.dart';
+import '../../core/services/feedback_service.dart';
 import '../../core/theme/soroban_theme.dart';
 import '../../core/theme/stickers_catalog.dart';
 import '../../shared/widgets/app_scope.dart';
@@ -160,6 +160,7 @@ class SorobanWidget extends StatefulWidget {
     this.placedStickersOverride,
     this.beadAnimationDuration = const Duration(milliseconds: 68),
     this.beadAnimationCurve = Curves.easeOutCubic,
+    this.zoneLabels = const [],
   });
 
   final SorobanBoard board;
@@ -182,6 +183,7 @@ class SorobanWidget extends StatefulWidget {
   final List<PlacedSticker>? placedStickersOverride;
   final Duration beadAnimationDuration;
   final Curve beadAnimationCurve;
+  final List<SorobanZoneLabel> zoneLabels;
 
   @override
   State<SorobanWidget> createState() => _SorobanWidgetState();
@@ -199,8 +201,9 @@ class _SorobanWidgetState extends State<SorobanWidget>
   late SorobanBoard _latestBoard;
   _RodPaintCache? _paintCache;
   String? _activeSpritePath;
-  ui.Image? _spriteImage;
   bool _audioWarmed = false;
+  bool _sessionActive = false;
+  FeedbackService? _boundFeedback;
 
   void _syncRodLists(int rodCount) {
     while (_rodTicks.length < rodCount) {
@@ -229,8 +232,7 @@ class _SorobanWidgetState extends State<SorobanWidget>
     final path = beadSpriteAsset(widget.beadShape);
     if (_activeSpritePath != path) {
       _activeSpritePath = path;
-      _spriteImage = SorobanBeadImageCache.get(path);
-      if (_spriteImage == null) {
+      if (SorobanBeadImageCache.get(path) == null) {
         SorobanBeadImageCache.ensureLoaded(path);
       }
     }
@@ -238,13 +240,7 @@ class _SorobanWidgetState extends State<SorobanWidget>
 
   void _onSpriteLoaded() {
     if (!mounted) return;
-    final path = _activeSpritePath;
-    if (path == null) return;
-    final loaded = SorobanBeadImageCache.get(path);
-    if (loaded != null && loaded != _spriteImage) {
-      _spriteImage = loaded;
-      _bumpAllRods();
-    }
+    _bumpAllRods();
   }
 
   void _ensurePaintCache() {
@@ -276,10 +272,18 @@ class _SorobanWidgetState extends State<SorobanWidget>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_audioWarmed && widget.interactive) {
-      _audioWarmed = true;
-      context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier?.feedback
-          .warmUpAudio();
+    final fb =
+        context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier?.feedback;
+    if (fb != null && widget.interactive) {
+      _boundFeedback = fb;
+      if (!_audioWarmed) {
+        _audioWarmed = true;
+        fb.warmUpAudio();
+      }
+      if (!_sessionActive) {
+        _sessionActive = true;
+        fb.setSorobanSessionActive(true);
+      }
     }
   }
 
@@ -320,6 +324,10 @@ class _SorobanWidgetState extends State<SorobanWidget>
 
   @override
   void dispose() {
+    if (_sessionActive) {
+      _sessionActive = false;
+      _boundFeedback?.setSorobanSessionActive(false);
+    }
     SorobanBeadImageCache.removeListener(_onSpriteLoaded);
     _ticker.dispose();
     for (final n in _rodTicks) {
@@ -530,8 +538,8 @@ class _SorobanWidgetState extends State<SorobanWidget>
     }
 
     final progress = travel > 0 ? (clampedDy.abs() / travel) : 0.0;
-    // Commit at 0.84 right as the physical bead edge kisses the beam/bottom!
-    if (progress >= 0.84) {
+    // Commit at 0.72 right as the physical bead kisses the beam/bottom!
+    if (progress >= 0.72) {
       _commitSessionDirection(session);
       session.initiallyActive = !session.initiallyActive;
       session.committedOnImpact = true;
@@ -662,8 +670,11 @@ class _SorobanWidgetState extends State<SorobanWidget>
           final availH = constraints.maxHeight.isFinite
               ? constraints.maxHeight.clamp(84.0, safeMaxH)
               : safeMaxH;
+          final hasZones = widget.zoneLabels.isNotEmpty && !compact;
+          final zoneHeaderH = hasZones ? 20.0 : 0.0;
           final rawInnerH = (availH -
                   framePad * 2 -
+                  zoneHeaderH -
                   labelHeaderH -
                   headerGap -
                   digitFooterH -
@@ -762,6 +773,7 @@ class _SorobanWidgetState extends State<SorobanWidget>
                   stickerPlacement: resolvedPlacement,
                   stickerOpacity: resolvedOpacity,
                   placedStickers: resolvedStickers,
+                  zoneLabels: widget.zoneLabels,
                 ),
                 // Zero-allocation per-rod Canvas layer: dragging rod r repaints
                 // ONLY 1 canvas (5 beads) with zero widget tree rebuilds!
@@ -777,7 +789,8 @@ class _SorobanWidgetState extends State<SorobanWidget>
                           repaint: _rodTicks[r],
                           state: _rodStates[r],
                           cache: paintCache,
-                          sprite: _spriteImage,
+                          spritePath: _activeSpritePath ??
+                              beadSpriteAsset(widget.beadShape),
                           rodW: rodW,
                           beadW: beadW,
                           beadH: beadH,
@@ -816,12 +829,61 @@ class _SorobanWidgetState extends State<SorobanWidget>
             ),
           );
 
+          final isArabic =
+              Localizations.maybeLocaleOf(context)?.languageCode == 'ar';
           return Center(
             child: SizedBox(
               width: effectiveTotalW,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (hasZones) ...[
+                    SizedBox(
+                      height: zoneHeaderH,
+                      width: effectiveTotalW,
+                      child: Stack(
+                        children: [
+                          for (final z in widget.zoneLabels)
+                            Positioned(
+                              left: framePad + z.startRod * rodW + 2,
+                              width: ((z.endRod - z.startRod + 1) * rodW - 4)
+                                  .clamp(12.0, boardInnerW),
+                              top: 0,
+                              height: zoneHeaderH - 2,
+                              child: Container(
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: Color(z.accentHex)
+                                      .withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: Color(z.accentHex)
+                                        .withValues(alpha: 0.48),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                    child: Text(
+                                      isArabic ? z.labelAr : z.labelEn,
+                                      style: TextStyle(
+                                        fontSize: 10.0,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(z.accentHex),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (effectiveShowPlaces) ...[
                     SizedBox(
                       height: labelHeaderH,
@@ -1005,7 +1067,7 @@ class _SorobanRodPainter extends CustomPainter {
     required Listenable repaint,
     required this.state,
     required this.cache,
-    required this.sprite,
+    required this.spritePath,
     required this.rodW,
     required this.beadW,
     required this.beadH,
@@ -1013,7 +1075,7 @@ class _SorobanRodPainter extends CustomPainter {
 
   final _RodAnimState state;
   final _RodPaintCache cache;
-  final ui.Image? sprite;
+  final String spritePath;
   final double rodW;
   final double beadW;
   final double beadH;
@@ -1022,7 +1084,9 @@ class _SorobanRodPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final baseLeft = (rodW - beadW) * 0.5;
     final theme = cache.theme;
-    final img = sprite;
+    // Always fetch live decoded 3D sprite from cache so async load never stays
+    // stuck on the flat hexagon fallback.
+    final img = SorobanBeadImageCache.get(spritePath);
     final Rect? srcRect = img != null
         ? Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble())
         : null;
@@ -1092,7 +1156,7 @@ class _SorobanRodPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SorobanRodPainter oldDelegate) =>
       oldDelegate.cache != cache ||
-      oldDelegate.sprite != sprite ||
+      oldDelegate.spritePath != spritePath ||
       oldDelegate.rodW != rodW ||
       oldDelegate.beadW != beadW ||
       oldDelegate.beadH != beadH;

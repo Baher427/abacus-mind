@@ -228,77 +228,24 @@ class _ExamSectionConfigSheetBodyState
 
                     // 1. Mental Arithmetic (Soroban) — ALWAYS vertical!
                     if (isAdd) ...[
-                      Row(
-                        children: [
-                          Icon(LucideIcons.layers, size: 17, color: cs.primary),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              isArabic
-                                  ? 'عدد الطوابق (الأرقام تحت بعض): ${c.abacusRuleConfig.rowCount}'
-                                  : 'Rows (stacked numbers): ${c.abacusRuleConfig.rowCount}',
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          IconButton.filledTonal(
-                            visualDensity: VisualDensity.compact,
-                            onPressed: c.abacusRuleConfig.rowCount > 2
-                                ? () {
-                                    final nextRows =
-                                        c.abacusRuleConfig.rowCount - 1;
-                                    _updateConstraint(
-                                      c.copyWith(
-                                        useAbacusRules: true,
-                                        operandCount: nextRows,
-                                        abacusRuleConfig: c.abacusRuleConfig
-                                            .copyWith(rowCount: nextRows),
-                                      ),
-                                    );
-                                  }
-                                : null,
-                            icon: const Icon(LucideIcons.minus, size: 16),
-                          ),
-                          IconButton.filledTonal(
-                            visualDensity: VisualDensity.compact,
-                            onPressed: c.abacusRuleConfig.rowCount < 20
-                                ? () {
-                                    final nextRows =
-                                        c.abacusRuleConfig.rowCount + 1;
-                                    _updateConstraint(
-                                      c.copyWith(
-                                        useAbacusRules: true,
-                                        operandCount: nextRows,
-                                        abacusRuleConfig: c.abacusRuleConfig
-                                            .copyWith(rowCount: nextRows),
-                                      ),
-                                    );
-                                  }
-                                : null,
-                            icon: const Icon(LucideIcons.plus, size: 16),
-                          ),
-                        ],
-                      ),
-                      Slider(
-                        key: const Key('exam_soroban_floors_slider'),
+                      UnifiedStepperSlider(
+                        sliderKey: const Key('exam_soroban_floors_slider'),
+                        icon: LucideIcons.layers,
+                        label: isArabic
+                            ? 'عدد الطوابق (الأرقام تحت بعض)'
+                            : 'Rows (stacked numbers)',
+                        valueLabel: '${c.abacusRuleConfig.rowCount}',
+                        value: c.abacusRuleConfig.rowCount.clamp(2, 20),
                         min: 2,
                         max: 20,
-                        divisions: 18,
-                        value:
-                            c.abacusRuleConfig.rowCount.toDouble().clamp(2, 20),
-                        onChanged: (v) {
-                          final nextRows = v.round();
-                          _updateConstraint(
-                            c.copyWith(
-                              useAbacusRules: true,
-                              operandCount: nextRows,
-                              abacusRuleConfig: c.abacusRuleConfig
-                                  .copyWith(rowCount: nextRows),
-                            ),
-                          );
-                        },
+                        onChanged: (nextRows) => _updateConstraint(
+                          c.copyWith(
+                            useAbacusRules: true,
+                            operandCount: nextRows,
+                            abacusRuleConfig: c.abacusRuleConfig
+                                .copyWith(rowCount: nextRows),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 6),
                       RuleConfigSection(
@@ -347,86 +294,75 @@ class _ExamSectionConfigSheetBodyState
                       ),
                     ],
 
-                    // 2. Multiplication — Direct Digit Pickers
+                    // 2. Multiplication — Unified Stepper Sliders
                     if (isMul) ...[
-                      UnifiedDropdownField<int>(
-                        fieldKey: const Key('exam_mul_first_digits'),
-                        value: c.firstDigits.clamp(1, 6),
+                      UnifiedStepperSlider(
+                        sliderKey: const Key('exam_mul_first_digits'),
+                        icon: LucideIcons.hash,
                         label: isArabic
                             ? 'عدد خانات الرقم الأول'
                             : 'First Number Digits',
-                        prefixIcon: LucideIcons.hash,
-                        items: List.generate(
-                          6,
-                          (i) => UnifiedDropdownField.textItem(
-                            i + 1,
-                            _digitCountLabel(i + 1, isArabic),
-                          ),
+                        valueLabel: _digitCountLabel(
+                          c.firstDigits.clamp(1, 6),
+                          isArabic,
                         ),
-                        onChanged: (v) {
-                          if (v != null) _setMulDigits(first: v);
-                        },
+                        value: c.firstDigits.clamp(1, 6),
+                        min: 1,
+                        max: 6,
+                        onChanged: (v) => _setMulDigits(first: v),
                       ),
-                      const SizedBox(height: 12),
-                      UnifiedDropdownField<int>(
-                        fieldKey: const Key('exam_mul_second_digits'),
-                        value: c.secondDigits.clamp(1, 5),
+                      const SizedBox(height: 10),
+                      UnifiedStepperSlider(
+                        sliderKey: const Key('exam_mul_second_digits'),
+                        icon: LucideIcons.x,
                         label: isArabic
                             ? 'عدد خانات الرقم الثاني'
                             : 'Second Number Digits',
-                        prefixIcon: LucideIcons.x,
-                        items: List.generate(
-                          5,
-                          (i) => UnifiedDropdownField.textItem(
-                            i + 1,
-                            _digitCountLabel(i + 1, isArabic),
-                          ),
+                        valueLabel: _digitCountLabel(
+                          c.secondDigits.clamp(1, 5),
+                          isArabic,
                         ),
-                        onChanged: (v) {
-                          if (v != null) _setMulDigits(second: v);
-                        },
+                        value: c.secondDigits.clamp(1, 5),
+                        min: 1,
+                        max: 5,
+                        onChanged: (v) => _setMulDigits(second: v),
                       ),
                     ],
 
-                    // 3. Division — Direct Digit Pickers + Exact Decimal Count
+                    // 3. Division — Unified Stepper Sliders + Exact Decimal Count
                     if (isDiv) ...[
-                      UnifiedDropdownField<int>(
-                        fieldKey: const Key('exam_div_first_digits'),
-                        value: c.firstDigits.clamp(2, 6),
+                      UnifiedStepperSlider(
+                        sliderKey: const Key('exam_div_first_digits'),
+                        icon: LucideIcons.hash,
                         label: isArabic
-                            ? 'عدد خانات الرقم الأول (المقسوم)'
+                            ? 'عدد خانات المقسوم'
                             : 'Dividend Digits',
-                        prefixIcon: LucideIcons.hash,
-                        items: List.generate(
-                          5,
-                          (i) => UnifiedDropdownField.textItem(
-                            i + 2,
-                            _digitCountLabel(i + 2, isArabic),
-                          ),
+                        valueLabel: _digitCountLabel(
+                          c.firstDigits.clamp(2, 6),
+                          isArabic,
                         ),
-                        onChanged: (v) {
-                          if (v != null) _setDivDigits(dividend: v);
-                        },
+                        value: c.firstDigits.clamp(2, 6),
+                        min: 2,
+                        max: 6,
+                        onChanged: (v) => _setDivDigits(dividend: v),
                       ),
-                      const SizedBox(height: 12),
-                      UnifiedDropdownField<int>(
-                        fieldKey: const Key('exam_div_second_digits'),
+                      const SizedBox(height: 10),
+                      UnifiedStepperSlider(
+                        sliderKey: const Key('exam_div_second_digits'),
+                        icon: LucideIcons.divide,
+                        label: isArabic
+                            ? 'عدد خانات المقسوم عليه'
+                            : 'Divisor Digits',
+                        valueLabel: _digitCountLabel(
+                          c.secondDigits
+                              .clamp(1, c.firstDigits.clamp(2, 6).clamp(1, 5)),
+                          isArabic,
+                        ),
                         value: c.secondDigits
                             .clamp(1, c.firstDigits.clamp(2, 6).clamp(1, 5)),
-                        label: isArabic
-                            ? 'عدد خانات الرقم الثاني (المقسوم عليه)'
-                            : 'Divisor Digits',
-                        prefixIcon: LucideIcons.divide,
-                        items: List.generate(
-                          c.firstDigits.clamp(2, 6).clamp(1, 5),
-                          (i) => UnifiedDropdownField.textItem(
-                            i + 1,
-                            _digitCountLabel(i + 1, isArabic),
-                          ),
-                        ),
-                        onChanged: (v) {
-                          if (v != null) _setDivDigits(divisor: v);
-                        },
+                        min: 1,
+                        max: c.firstDigits.clamp(2, 6).clamp(1, 5),
+                        onChanged: (v) => _setDivDigits(divisor: v),
                       ),
                       const SizedBox(height: 14),
                       Text(

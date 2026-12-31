@@ -28,11 +28,8 @@ class SorobanBeadImageCache {
   }
 
   static Future<void> warmUp() async {
-    for (final path in kSorobanImageAssets) {
-      if (path.endsWith('.png')) {
-        await ensureLoaded(path);
-      }
-    }
+    final paths = kSorobanImageAssets.where((p) => p.endsWith('.png')).toList();
+    await Future.wait(paths.map(ensureLoaded));
   }
 
   static Future<ui.Image?> ensureLoaded(String assetPath) {

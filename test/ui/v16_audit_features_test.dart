@@ -98,7 +98,14 @@ void main() {
     expect(impactArgs['soundEnabled'], isTrue);
     expect(impactArgs['volume'], closeTo(0.45, 0.001));
     expect(impactArgs['hapticsEnabled'], isTrue);
-    expect(impactArgs['amplitude'], inInclusiveRange(100, 130));
+    expect(impactArgs['durationMs'], greaterThanOrEqualTo(24));
+    expect(impactArgs['amplitude'], inInclusiveRange(165, 255));
+    // Success and Error must be completely silent (zero sound, zero haptics).
+    calls.clear();
+    svc.playSuccess();
+    svc.playError();
+    expect(calls, isEmpty);
+    svc.playFlashProfile('digitalBeep');
     final flash = calls.firstWhere((c) => c.method == 'playFlashProfile');
     expect((flash.arguments as Map)['profile'], 'digitalBeep');
     expect((flash.arguments as Map)['volume'], closeTo(0.80, 0.001));

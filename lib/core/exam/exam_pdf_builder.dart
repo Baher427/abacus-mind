@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -132,24 +130,15 @@ class ExamPdfBuilder {
   }
 
   static Future<Uint8List?> loadLogoBytes(ExamMetadata meta) async {
-    final customPath = meta.customLogoPath;
-    if (customPath != null && customPath.isNotEmpty) {
-      final f = File(customPath);
-      if (await f.exists()) {
-        return f.readAsBytes();
-      }
+    // Official Abacus Mind cutout mark is mandatory on every exam sheet.
+    if (_cachedAppMark != null) return _cachedAppMark;
+    try {
+      final data = await rootBundle.load('assets/images/abacus_mind_mark.png');
+      _cachedAppMark = data.buffer.asUint8List();
+      return _cachedAppMark;
+    } catch (_) {
+      return null;
     }
-    if (meta.useAppLogo) {
-      if (_cachedAppMark != null) return _cachedAppMark;
-      try {
-        final data = await rootBundle.load('assets/images/abacus_mind_mark.png');
-        _cachedAppMark = data.buffer.asUint8List();
-        return _cachedAppMark;
-      } catch (_) {
-        return null;
-      }
-    }
-    return null;
   }
 
   static PdfPageFormat resolvePageFormat(ExamLayoutConfig layout) {
@@ -623,10 +612,16 @@ class ExamPdfBuilder {
         maxDigits * (digitFontSize * (isArabicNums ? 0.54 : 0.61));
     final minusSlotWidth = digitFontSize * 0.65 + 1.0;
 
-    return pw.Directionality(
+    final tableBorder = _resolveTableBorder(
+      showBorders: config.layout.showBorders,
+      borderStyle: config.style.borderStyle,
+      accent: accent,
+    );
+
+    final tableWidget = pw.Directionality(
       textDirection: pw.TextDirection.ltr,
       child: pw.Table(
-        border: pw.TableBorder.all(color: PdfColors.grey900, width: 0.8),
+        border: tableBorder,
         defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
         columnWidths: {
           for (var i = 0; i < ordered.length; i++)
@@ -643,7 +638,13 @@ class ExamPdfBuilder {
                       pw.EdgeInsets.symmetric(vertical: compact ? 2.2 : 3.5),
                   alignment: pw.Alignment.center,
                   child: pw.Text(
-                    _formatStripNumber(q, config.layout.numberingMode, numStyle),
+                    _formatStripNumber(
+                      q,
+                      config.layout.numberingMode,
+                      config.style.numberingStyle,
+                      numStyle,
+                      isArabicNums,
+                    ),
                     style: pw.TextStyle(
                       font: numFont,
                       fontSize: compact ? 8.5 : 9.2,
@@ -718,16 +719,23 @@ class ExamPdfBuilder {
                 ),
             ],
           ),
-          // Row 3: Answer cells (empty white boxes for students, filled on Answer Key)
+          // Row 3: Answer cells styled strictly according to answerBoxStyle!
           pw.TableRow(
             children: [
               for (final q in ordered)
                 pw.Container(
                   height: compact ? 16 : 21,
+                  padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 3,
+                    vertical: 2,
+                  ),
                   alignment: pw.Alignment.center,
                   decoration: showAnswers
                       ? const pw.BoxDecoration(color: _answerCellTint)
-                      : null,
+                      : _verticalAnswerCellDecoration(
+                          config.layout.answerBoxStyle,
+                          accent,
+                        ),
                   child: showAnswers
                       ? pw.Text(
                           _formatAnswerClean(q, numStyle),
@@ -737,12 +745,27 @@ class ExamPdfBuilder {
                             color: accent,
                           ),
                         )
-                      : pw.SizedBox.shrink(),
+                      : (config.layout.answerBoxStyle ==
+                              ExamAnswerBoxStyle.line
+                          ? pw.Align(
+                              alignment: pw.Alignment.bottomCenter,
+                              child: pw.Container(
+                                height: 0.7,
+                                color: PdfColors.grey700,
+                              ),
+                            )
+                          : pw.SizedBox.shrink()),
                 ),
             ],
           ),
         ],
       ),
+    );
+    return _wrapTableFrame(
+      tableWidget,
+      showBorders: config.layout.showBorders,
+      borderStyle: config.style.borderStyle,
+      accent: accent,
     );
   }
 
@@ -828,18 +851,22 @@ class ExamPdfBuilder {
     final numFont = isArabicNums ? fonts.bold : fonts.monoBold;
     final eqSize = (showAnswers && isAnswerKeyPage) ? 9.6 : 10.2;
 
-    return pw.Directionality(
+    final tableWidget = pw.Directionality(
       textDirection: pw.TextDirection.ltr,
       child: pw.Table(
-        border: pw.TableBorder.all(color: PdfColors.grey900, width: 0.8),
+        border: _resolveTableBorder(
+          showBorders: config.layout.showBorders,
+          borderStyle: config.style.borderStyle,
+          accent: accent,
+        ),
         defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
         columnWidths: isArabicNums
             ? const {
                 0: pw.FlexColumnWidth(1),
-                1: pw.FixedColumnWidth(26),
+                1: pw.FixedColumnWidth(32),
               }
             : const {
-                0: pw.FixedColumnWidth(26),
+                0: pw.FixedColumnWidth(32),
                 1: pw.FlexColumnWidth(1),
               },
         children: [
@@ -859,6 +886,12 @@ class ExamPdfBuilder {
             ),
         ],
       ),
+    );
+    return _wrapTableFrame(
+      tableWidget,
+      showBorders: config.layout.showBorders,
+      borderStyle: config.style.borderStyle,
+      accent: accent,
     );
   }
 
@@ -881,10 +914,16 @@ class ExamPdfBuilder {
       ),
       alignment: pw.Alignment.center,
       child: pw.Text(
-        _formatStripNumber(q, config.layout.numberingMode, numStyle),
+        _formatStripNumber(
+          q,
+          config.layout.numberingMode,
+          config.style.numberingStyle,
+          numStyle,
+          isArabicNums,
+        ),
         style: pw.TextStyle(
           font: numFont,
-          fontSize: (showAnswers && isAnswerKeyPage) ? 9.2 : 9.8,
+          fontSize: (showAnswers && isAnswerKeyPage) ? 9.0 : 9.4,
           color: PdfColors.black,
         ),
       ),
@@ -934,13 +973,53 @@ class ExamPdfBuilder {
         ),
       );
     } else {
-      // Clean writable equation row (`78 × 2 =` with open space to write answer!)
+      // Writable equation row reflecting answerBoxStyle next to `=`.
+      final boxStyle = config.layout.answerBoxStyle;
+      final blankTarget = switch (boxStyle) {
+        ExamAnswerBoxStyle.box => pw.Container(
+            width: 44,
+            height: 14,
+            decoration: pw.BoxDecoration(
+              color: PdfColors.white,
+              border: pw.Border.all(color: PdfColors.grey800, width: 0.7),
+              borderRadius: pw.BorderRadius.circular(2),
+            ),
+          ),
+        ExamAnswerBoxStyle.sorobanGrid => pw.Container(
+            width: 44,
+            height: 14,
+            decoration: pw.BoxDecoration(
+              color: _answerCellTint,
+              border: pw.Border.all(color: accent, width: 0.6),
+              borderRadius: pw.BorderRadius.circular(2),
+            ),
+          ),
+        ExamAnswerBoxStyle.line => pw.Container(
+            width: 44,
+            height: 10,
+            decoration: const pw.BoxDecoration(
+              border: pw.Border(
+                bottom: pw.BorderSide(color: PdfColors.grey800, width: 0.7),
+              ),
+            ),
+          ),
+        ExamAnswerBoxStyle.none => pw.SizedBox(width: 4),
+      };
       bodyCell = pw.Container(
         padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
         alignment: isArabicNums
             ? pw.Alignment.centerRight
             : pw.Alignment.centerLeft,
-        child: eqWidget,
+        child: pw.Directionality(
+          textDirection: pw.TextDirection.ltr,
+          child: pw.Row(
+            mainAxisSize: pw.MainAxisSize.min,
+            crossAxisAlignment: pw.CrossAxisAlignment.center,
+            children: isArabicNums
+                ? [blankTarget, pw.SizedBox(width: 4), eqWidget]
+                : [eqWidget, pw.SizedBox(width: 4), blankTarget],
+          ),
+        ),
       );
     }
 
@@ -987,12 +1066,87 @@ class ExamPdfBuilder {
   static String _formatStripNumber(
     ExamQuestion q,
     ExamNumberingMode mode,
+    ExamNumberingStyle numberingStyle,
     ExamNumeralStyle numStyle,
+    bool isArabicNums,
   ) {
     final n = mode == ExamNumberingMode.perSection
         ? q.sectionNumber
         : q.globalNumber;
-    return _num('$n', numStyle);
+    final raw = _num('$n', numStyle);
+    return switch (numberingStyle) {
+      ExamNumberingStyle.dot => '$raw.',
+      ExamNumberingStyle.paren => '($raw)',
+      ExamNumberingStyle.qPrefix => isArabicNums ? 'س$raw' : 'Q$raw',
+      ExamNumberingStyle.boxed => '[$raw]',
+    };
+  }
+
+  static pw.TableBorder _resolveTableBorder({
+    required bool showBorders,
+    required ExamBorderStyle borderStyle,
+    required PdfColor accent,
+  }) {
+    if (!showBorders || borderStyle == ExamBorderStyle.none) {
+      return const pw.TableBorder(
+        horizontalInside: pw.BorderSide(color: PdfColors.grey400, width: 0.45),
+      );
+    }
+    return switch (borderStyle) {
+      ExamBorderStyle.hairline =>
+        pw.TableBorder.all(color: PdfColors.grey800, width: 0.65),
+      ExamBorderStyle.cardBox =>
+        pw.TableBorder.all(color: _mixWithWhite(accent, 0.35), width: 0.75),
+      ExamBorderStyle.doubleFrame =>
+        pw.TableBorder.all(color: PdfColors.grey800, width: 0.6),
+      ExamBorderStyle.none => const pw.TableBorder(),
+    };
+  }
+
+  static pw.Widget _wrapTableFrame(
+    pw.Widget table, {
+    required bool showBorders,
+    required ExamBorderStyle borderStyle,
+    required PdfColor accent,
+  }) {
+    if (!showBorders || borderStyle == ExamBorderStyle.none) {
+      return table;
+    }
+    if (borderStyle == ExamBorderStyle.doubleFrame) {
+      return pw.Container(
+        padding: const pw.EdgeInsets.all(2.0),
+        decoration: pw.BoxDecoration(
+          border: pw.Border.all(color: accent, width: 1.4),
+        ),
+        child: table,
+      );
+    }
+    if (borderStyle == ExamBorderStyle.cardBox) {
+      return pw.ClipRRect(
+        horizontalRadius: 5,
+        verticalRadius: 5,
+        child: table,
+      );
+    }
+    return table;
+  }
+
+  static pw.BoxDecoration? _verticalAnswerCellDecoration(
+    ExamAnswerBoxStyle boxStyle,
+    PdfColor accent,
+  ) {
+    return switch (boxStyle) {
+      ExamAnswerBoxStyle.sorobanGrid => pw.BoxDecoration(
+          color: _answerCellTint,
+          border: pw.Border.all(color: _mixWithWhite(accent, 0.5), width: 0.5),
+        ),
+      ExamAnswerBoxStyle.box => pw.BoxDecoration(
+          color: PdfColors.white,
+          border: pw.Border.all(color: PdfColors.grey800, width: 0.7),
+        ),
+      ExamAnswerBoxStyle.line => const pw.BoxDecoration(color: PdfColors.white),
+      ExamAnswerBoxStyle.none => const pw.BoxDecoration(color: PdfColors.white),
+    };
   }
 
   static pw.Widget _buildRepeatHeader({
@@ -1115,8 +1269,13 @@ class ExamPdfBuilder {
     final style = config.style;
     final rawTitle =
         meta.title.trim().isEmpty ? lbl.defaultExamTitle : meta.title.trim();
-    final showLogo =
-        logoImage != null && style.logoPlacement != ExamLogoPlacement.none;
+    // Logo is ALWAYS mandatory on every sheet (never hidden).
+    final effectivePlacement = style.logoPlacement == ExamLogoPlacement.none
+        ? (textDir == pw.TextDirection.rtl
+            ? ExamLogoPlacement.topRight
+            : ExamLogoPlacement.topLeft)
+        : style.logoPlacement;
+    final showLogo = logoImage != null;
 
     final brandBlock = showLogo
         ? pw.Column(
@@ -1185,14 +1344,14 @@ class ExamPdfBuilder {
 
     final slotWidth = isAnswerKey ? 36.0 : 44.0;
     pw.Widget topRow;
-    if (style.logoPlacement == ExamLogoPlacement.center && brandBlock != null) {
+    if (effectivePlacement == ExamLogoPlacement.center && brandBlock != null) {
       topRow = pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [brandBlock, pw.SizedBox(height: 3), titleBlock],
       );
     } else if (brandBlock != null) {
       // Symmetric 3-slot LTR row keeps the Exam Title mathematically centered!
-      final placeRight = style.logoPlacement == ExamLogoPlacement.topRight;
+      final placeRight = effectivePlacement == ExamLogoPlacement.topRight;
       topRow = pw.Directionality(
         textDirection: pw.TextDirection.ltr,
         child: pw.Row(
@@ -1304,17 +1463,14 @@ class ExamPdfBuilder {
         );
       }
     }
-    metaCells.add(
-      _metaItem(
-        '${lbl.questionsLabel}: ',
-        _num('${snapshot.totalQuestions}', numStyle),
-        fonts,
-        textDir,
-      ),
-    );
-
-    final boxDecoration = switch (style.borderStyle) {
+    // Question count intentionally omitted from sheet header per specification.
+    final effectiveBorder =
+        config.layout.showBorders ? style.borderStyle : ExamBorderStyle.none;
+    final boxDecoration = switch (effectiveBorder) {
       ExamBorderStyle.none => pw.BoxDecoration(
+          color: style.headerStyle == ExamHeaderStyle.centeredBanner
+              ? accentLight
+              : null,
           border: pw.Border(bottom: pw.BorderSide(color: accent, width: 1.1)),
         ),
       ExamBorderStyle.hairline => pw.BoxDecoration(
@@ -1330,107 +1486,142 @@ class ExamPdfBuilder {
           borderRadius: pw.BorderRadius.circular(8),
         ),
       ExamBorderStyle.doubleFrame => pw.BoxDecoration(
-          border: pw.Border.all(color: accent, width: 1.4),
+          color: style.headerStyle == ExamHeaderStyle.centeredBanner
+              ? accentLight
+              : null,
+          border: pw.Border.all(color: accent, width: 1.6),
         ),
     };
 
-    return pw.Container(
-      padding: pw.EdgeInsets.all(
-        style.borderStyle == ExamBorderStyle.none
-            ? (isAnswerKey ? 3 : 4)
-            : (isAnswerKey ? 5 : 8),
-      ),
-      decoration: boxDecoration,
-      child: pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-        children: [
+    final isCompactHeader = style.headerStyle == ExamHeaderStyle.compactStrip;
+    final isSplitHeader = style.headerStyle == ExamHeaderStyle.splitTwoSide;
+    final innerPad = effectiveBorder == ExamBorderStyle.none
+        ? (isCompactHeader ? 2.5 : 4.0)
+        : (isCompactHeader ? 4.5 : (isAnswerKey ? 5.0 : 8.0));
+
+    final scoreBox = (style.showScoreBox && !isAnswerKey)
+        ? pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColors.grey900, width: 0.8),
+              borderRadius: pw.BorderRadius.circular(3),
+            ),
+            child: pw.Column(
+              children: [
+                pw.Text(
+                  lbl.score,
+                  textDirection: textDir,
+                  style: pw.TextStyle(
+                    font: fonts.bold,
+                    fontSize: 8.0,
+                    color: accent,
+                  ),
+                ),
+                pw.SizedBox(height: 2),
+                pw.Text(
+                  '     /     ',
+                  style: pw.TextStyle(
+                    font: fonts.monoBold,
+                    fontSize: 8.8,
+                    color: PdfColors.grey700,
+                  ),
+                ),
+              ],
+            ),
+          )
+        : null;
+
+    final headerContent = pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        if (style.headerStyle == ExamHeaderStyle.centeredBanner)
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+            decoration: pw.BoxDecoration(
+              color: accentLight,
+              borderRadius: pw.BorderRadius.circular(4),
+            ),
+            child: topRow,
+          )
+        else
           topRow,
-          pw.SizedBox(height: isAnswerKey ? 3 : 5),
-          pw.Divider(color: accentBorder, height: 1, thickness: 0.5),
-          pw.SizedBox(height: isAnswerKey ? 3 : 5),
+        if (metaCells.isNotEmpty || scoreBox != null) ...[
+          pw.SizedBox(height: isCompactHeader ? 2.5 : (isAnswerKey ? 3 : 5)),
+          if (!isCompactHeader)
+            pw.Divider(color: accentBorder, height: 1, thickness: 0.5),
+          pw.SizedBox(height: isCompactHeader ? 2 : (isAnswerKey ? 3 : 5)),
           pw.Row(
             crossAxisAlignment: pw.CrossAxisAlignment.center,
             children: [
               pw.Expanded(
-                child: pw.Wrap(
-                  spacing: 12,
-                  runSpacing: 4,
-                  children: metaCells,
-                ),
+                child: isSplitHeader
+                    ? pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                        children: [
+                          pw.Expanded(
+                            child: pw.Wrap(
+                              spacing: 10,
+                              runSpacing: 3,
+                              children: metaCells.take((metaCells.length + 1) ~/ 2).toList(),
+                            ),
+                          ),
+                          pw.SizedBox(width: 10),
+                          pw.Expanded(
+                            child: pw.Wrap(
+                              spacing: 10,
+                              runSpacing: 3,
+                              alignment: pw.WrapAlignment.end,
+                              children: metaCells.skip((metaCells.length + 1) ~/ 2).toList(),
+                            ),
+                          ),
+                        ],
+                      )
+                    : pw.Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        children: metaCells,
+                      ),
               ),
-              if (style.showScoreBox && !isAnswerKey) ...[
+              if (scoreBox != null) ...[
                 pw.SizedBox(width: 8),
-                pw.Container(
-                  padding: const pw.EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 4,
-                  ),
-                  decoration: pw.BoxDecoration(
-                    border: pw.Border.all(color: PdfColors.grey900, width: 0.8),
-                    borderRadius: pw.BorderRadius.circular(3),
-                  ),
-                  child: pw.Column(
-                    children: [
-                      pw.Text(
-                        lbl.score,
-                        textDirection: textDir,
-                        style: pw.TextStyle(
-                          font: fonts.bold,
-                          fontSize: 8.0,
-                          color: accent,
-                        ),
-                      ),
-                      pw.SizedBox(height: 1),
-                      pw.Directionality(
-                        textDirection: pw.TextDirection.ltr,
-                        child: pw.Row(
-                          mainAxisSize: pw.MainAxisSize.min,
-                          crossAxisAlignment: pw.CrossAxisAlignment.center,
-                          children: numStyle == ExamNumeralStyle.arabicIndic
-                              ? [
-                                  pw.Text(
-                                    '${_num('${snapshot.totalQuestions}', numStyle)} / ',
-                                    style: pw.TextStyle(
-                                      font: fonts.bold,
-                                      fontSize: 8.5,
-                                      color: PdfColors.grey800,
-                                    ),
-                                  ),
-                                  pw.SizedBox(width: 22),
-                                ]
-                              : [
-                                  pw.SizedBox(width: 22),
-                                  pw.Text(
-                                    ' / ${_num('${snapshot.totalQuestions}', numStyle)}',
-                                    style: pw.TextStyle(
-                                      font: fonts.monoBold,
-                                      fontSize: 8.5,
-                                      color: PdfColors.grey800,
-                                    ),
-                                  ),
-                                ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                scoreBox,
               ],
             ],
           ),
-          if (!isAnswerKey && meta.instructions.trim().isNotEmpty) ...[
-            pw.SizedBox(height: 4),
-            pw.Text(
-              '${lbl.instructions}: ${meta.instructions.trim()}',
-              textDirection: _dirFor(meta.instructions, textDir),
-              style: pw.TextStyle(
-                font: fonts.regular,
-                fontSize: 8.2,
-                color: PdfColors.grey700,
-              ),
-            ),
-          ],
         ],
-      ),
+        if (!isAnswerKey && meta.instructions.trim().isNotEmpty) ...[
+          pw.SizedBox(height: isCompactHeader ? 2.5 : 4),
+          pw.Text(
+            '${lbl.instructions}: ${meta.instructions.trim()}',
+            textDirection: _dirFor(meta.instructions, textDir),
+            style: pw.TextStyle(
+              font: fonts.regular,
+              fontSize: 8.2,
+              color: PdfColors.grey700,
+            ),
+          ),
+        ],
+      ],
+    );
+
+    if (effectiveBorder == ExamBorderStyle.doubleFrame) {
+      return pw.Container(
+        padding: const pw.EdgeInsets.all(2.0),
+        decoration: boxDecoration,
+        child: pw.Container(
+          padding: pw.EdgeInsets.all(innerPad),
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(color: accent, width: 0.6),
+          ),
+          child: headerContent,
+        ),
+      );
+    }
+
+    return pw.Container(
+      padding: pw.EdgeInsets.all(innerPad),
+      decoration: boxDecoration,
+      child: headerContent,
     );
   }
 

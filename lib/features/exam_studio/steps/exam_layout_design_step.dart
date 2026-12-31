@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/exam/exam_models.dart';
@@ -30,22 +29,6 @@ class _ExamLayoutDesignStepState extends State<ExamLayoutDesignStep> {
     0xFF7C2D12,
   ];
 
-  Future<void> _pickLogo() async {
-    try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 512,
-        maxHeight: 512,
-      );
-      if (picked == null) return;
-      final bytes = await picked.readAsBytes();
-      await widget.controller.setCustomLogoBytes(bytes);
-    } catch (_) {
-      // Ignore picker cancel / unsupported host errors gracefully.
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -55,6 +38,9 @@ class _ExamLayoutDesignStepState extends State<ExamLayoutDesignStep> {
     final layout = widget.controller.config.layout;
     final style = widget.controller.config.style;
     final meta = widget.controller.config.metadata;
+    final safeLogoPlacement = style.logoPlacement == ExamLogoPlacement.none
+        ? (isArabic ? ExamLogoPlacement.topRight : ExamLogoPlacement.topLeft)
+        : style.logoPlacement;
 
     void setLayout(ExamLayoutConfig next) =>
         widget.controller.updateLayout(next);
@@ -263,30 +249,42 @@ class _ExamLayoutDesignStepState extends State<ExamLayoutDesignStep> {
                 onChanged: (v) => setLayout(layout.copyWith(showBorders: v)),
               ),
               const Divider(height: 1),
-              SwitchListTile(
-                title: Text(
-                  isArabic ? 'إظهار شعار Abacus Mind المفرّغ' : 'Show Abacus Mind Logo',
-                ),
-                value: meta.useAppLogo,
-                onChanged: (v) => widget.controller.updateMetadata(
-                  meta.copyWith(useAppLogo: v, clearCustomLogo: v),
-                ),
-              ),
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   rm.cardPadding,
-                  0,
+                  12,
                   rm.cardPadding,
                   14,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Row(
+                      children: [
+                        Icon(LucideIcons.shieldCheck, size: 17, color: cs.primary),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            isArabic
+                                ? 'شعار Abacus Mind الرسمي يظهر إلزامياً على جميع أوراق الامتحان.'
+                                : 'The official Abacus Mind logo is always included on every exam sheet.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
                     UnifiedDropdownField<ExamLogoPlacement>(
-                      value: style.logoPlacement,
+                      fieldKey: const Key('exam_logo_placement_dropdown'),
+                      value: safeLogoPlacement,
                       label: l10n.examLogoPlacement,
                       prefixIcon: LucideIcons.image,
                       items: ExamLogoPlacement.values
+                          .where((p) => p != ExamLogoPlacement.none)
                           .map(
                             (p) => UnifiedDropdownField.textItem(
                               p,
@@ -299,12 +297,6 @@ class _ExamLayoutDesignStepState extends State<ExamLayoutDesignStep> {
                           setStyle(style.copyWith(logoPlacement: v));
                         }
                       },
-                    ),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      onPressed: _pickLogo,
-                      icon: const Icon(LucideIcons.upload, size: 17),
-                      label: Text(l10n.examPickCustomLogo),
                     ),
                   ],
                 ),

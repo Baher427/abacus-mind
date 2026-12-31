@@ -9,6 +9,7 @@ import '../../shared/widgets/app_scope.dart';
 import '../../shared/widgets/orientation_guard.dart';
 import '../../shared/widgets/quick_clear_button.dart';
 import '../board/soroban_widget.dart';
+import '../solver/custom_problem_solver_screen.dart';
 
 /// Free Mode (Landscape): unrestricted Soroban up to 13 rods with an
 /// ultra-slim top bar maximizing Soroban height, collapsible rod selector,
@@ -129,6 +130,16 @@ class _FreeModeScreenState extends State<FreeModeScreen> {
   }
 
   Future<void> _openStepCalculatorSheet() async {
+    setState(() => _rodMenuOpen = false);
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const CustomProblemSolverScreen(),
+      ),
+    );
+  }
+
+  // ignore: unused_element
+  Future<void> _legacyStepCalculatorSheet() async {
     final l10n = AppLocalizations.of(context)!;
     setState(() => _rodMenuOpen = false);
     final aCtrl = TextEditingController(

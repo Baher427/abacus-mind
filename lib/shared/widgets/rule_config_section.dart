@@ -35,22 +35,21 @@ class RuleConfigSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Digits Dropdown (1..7 Millions, or up to 1..9 in Exam Studio) + Fixed vs Mixed toggle
-        UnifiedDropdownField<int>(
-          fieldKey: const Key('rule_digits_dropdown'),
-          value: config.digits.clamp(1, safeMaxDigits),
+        // Digits Stepper + Slider (1..7 Millions, or up to 1..9 in Exam Studio)
+        UnifiedStepperSlider(
+          minusKey: const Key('rule_digits_minus'),
+          plusKey: const Key('rule_digits_plus'),
+          sliderKey: const Key('rule_digits_slider'),
+          icon: LucideIcons.hash,
           label: l10n.digitsLabel,
-          prefixIcon: LucideIcons.hash,
-          items: List.generate(safeMaxDigits, (idx) {
-            final d = idx + 1;
-            return UnifiedDropdownField.textItem(
-              d,
-              localizedPlaceDigitsLabel(l10n, d),
-            );
-          }),
-          onChanged: (v) {
-            if (v != null) onChanged(config.copyWith(digits: v));
-          },
+          valueLabel: localizedPlaceDigitsLabel(
+            l10n,
+            config.digits.clamp(1, safeMaxDigits),
+          ),
+          value: config.digits.clamp(1, safeMaxDigits),
+          min: 1,
+          max: safeMaxDigits,
+          onChanged: (v) => onChanged(config.copyWith(digits: v)),
         ),
         const SizedBox(height: 10),
         UnifiedSegmentedControl<bool>(

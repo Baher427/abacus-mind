@@ -12,6 +12,7 @@ import '../board/soroban_widget.dart';
 import '../challenge/challenge_setup_screen.dart';
 import '../free_mode/free_mode_screen.dart';
 import '../relax/relax_setup_screen.dart';
+import '../solver/custom_problem_solver_screen.dart';
 import '../tutorial/tutorial_list_screen.dart';
 
 /// Refined calm home screen with custom SVG [SorobanLogo], crisp [LucideIcons],
@@ -189,6 +190,23 @@ class MainMenuScreen extends StatelessWidget {
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => const FreeModeScreen(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _ModeCard(
+                      key: const Key('nav_custom_solver'),
+                      title: Localizations.localeOf(context).languageCode == 'ar'
+                          ? 'اشرح أي مسألة'
+                          : 'Solve Any Problem',
+                      subtitle: Localizations.localeOf(context).languageCode == 'ar'
+                          ? 'اكتب حتى 15 رقماً أو ضرباً أو قسمة وشاهد الحل خطوة بخطوة'
+                          : 'Enter up to 15 rows, multiply, or divide with step-by-step guide',
+                      icon: LucideIcons.sparkles,
+                      accent: brandTeal,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const CustomProblemSolverScreen(),
                         ),
                       ),
                     ),
