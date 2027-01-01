@@ -1,14 +1,14 @@
 {
   "app_enabled": true,
   "maintenance_message": "التطبيق تحت الصيانة حالياً لتحسين الأداء. يرجى المحاولة بعد قليل.",
-  "min_version_code": 5,
-  "latest_version_code": 5,
-  "update_url": "https://github.com/Baher427/abacus-mind/releases/tag/v1.0.4",
-  "apk_url": "https://github.com/Baher427/abacus-mind/releases/download/v1.0.4/Abacus-Mind-v1.0.4-arm.apk",
-  "apk_sha256": "c0eae897a5207ff1285d4e7ec6f423d2d4a934445ef7c2633548f054a9ebd3f0",
-  "apk_size_bytes": 56530773,
-  "force_update_message": "يتوفر تحديث مهم وإجباري من Abacus Mind (الإصدار 1.0.4) يتضمن محرك الصوت الفوري، واهتزاز الخرزات الحقيقي، وظهور الخرزات ثلاثية الأبعاد من أول لحظة، والشرح التفصيلي للضرب والقسمة بالتقريب الذكي، وميزة «اشرح أي مسألة» حتى 15 صفاً والمليارات، وإصلاح تنسيق أوراق الامتحان. يرجى التحديث الآن للمتابعة.",
-  "optional_update_message": "يتوفر تحديث جديد من Abacus Mind (الإصدار 1.0.4) يتضمن تحسينات كبيرة في الصوت والشرح وأوراق الامتحان.",
-  "offline_grace_days": 3,
-  "config_version": 5
+  "min_version_code": 6,
+  "latest_version_code": 6,
+  "update_url": "https://github.com/Baher427/abacus-mind/releases/tag/v1.0.5",
+  "apk_url": "https://github.com/Baher427/abacus-mind/releases/download/v1.0.5/Abacus-Mind-v1.0.5-arm.apk",
+  "apk_sha256": "57c09a5cbff771cce0f16d13b7a1f1d71dbc1ec14c91e16d2aaf1c88749328dd",
+  "apk_size_bytes": 60315769,
+  "force_update_message": "يتوفر تحديث مهم وإجباري من Abacus Mind (الإصدار 1.0.5) يتضمن تدوير الوضع الحر تلقائياً في النوافذ المنبثقة، ومهلة 10 أيام بدون إنترنت، وتحميلاً خلفياً مجزّأً يواصل العمل بعد إغلاق التطبيق، ومحرك قسمة بدون تقريب مع العشري وحفظ الصفر، وتحسين عمود الأسئلة وسرعة الشرح. يرجى التحديث الآن للمتابعة.",
+  "optional_update_message": "يتوفر تحديث جديد من Abacus Mind (الإصدار 1.0.5) يتضمن تحسينات مهمة في الوضع الحر والتحميل الخلفي وشرح القسمة.",
+  "offline_grace_days": 10,
+  "config_version": 6
 }
