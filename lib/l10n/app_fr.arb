@@ -311,7 +311,7 @@
   "controlForceUpdateTitle": "Mise à jour requise",
   "controlOptionalUpdateTitle": "Mise à jour disponible",
   "controlOfflineTitle": "Vérification en ligne requise",
-  "controlOfflineBody": "Veuillez vous connecter à Internet au moins une fois tous les 3 jours pour vérifier votre version, puis appuyez sur Réessayer.",
+  "controlOfflineBody": "Veuillez vous connecter à Internet au moins une fois tous les {days} jours pour vérifier votre version, puis appuyez sur Réessayer.",
   "controlTamperTitle": "Copie non vérifiée",
   "controlTamperBody": "La signature numérique de cette application a été modifiée. Veuillez installer uniquement la version officielle.",
   "controlUpdateNow": "Mettre à jour",

@@ -1,54 +1,24 @@
-import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../core/engine/bead_motion_plan.dart';
 import '../../core/engine/soroban_board.dart';
 import '../../core/engine/soroban_rod.dart';
 import '../../core/services/feedback_service.dart';
 import '../../core/theme/soroban_theme.dart';
 import '../../core/theme/stickers_catalog.dart';
 import '../../shared/widgets/app_scope.dart';
+import 'abacus_annotation_overlay.dart';
+import 'abacus_geometry.dart';
 import 'soroban_backdrop.dart';
 import 'soroban_bead_cache.dart';
 import 'soroban_bead_sprite.dart';
 
+export 'abacus_geometry.dart' show AbacusGeometry;
 export 'soroban_bead_sprite.dart' show beadSpriteAsset, kSorobanImageAssets;
-
-class _BoardMetrics {
-  const _BoardMetrics({
-    required this.rodCount,
-    required this.rodW,
-    required this.beadW,
-    required this.boardInnerW,
-    required this.boardInnerH,
-    required this.heavenDeckH,
-    required this.beamH,
-    required this.beadH,
-    required this.heavenTravel,
-    required this.earthSlotGap,
-    required this.earthDeckTop,
-  });
-
-  final int rodCount;
-  final double rodW;
-  final double beadW;
-  final double boardInnerW;
-  final double boardInnerH;
-  final double heavenDeckH;
-  final double beamH;
-  final double beadH;
-  final double heavenTravel;
-  final double earthSlotGap;
-  final double earthDeckTop;
-
-  double heavenTargetY(SorobanRod rod) => rod.heavenActive ? heavenTravel : 0.0;
-
-  double earthTargetY(SorobanRod rod, int b) {
-    final minTop = earthDeckTop + b * beadH;
-    return rod.isEarthBeadActive(b) ? minTop : (minTop + earthSlotGap);
-  }
-}
 
 class _PointerBeadSession {
   _PointerBeadSession({
@@ -161,6 +131,7 @@ class SorobanWidget extends StatefulWidget {
     this.beadAnimationDuration = const Duration(milliseconds: 68),
     this.beadAnimationCurve = Curves.easeOutCubic,
     this.zoneLabels = const [],
+    this.motionSnapshotListenable,
   });
 
   final SorobanBoard board;
@@ -184,6 +155,7 @@ class SorobanWidget extends StatefulWidget {
   final Duration beadAnimationDuration;
   final Curve beadAnimationCurve;
   final List<SorobanZoneLabel> zoneLabels;
+  final ValueListenable<BeadMotionSnapshot?>? motionSnapshotListenable;
 
   @override
   State<SorobanWidget> createState() => _SorobanWidgetState();
@@ -197,13 +169,14 @@ class _SorobanWidgetState extends State<SorobanWidget>
   late final Ticker _ticker;
   int _lastTickMicros = 0;
 
-  _BoardMetrics? _metrics;
+  AbacusGeometry? _metrics;
   late SorobanBoard _latestBoard;
   _RodPaintCache? _paintCache;
   String? _activeSpritePath;
   bool _audioWarmed = false;
   bool _sessionActive = false;
   FeedbackService? _boundFeedback;
+  ValueListenable<BeadMotionSnapshot?>? _boundMotion;
 
   void _syncRodLists(int rodCount) {
     while (_rodTicks.length < rodCount) {
@@ -258,6 +231,58 @@ class _SorobanWidgetState extends State<SorobanWidget>
     }
   }
 
+  void _bindMotionListener(ValueListenable<BeadMotionSnapshot?>? listenable) {
+    if (_boundMotion == listenable) return;
+    _boundMotion?.removeListener(_onMotionSnapshot);
+    _boundMotion = listenable;
+    _boundMotion?.addListener(_onMotionSnapshot);
+    if (listenable != null) {
+      _applyMotionSnapshot(listenable.value);
+    }
+  }
+
+  void _onMotionSnapshot() {
+    if (!mounted) return;
+    _applyMotionSnapshot(_boundMotion?.value);
+  }
+
+  void _applyMotionSnapshot(BeadMotionSnapshot? snap) {
+    final m = _metrics;
+    if (m == null || snap == null) return;
+    if (snap.toBoard.rodCount != _rodStates.length) return;
+    for (var r = 0; r < m.rodCount; r++) {
+      final state = _rodStates[r];
+      final fromRod = snap.fromBoard.rods[r];
+      final toRod = snap.toBoard.rods[r];
+      var dirty = false;
+      for (var slot = 0; slot < 5; slot++) {
+        final fromActive = slot == 0
+            ? fromRod.heavenActive
+            : fromRod.isEarthBeadActive(slot - 1);
+        final toActive =
+            slot == 0 ? toRod.heavenActive : toRod.isEarthBeadActive(slot - 1);
+        final t = snap.slotProgress(r, slot);
+        final fromY = m.slotTopY(slot, fromActive);
+        final toY = m.slotTopY(slot, toActive);
+        final nextY = lerpDouble(fromY, toY, t)!;
+        final nextActive = snap.isSlotActiveVisual(r, slot);
+        if ((state.y[slot] - nextY).abs() > 0.05 ||
+            state.active[slot] != nextActive ||
+            state.touched[slot] ||
+            !state.initialized) {
+          state.y[slot] = nextY;
+          state.targetY[slot] = toY;
+          state.active[slot] = nextActive;
+          state.touched[slot] = false;
+          state.animating[slot] = false;
+          dirty = true;
+        }
+      }
+      state.initialized = true;
+      if (dirty) _bumpRod(r);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -267,6 +292,7 @@ class _SorobanWidgetState extends State<SorobanWidget>
     SorobanBeadImageCache.addListener(_onSpriteLoaded);
     _syncSpriteCache();
     _ensurePaintCache();
+    _bindMotionListener(widget.motionSnapshotListenable);
   }
 
   @override
@@ -299,11 +325,20 @@ class _SorobanWidgetState extends State<SorobanWidget>
     }
     _syncSpriteCache();
     _ensurePaintCache();
+    _bindMotionListener(widget.motionSnapshotListenable);
 
     final prevBoard = _latestBoard;
     _latestBoard = widget.board;
     final m = _metrics;
-    if (rodCountChanged ||
+    final motionSnap = widget.motionSnapshotListenable?.value;
+    if (motionSnap != null && m != null) {
+      _applyMotionSnapshot(motionSnap);
+      if (rodCountChanged ||
+          oldWidget.theme != widget.theme ||
+          oldWidget.beadShape != widget.beadShape) {
+        _bumpAllRods();
+      }
+    } else if (rodCountChanged ||
         oldWidget.theme != widget.theme ||
         oldWidget.beadShape != widget.beadShape) {
       if (m != null) {
@@ -324,6 +359,8 @@ class _SorobanWidgetState extends State<SorobanWidget>
 
   @override
   void dispose() {
+    _boundMotion?.removeListener(_onMotionSnapshot);
+    _boundMotion = null;
     if (_sessionActive) {
       _sessionActive = false;
       _boundFeedback?.setSorobanSessionActive(false);
@@ -344,7 +381,7 @@ class _SorobanWidgetState extends State<SorobanWidget>
     }
   }
 
-  void _syncRodTargets(int rodIndex, _BoardMetrics m, {required bool snap}) {
+  void _syncRodTargets(int rodIndex, AbacusGeometry m, {required bool snap}) {
     if (rodIndex < 0 || rodIndex >= _rodStates.length) return;
     final state = _rodStates[rodIndex];
     final rod = _latestBoard.rods[rodIndex];
@@ -406,7 +443,9 @@ class _SorobanWidgetState extends State<SorobanWidget>
     }
     final nowMicros = DateTime.now().microsecondsSinceEpoch;
     _lastTickMicros = nowMicros;
-    final durMicros = math.max(1, widget.beadAnimationDuration.inMicroseconds);
+    final durMicros = widget.beadAnimationDuration.inMicroseconds > 0
+        ? widget.beadAnimationDuration.inMicroseconds
+        : 1;
     final curve = widget.beadAnimationCurve;
 
     var anyActive = false;
@@ -449,7 +488,7 @@ class _SorobanWidgetState extends State<SorobanWidget>
     widget.onBoardChanged?.call(next);
   }
 
-  int _closestEarthIndex(double localY, SorobanRod rod, _BoardMetrics m) {
+  int _closestEarthIndex(double localY, SorobanRod rod, AbacusGeometry m) {
     var bestIdx = 0;
     var bestDist = double.infinity;
     for (var b = 0; b < 4; b++) {
@@ -646,95 +685,51 @@ class _SorobanWidgetState extends State<SorobanWidget>
       textDirection: TextDirection.ltr,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final maxAvailW = constraints.maxWidth.isFinite
-              ? constraints.maxWidth
-              : 480.0;
-          final rodCount = board.rodCount;
-          final framePad = compact ? 5.0 : (maxAvailW < 460 ? 6.0 : 10.0);
-          final maxAvailInnerW = (maxAvailW - framePad * 2).clamp(110.0, 1360.0);
-
-          final previewRodW = maxAvailInnerW / rodCount;
-          final effectiveShowPlaces =
-              widget.showPlaceValues && !compact && previewRodW >= 20.0;
-          final effectiveShowDigits =
-              widget.showRodDigits && !compact && previewRodW >= 18.0;
-
-          final labelHeaderH =
-              effectiveShowPlaces ? (18.0 * textScale).clamp(18.0, 26.0) : 0.0;
-          final headerGap = effectiveShowPlaces ? 2.0 : 0.0;
-          final digitFooterH =
-              effectiveShowDigits ? (22.0 * textScale).clamp(22.0, 30.0) : 0.0;
-          final footerGap = effectiveShowDigits ? 3.0 : 0.0;
-
           final safeMaxH = widget.maxHeight < 84.0 ? 84.0 : widget.maxHeight;
           final availH = constraints.maxHeight.isFinite
               ? constraints.maxHeight.clamp(84.0, safeMaxH)
               : safeMaxH;
-          final hasZones = widget.zoneLabels.isNotEmpty && !compact;
-          final zoneHeaderH = hasZones ? 20.0 : 0.0;
-          final rawInnerH = (availH -
-                  framePad * 2 -
-                  zoneHeaderH -
-                  labelHeaderH -
-                  headerGap -
-                  digitFooterH -
-                  footerGap)
-              .clamp(64.0, compact ? 420.0 : 640.0)
-              .toDouble();
+          final m = AbacusGeometry.compute(
+            maxWidth: constraints.maxWidth,
+            maxHeight: availH,
+            rodCount: board.rodCount,
+            compact: compact,
+            showPlaceValues: widget.showPlaceValues,
+            showRodDigits: widget.showRodDigits,
+            hasZones: widget.zoneLabels.isNotEmpty,
+            textScale: textScale,
+          );
 
-          final maxBeadW = compact ? 58.0 : (maxAvailW >= 900 ? 114.0 : 96.0);
-          final maxRodW = compact
-              ? 64.0
-              : (rawInnerH * 0.44).clamp(68.0, 136.0);
-          final maxProportionalInnerW = rodCount * maxRodW;
-          final boardInnerW = math
-              .min(maxAvailInnerW, maxProportionalInnerW)
-              .clamp(110.0, 1380.0)
-              .toDouble();
-          final effectiveTotalW = boardInnerW + framePad * 2;
-          final rodW = boardInnerW / rodCount;
-
-          final beadW = (rodW * 0.90).clamp(11.0, maxBeadW);
-          final maxNaturalInnerH = (beadW * 0.62 * 5.35) / 0.70 + 24.0;
-          final boardInnerH = rawInnerH
-              .clamp(
-                64.0,
-                compact
-                    ? 420.0
-                    : math.max(120.0, math.min(maxNaturalInnerH, 640.0)),
-              )
-              .toDouble();
-          final beamH = (boardInnerH * 0.068).clamp(7.0, 19.0);
-          final deckGap = boardInnerH - beamH;
-          final heavenDeckH = deckGap * 0.30;
-          final earthDeckH = deckGap * 0.70;
-          final beadH = (earthDeckH / 5.05).clamp(8.5, beadW * 0.58);
-          final heavenTravel = (heavenDeckH - beadH).clamp(3.0, 180.0);
-          final earthSlotGap = (earthDeckH - beadH * 4).clamp(3.0, 220.0);
-          final earthDeckTop = heavenDeckH + beamH;
+          final rodCount = m.rodCount;
+          final framePad = m.framePad;
+          final effectiveShowPlaces = m.effectiveShowPlaces;
+          final effectiveShowDigits = m.effectiveShowDigits;
+          final labelHeaderH = m.labelHeaderH;
+          final headerGap = m.headerGap;
+          final digitFooterH = m.digitFooterH;
+          final footerGap = m.footerGap;
+          final hasZones = m.zoneHeaderH > 0;
+          final zoneHeaderH = m.zoneHeaderH;
+          final boardInnerW = m.boardInnerW;
+          final boardInnerH = m.boardInnerH;
+          final effectiveTotalW = m.effectiveTotalW;
+          final rodW = m.rodW;
+          final beadW = m.beadW;
+          final beadH = m.beadH;
+          final heavenDeckH = m.heavenDeckH;
+          final beamH = m.beamH;
 
           final oldMetrics = _metrics;
-          final metricsChanged = oldMetrics == null ||
-              oldMetrics.rodW != rodW ||
-              oldMetrics.boardInnerH != boardInnerH ||
-              oldMetrics.beadH != beadH;
-
-          final m = _BoardMetrics(
-            rodCount: rodCount,
-            rodW: rodW,
-            beadW: beadW,
-            boardInnerW: boardInnerW,
-            boardInnerH: boardInnerH,
-            heavenDeckH: heavenDeckH,
-            beamH: beamH,
-            beadH: beadH,
-            heavenTravel: heavenTravel,
-            earthSlotGap: earthSlotGap,
-            earthDeckTop: earthDeckTop,
-          );
+          final metricsChanged = oldMetrics != m;
           _metrics = m;
-          for (var r = 0; r < rodCount; r++) {
-            _syncRodTargets(r, m, snap: metricsChanged);
+
+          final motionSnap = widget.motionSnapshotListenable?.value;
+          if (motionSnap != null) {
+            _applyMotionSnapshot(motionSnap);
+          } else {
+            for (var r = 0; r < rodCount; r++) {
+              _syncRodTargets(r, m, snap: metricsChanged);
+            }
           }
 
           final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
@@ -798,6 +793,17 @@ class _SorobanWidgetState extends State<SorobanWidget>
                       ),
                     ),
                   ),
+                // Geometry-bound dynamic arrows & active column highlight overlay
+                // (repaints strictly off motionSnapshotListenable with zero rebuilds).
+                if (widget.motionSnapshotListenable != null)
+                  Positioned.fill(
+                    child: AbacusAnnotationOverlay(
+                      geometry: m,
+                      motionListenable: widget.motionSnapshotListenable!,
+                      stepHighlightRods: widget.highlightRods,
+                      theme: theme,
+                    ),
+                  ),
                 // Lightweight zero-paint semantic hit markers for accessibility & widget tests.
                 IgnorePointer(
                   child: Stack(
@@ -831,6 +837,7 @@ class _SorobanWidgetState extends State<SorobanWidget>
 
           final isArabic =
               Localizations.maybeLocaleOf(context)?.languageCode == 'ar';
+          final isDark = Theme.of(context).brightness == Brightness.dark;
           return Center(
             child: SizedBox(
               width: effectiveTotalW,
@@ -844,41 +851,59 @@ class _SorobanWidgetState extends State<SorobanWidget>
                       child: Stack(
                         children: [
                           for (final z in widget.zoneLabels)
-                            Positioned(
-                              left: framePad + z.startRod * rodW + 2,
-                              width: ((z.endRod - z.startRod + 1) * rodW - 4)
-                                  .clamp(12.0, boardInnerW),
-                              top: 0,
-                              height: zoneHeaderH - 2,
-                              child: Container(
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: Color(z.accentHex)
-                                      .withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(
-                                    color: Color(z.accentHex)
-                                        .withValues(alpha: 0.48),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
+                            Builder(
+                              builder: (_) {
+                                final base = Color(z.accentHex);
+                                final badgeBg = isDark
+                                    ? Color.alphaBlend(
+                                        base.withValues(alpha: 0.26),
+                                        const Color(0xFF0E1525),
+                                      )
+                                    : Color.alphaBlend(
+                                        base.withValues(alpha: 0.14),
+                                        Colors.white,
+                                      );
+                                final badgeFg = isDark
+                                    ? Color.lerp(base, Colors.white, 0.62)!
+                                    : Color.lerp(base, Colors.black, 0.42)!;
+                                final badgeBorder =
+                                    badgeFg.withValues(alpha: isDark ? 0.62 : 0.50);
+                                return Positioned(
+                                  left: framePad + z.startRod * rodW + 2,
+                                  width: ((z.endRod - z.startRod + 1) * rodW - 4)
+                                      .clamp(12.0, boardInnerW),
+                                  top: 0,
+                                  height: zoneHeaderH - 2,
+                                  child: Container(
+                                    key: Key('soroban_zone_badge_${z.startRod}'),
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: badgeBg,
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: badgeBorder,
+                                        width: 0.9,
+                                      ),
                                     ),
-                                    child: Text(
-                                      isArabic ? z.labelAr : z.labelEn,
-                                      style: TextStyle(
-                                        fontSize: 10.0,
-                                        fontWeight: FontWeight.w800,
-                                        color: Color(z.accentHex),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                        ),
+                                        child: Text(
+                                          isArabic ? z.labelAr : z.labelEn,
+                                          style: TextStyle(
+                                            fontSize: 11.0,
+                                            fontWeight: FontWeight.w800,
+                                            color: badgeFg,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ),
+                                );
+                              },
                             ),
                         ],
                       ),

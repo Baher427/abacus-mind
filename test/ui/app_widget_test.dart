@@ -275,7 +275,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byKey(const Key('question_row_0')), findsOneWidget);
-    expect(find.byKey(const Key('question_row_14')), findsOneWidget);
+    // Auto-centering ListView shows ~5-7 large readable rows instead of cramming all 15 on screen.
+    expect(find.byKey(const Key('practice_vertical_list')), findsOneWidget);
+    expect(find.byKey(const Key('question_row_14')), findsNothing);
     expect(find.text('+'), findsNothing, reason: 'Vertical column must not show + signs');
     expect(controller.settings.questionSide, QuestionSide.left);
 

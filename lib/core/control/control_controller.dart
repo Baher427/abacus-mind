@@ -14,7 +14,7 @@ import 'platform_security_bridge.dart';
 typedef RemoteConfigFetcher = Future<AppControlConfig?> Function(String url);
 
 /// Coordinates remote control config (FCM `app_control` + GitHub Pages
-/// `config.json`), 3-day offline grace verification, and release signature checks.
+/// `config.json`), 10-day offline grace verification, and release signature checks.
 class AppControlController extends ChangeNotifier {
   AppControlController({
     required this._storage,
@@ -119,6 +119,11 @@ class AppControlController extends ChangeNotifier {
     _versionInfo = await _bridge.getAppVersionInfo();
     _sigResult = await _bridge.verifySigningCertificate();
     unawaited(updater.cleanupStaleFiles(_versionInfo.versionCode));
+    if (_config.hasDirectApk) {
+      unawaited(
+        updater.syncState(_config, currentVersionCode: _versionInfo.versionCode),
+      );
+    }
 
     _recomputeDecision(now);
     _initialized = true;
@@ -151,6 +156,11 @@ class AppControlController extends ChangeNotifier {
     }
     _recomputeDecision(now);
     notifyListeners();
+    if (_config.hasDirectApk) {
+      unawaited(
+        updater.syncState(_config, currentVersionCode: _versionInfo.versionCode),
+      );
+    }
 
     if (shouldPullRemoteConfig(now: now, lastVerifiedAt: _lastVerifiedAt)) {
       await refreshRemoteConfig(force: true);
@@ -191,6 +201,14 @@ class AppControlController extends ChangeNotifier {
       _checking = false;
       _recomputeDecision(_clock().toUtc());
       notifyListeners();
+      if (_config.hasDirectApk) {
+        unawaited(
+          updater.syncState(
+            _config,
+            currentVersionCode: _versionInfo.versionCode,
+          ),
+        );
+      }
     }
     return verified;
   }
@@ -209,6 +227,11 @@ class AppControlController extends ChangeNotifier {
     _optionalDialogShownThisSession = false;
     _recomputeDecision(now);
     notifyListeners();
+    if (_config.hasDirectApk) {
+      unawaited(
+        updater.syncState(_config, currentVersionCode: _versionInfo.versionCode),
+      );
+    }
   }
 
   Future<void> dismissOptionalUpdate() async {

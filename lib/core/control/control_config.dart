@@ -8,7 +8,7 @@ const String kControlConfigJsonUrl =
     'https://baher427.github.io/abacus-mind/config.json';
 const String kDefaultUpdateUrl =
     'https://github.com/Baher427/abacus-mind/releases/latest';
-const int kDefaultOfflineGraceDays = 3;
+const int kDefaultOfflineGraceDays = 10;
 const Duration kConfigRefreshInterval = Duration(minutes: 5);
 const Duration kMaxClockRollbackTolerance = Duration(hours: 6);
 

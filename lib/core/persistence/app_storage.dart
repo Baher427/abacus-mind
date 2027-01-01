@@ -63,7 +63,24 @@ class AppSettings {
     this.customStudioPalette = const [],
     this.hasCompletedOnboarding = false,
     this.onboardingStep = 0,
+    this.walkthroughSpeed = 1.0,
   });
+
+  /// Supported playback speed multipliers for the Soroban walkthrough player.
+  static const List<double> walkthroughSpeedSteps = [0.5, 0.75, 1.0, 1.25, 1.5];
+
+  static double snapWalkthroughSpeed(double raw) {
+    var best = 1.0;
+    var bestDist = double.infinity;
+    for (final s in walkthroughSpeedSteps) {
+      final d = (raw - s).abs();
+      if (d < bestDist) {
+        bestDist = d;
+        best = s;
+      }
+    }
+    return best;
+  }
 
   final bool soundEnabled;
   final bool hapticsEnabled;
@@ -90,6 +107,7 @@ class AppSettings {
   final List<int> customStudioPalette;
   final bool hasCompletedOnboarding;
   final int onboardingStep;
+  final double walkthroughSpeed;
 
   AppSettings copyWith({
     bool? soundEnabled,
@@ -118,6 +136,7 @@ class AppSettings {
     List<int>? customStudioPalette,
     bool? hasCompletedOnboarding,
     int? onboardingStep,
+    double? walkthroughSpeed,
   }) =>
       AppSettings(
         soundEnabled: soundEnabled ?? this.soundEnabled,
@@ -149,6 +168,9 @@ class AppSettings {
         hasCompletedOnboarding:
             hasCompletedOnboarding ?? this.hasCompletedOnboarding,
         onboardingStep: (onboardingStep ?? this.onboardingStep).clamp(0, 1),
+        walkthroughSpeed: walkthroughSpeed != null
+            ? snapWalkthroughSpeed(walkthroughSpeed)
+            : this.walkthroughSpeed,
       );
 
   Map<String, dynamic> toJson() => {
@@ -177,6 +199,7 @@ class AppSettings {
         'customStudioPalette': customStudioPalette,
         'hasCompletedOnboarding': hasCompletedOnboarding,
         'onboardingStep': onboardingStep,
+        'walkthroughSpeed': walkthroughSpeed,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -248,6 +271,9 @@ class AppSettings {
       customStudioPalette: savedPalette,
       hasCompletedOnboarding: (json['hasCompletedOnboarding'] as bool?) ?? false,
       onboardingStep: ((json['onboardingStep'] as num?)?.toInt() ?? 0).clamp(0, 1),
+      walkthroughSpeed: snapWalkthroughSpeed(
+        (json['walkthroughSpeed'] as num?)?.toDouble() ?? 1.0,
+      ),
     );
   }
 }

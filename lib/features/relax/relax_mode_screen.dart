@@ -595,7 +595,13 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => SorobanWalkthroughScreen(
-                                title: _problem.displayExpression,
+                                title: _problem.verticalTerms.length > 2 &&
+                                        !_problem.verticalTerms
+                                            .any((t) => t.operatorSymbol != null)
+                                    ? l10n.rowsShort(
+                                        _problem.verticalTerms.length,
+                                      )
+                                    : _problem.displayExpression,
                                 problem: _problem,
                               ),
                             ),
@@ -617,13 +623,25 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final isNarrowSplit = constraints.maxWidth < 460;
+                      final availW = constraints.maxWidth;
+                      final availH = constraints.maxHeight;
+                      final isNarrowSplit = availW < 520;
+                      final isTablet =
+                          MediaQuery.sizeOf(context).shortestSide >= 600 ||
+                              availW >= 900;
                       final railW = VerticalQuestionRail.idealRailWidth(
                         _problem.verticalTerms,
                         rowHighlightEnabled:
                             controller.settings.rowHighlightEnabled,
                         hintText: _showHint ? _problem.hintText : null,
+                        availableWidth: availW,
+                        isTablet: isTablet,
                       );
+                      final portraitRailH =
+                          (availH * 0.25).clamp(112.0, 176.0);
+                      final abacusMaxH = isNarrowSplit
+                          ? (availH - portraitRailH - 6).clamp(96.0, 560.0)
+                          : availH.clamp(96.0, 620.0);
 
                       final sorobanPane = SorobanWidget(
                         board: _board,
@@ -637,8 +655,7 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
                             : controller.feedback.playBeadDown(),
                         onQuickClear: controller.feedback.playSweep,
                         onBoardChanged: _onBoardChanged,
-                        maxHeight: (MediaQuery.sizeOf(context).height * 0.78)
-                            .clamp(280.0, 580.0),
+                        maxHeight: abacusMaxH,
                       );
 
                       final railPane = VerticalQuestionRail(
@@ -659,6 +676,7 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
                             l10n.rowsShort(_problem.verticalTerms.length),
                         hintText: _showHint ? _problem.hintText : null,
                         compactHorizontal: isNarrowSplit,
+                        portraitHeight: portraitRailH,
                       );
 
                       if (isNarrowSplit) {

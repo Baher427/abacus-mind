@@ -111,6 +111,7 @@ class SorobanStep {
     this.equationBadge,
     this.zones = const [],
     this.decimalPlaces = 0,
+    this.sourceRowIndex,
   }) : highlightRods = highlightRods ?? const {};
 
   /// Left-based index of the primary rod operated on (`-1` for initial state).
@@ -136,6 +137,10 @@ class SorobanStep {
 
   /// Optional decimal places marker for division decimal walkthrough steps.
   final int decimalPlaces;
+
+  /// Optional 0-based index of the vertical problem row explained by this step
+  /// (`null` for intro, final summary, multiplication, or division steps).
+  final int? sourceRowIndex;
 
   Set<int> get effectiveHighlightRods =>
       highlightRods.isNotEmpty
@@ -420,6 +425,12 @@ class SorobanCalculator {
     return SorobanBoard.formatBigInt(v);
   }
 
+  static String _arabicEarthBeads(int count) => switch (count) {
+        1 => 'خرزة أرضية واحدة',
+        2 => 'خرزتين أرضيتين',
+        _ => '$count خرزات أرضية',
+      };
+
   /// Explains `a + b` using authentic Soroban rules (default Right-to-Left:
   /// Ones → Tens → Hundreds → ... with scale-aware Arabic teacher wording and
   /// explicit cascade carry explanations across `9`s).
@@ -482,7 +493,7 @@ class SorobanCalculator {
         technique = ComplementTechnique.direct;
         eqBadge = '+$scaledAdd';
         description = isArabic
-            ? '[عمود $place] أضف $scaledAdd مباشرةً: ارفع $addDigit خرزات أرضية نحو العارضة.'
+            ? 'في عمود $place: أضف $scaledAdd مباشرةً برفع ${_arabicEarthBeads(addDigit)} نحو العارضة.'
             : '[$place rod] Add $scaledAdd directly: push $addDigit earth bead(s) up.';
       } else if (addDigit >= 5 && !h && e + (addDigit - 5) <= 4) {
         technique = ComplementTechnique.direct;
@@ -490,8 +501,8 @@ class SorobanCalculator {
         final lower = addDigit - 5;
         if (isArabic) {
           description = lower == 0
-              ? '[عمود $place] أضف $scaledAdd مباشرةً: أنزل خرزة السماء (5) نحو العارضة.'
-              : '[عمود $place] أضف $scaledAdd مباشرةً: أنزل خرزة السماء (5) نحو العارضة وارفع $lower خرزات أرضية.';
+              ? 'في عمود $place: أضف $scaledAdd مباشرةً بإنزال خرزة السماء (5) نحو العارضة.'
+              : 'في عمود $place: أضف $scaledAdd مباشرةً بإنزال خرزة السماء (5) نحو العارضة ورفع ${_arabicEarthBeads(lower)}.';
         } else {
           description = lower == 0
               ? '[$place rod] Add $scaledAdd directly: push heaven bead down.'
@@ -504,7 +515,7 @@ class SorobanCalculator {
         final sSub = _scaled(sub, pos);
         eqBadge = '+$scaledAdd = +$s5 − $sSub';
         description = isArabic
-            ? '[عمود $place] أضف $scaledAdd بقاعدة أصدقاء الخمسة (+$s5 − $sSub): نُدخل خرزة الخمسة ($s5) ونُخرج صديق الـ $addDigit وهو $sub ($sSub).'
+            ? 'في عمود $place: أضف $scaledAdd بقاعدة أصدقاء الخمسة (+$s5 − $sSub)، نُدخل خرزة الخمسة ($s5) ونُخرج صديق الـ $addDigit وهو $sub ($sSub).'
             : '[$place rod] Add $scaledAdd via 5-complement (+$s5 − $sSub): push heaven bead down and pull $sub earth bead(s) down.';
       } else {
         final comp = 10 - addDigit;
@@ -534,7 +545,7 @@ class SorobanCalculator {
               : ComplementTechnique.tenComplement;
           eqBadge = '+$scaledAdd = +$sCarry − $clearedStr − $sComp';
           description =
-              '[عمود $place] لإضافة $scaledAdd (العمود المجاور ممتلئ بـ 9): نُدخل $sCarry في عمود $leftPlace، ونُزيل $clearedStr، ثم نُخرج صديق الـ $addDigit وهو $sComp من عمود $place.';
+              'في عمود $place: لإضافة $scaledAdd والعمود المجاور ممتلئ بـ 9، نُدخل $sCarry في عمود $leftPlace ونُزيل $clearedStr ثم نُخرج صديق الـ $addDigit وهو $sComp من عمود $place.';
         } else if (h && e < comp && comp < 5) {
           technique = ComplementTechnique.mixedComplement;
           final earthAdd = 5 - comp;
@@ -542,13 +553,13 @@ class SorobanCalculator {
           final sEA = _scaled(earthAdd, pos);
           eqBadge = '+$scaledAdd = +$sCarry − $s5 + $sEA';
           description = isArabic
-              ? '[عمود $place] أضف $scaledAdd بقاعدة أصدقاء العشرة المركّبة (+$sCarry − $s5 + $sEA): نُدخل $sCarry في عمود $leftPlace، ونرفع خرزة الخمسة، ونُدخل $earthAdd خرزات أرضية في عمود $place.'
+              ? 'في عمود $place: أضف $scaledAdd بقاعدة أصدقاء العشرة المركّبة (+$sCarry − $s5 + $sEA)، نُدخل $sCarry في عمود $leftPlace ونرفع خرزة الخمسة ونُدخل ${_arabicEarthBeads(earthAdd)}.'
               : '[$place rod] Add $scaledAdd via combined complement (+$sCarry − $s5 + $sEA): add 1 on $leftPlace rod, clear heaven bead, push $earthAdd earth bead(s) up.';
         } else {
           technique = ComplementTechnique.tenComplement;
           eqBadge = '+$scaledAdd = +$sCarry − $sComp';
           description = isArabic
-              ? '[عمود $place] أضف $scaledAdd بقاعدة أصدقاء العشرة (+$sCarry − $sComp): نُدخل $sCarry في عمود $leftPlace ونُخرج صديق الـ $addDigit وهو $comp ($sComp) من عمود $place.'
+              ? 'في عمود $place: أضف $scaledAdd بقاعدة أصدقاء العشرة (+$sCarry − $sComp)، نُدخل $sCarry في عمود $leftPlace ونُخرج صديق الـ $addDigit وهو $comp ($sComp) من عمود $place.'
               : '[$place rod] Add $scaledAdd via 10-complement (+$sCarry − $sComp): add 1 on $leftPlace rod and subtract $comp on $place rod.';
         }
       }
@@ -641,7 +652,7 @@ class SorobanCalculator {
         technique = ComplementTechnique.direct;
         eqBadge = '−$scaledSub';
         description = isArabic
-            ? '[عمود $place] اطرح $scaledSub مباشرةً: أبعد $subDigit خرزات أرضية عن العارضة للأسفل.'
+            ? 'في عمود $place: اطرح $scaledSub مباشرةً بإبعاد ${_arabicEarthBeads(subDigit)} عن العارضة للأسفل.'
             : '[$place rod] Subtract $scaledSub directly: pull $subDigit earth bead(s) down.';
       } else if (subDigit >= 5 && h && e >= (subDigit - 5)) {
         technique = ComplementTechnique.direct;
@@ -649,8 +660,8 @@ class SorobanCalculator {
         final lower = subDigit - 5;
         if (isArabic) {
           description = lower == 0
-              ? '[عمود $place] اطرح $scaledSub مباشرةً: ارفع خرزة السماء (5) بعيداً عن العارضة.'
-              : '[عمود $place] اطرح $scaledSub مباشرةً: ارفع خرزة السماء (5) وأبعد $lower خرزات أرضية للأسفل.';
+              ? 'في عمود $place: اطرح $scaledSub مباشرةً برفع خرزة السماء (5) بعيداً عن العارضة.'
+              : 'في عمود $place: اطرح $scaledSub مباشرةً برفع خرزة السماء (5) وإبعاد ${_arabicEarthBeads(lower)} للأسفل.';
         } else {
           description = lower == 0
               ? '[$place rod] Subtract $scaledSub directly: push heaven bead up.'
@@ -663,7 +674,7 @@ class SorobanCalculator {
         final sAdd = _scaled(add, pos);
         eqBadge = '−$scaledSub = −$s5 + $sAdd';
         description = isArabic
-            ? '[عمود $place] اطرح $scaledSub بقاعدة أصدقاء الخمسة (−$s5 + $sAdd): نُبعد خرزة الخمسة ($s5) ونُدخل صديق الـ $subDigit وهو $add ($sAdd).'
+            ? 'في عمود $place: اطرح $scaledSub بقاعدة أصدقاء الخمسة (−$s5 + $sAdd)، نُبعد خرزة الخمسة ($s5) ونُدخل صديق الـ $subDigit وهو $add ($sAdd).'
             : '[$place rod] Subtract $scaledSub via 5-complement (−$s5 + $sAdd): push heaven bead up and push $add earth bead(s) up.';
       } else {
         final comp = 10 - subDigit;
@@ -696,12 +707,12 @@ class SorobanCalculator {
             final sES = _scaled(earthSub, pos);
             eqBadge = '−$scaledSub = −$sBorrow + $filledStr + $s5 − $sES';
             description =
-                '[عمود $place] لطرح $scaledSub (العمود المجاور فارغ 0): نستلف $sBorrow من عمود $leftPlace، ونُدخل $filledStr، ولإضافة صديق الـ $subDigit ($sComp) نُدخل $s5 ونُخرج $sES من عمود $place.';
+                'في عمود $place: لطرح $scaledSub والعمود المجاور فارغ 0، نستلف $sBorrow من عمود $leftPlace ونُدخل $filledStr، ولإضافة صديق الـ $subDigit ($sComp) نُدخل $s5 ونُخرج $sES من عمود $place.';
           } else {
             technique = ComplementTechnique.tenComplement;
             eqBadge = '−$scaledSub = −$sBorrow + $filledStr + $sComp';
             description =
-                '[عمود $place] لطرح $scaledSub (العمود المجاور فارغ 0): نستلف $sBorrow من عمود $leftPlace، ونُدخل $filledStr، ثم نُدخل صديق الـ $subDigit وهو $sComp في عمود $place.';
+                'في عمود $place: لطرح $scaledSub والعمود المجاور فارغ 0، نستلف $sBorrow من عمود $leftPlace ونُدخل $filledStr ثم نُدخل صديق الـ $subDigit وهو $sComp في عمود $place.';
           }
         } else if (!h && e + comp >= 5 && comp < 5) {
           technique = ComplementTechnique.mixedComplement;
@@ -710,13 +721,13 @@ class SorobanCalculator {
           final sES = _scaled(earthSub, pos);
           eqBadge = '−$scaledSub = −$sBorrow + $s5 − $sES';
           description = isArabic
-              ? '[عمود $place] اطرح $scaledSub بالاستلاف المركّب (−$sBorrow + $s5 − $sES): نستلف $sBorrow من عمود $leftPlace، ولإضافة $sComp نُدخل خرزة الخمسة ($s5) ونُبعد $earthSub خرزات أرضية.'
+              ? 'في عمود $place: اطرح $scaledSub بالاستلاف المركّب (−$sBorrow + $s5 − $sES)، نستلف $sBorrow من عمود $leftPlace، ولإضافة $sComp نُدخل خرزة الخمسة ($s5) ونُبعد ${_arabicEarthBeads(earthSub)}.'
               : '[$place rod] Subtract $scaledSub via combined borrow (−$sBorrow + $s5 − $sES): borrow 1 from $leftPlace rod, bring heaven bead down, pull $earthSub earth bead(s) down.';
         } else {
           technique = ComplementTechnique.tenComplement;
           eqBadge = '−$scaledSub = −$sBorrow + $sComp';
           description = isArabic
-              ? '[عمود $place] اطرح $scaledSub بقاعدة أصدقاء العشرة (−$sBorrow + $sComp): نستلف $sBorrow من عمود $leftPlace ونُدخل صديق الـ $subDigit وهو $comp ($sComp) في عمود $place.'
+              ? 'في عمود $place: اطرح $scaledSub بقاعدة أصدقاء العشرة (−$sBorrow + $sComp)، نستلف $sBorrow من عمود $leftPlace ونُدخل صديق الـ $subDigit وهو $comp ($sComp) في عمود $place.'
               : '[$place rod] Subtract $scaledSub via 10-complement borrow (−$sBorrow + $sComp): borrow 1 from $leftPlace rod and add $comp on $place rod.';
         }
       }

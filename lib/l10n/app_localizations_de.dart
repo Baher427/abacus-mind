@@ -1002,8 +1002,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get controlOfflineTitle => 'Internetprüfung erforderlich';
 
   @override
-  String get controlOfflineBody =>
-      'Bitte verbinden Sie sich mindestens alle 3 Tage einmal mit dem Internet, um Ihre Version zu prüfen, und tippen Sie dann auf Erneut versuchen.';
+  String controlOfflineBody(int days) {
+    return 'Bitte verbinden Sie sich mindestens alle $days Tage einmal mit dem Internet, um Ihre Version zu prüfen, und tippen Sie dann auf Erneut versuchen.';
+  }
 
   @override
   String get controlTamperTitle => 'Nicht verifizierte Kopie';

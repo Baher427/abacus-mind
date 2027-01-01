@@ -499,7 +499,14 @@
   "controlForceUpdateTitle": "Update Required",
   "controlOptionalUpdateTitle": "Update Available",
   "controlOfflineTitle": "Internet Check Required",
-  "controlOfflineBody": "To keep your version and security settings verified, please connect to the internet at least once every 3 days, then tap Retry.",
+  "controlOfflineBody": "To keep your version and security settings verified, please connect to the internet at least once every {days} days, then tap Retry.",
+  "@controlOfflineBody": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "controlTamperTitle": "Unverified App Copy",
   "controlTamperBody": "This copy's digital signature has been modified. Please install only the official release.",
   "controlUpdateNow": "Update Now",

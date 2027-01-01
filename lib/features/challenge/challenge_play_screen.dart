@@ -33,6 +33,7 @@ class ChallengePlayScreen extends StatefulWidget {
     this.ruleConfig,
     this.multDivConfig,
     this.perQuestionSeconds,
+    this.initialProblems,
   });
 
   final String title;
@@ -44,6 +45,7 @@ class ChallengePlayScreen extends StatefulWidget {
   final SorobanRuleConfig? ruleConfig;
   final MultDivConfig? multDivConfig;
   final int? perQuestionSeconds;
+  final List<SorobanProblem>? initialProblems;
 
   @override
   State<ChallengePlayScreen> createState() => _ChallengePlayScreenState();
@@ -80,7 +82,9 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
   void _loadFreshSession() {
     _timer?.cancel();
     _autoCheckTimer?.cancel();
-    if (widget.ruleConfig != null) {
+    if (widget.initialProblems != null && widget.initialProblems!.isNotEmpty) {
+      _problems = List<SorobanProblem>.from(widget.initialProblems!);
+    } else if (widget.ruleConfig != null) {
       final rc = widget.ruleConfig!;
       _problems = _ruleEngine.generateDrillBatch(
         rc,
@@ -577,7 +581,13 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => SorobanWalkthroughScreen(
-                                title: _current.displayExpression,
+                                title: _current.verticalTerms.length > 2 &&
+                                        !_current.verticalTerms
+                                            .any((t) => t.operatorSymbol != null)
+                                    ? l10n.rowsShort(
+                                        _current.verticalTerms.length,
+                                      )
+                                    : _current.displayExpression,
                                 problem: _current,
                               ),
                             ),
@@ -599,12 +609,24 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final isNarrowSplit = constraints.maxWidth < 460;
+                      final availW = constraints.maxWidth;
+                      final availH = constraints.maxHeight;
+                      final isNarrowSplit = availW < 520;
+                      final isTablet =
+                          MediaQuery.sizeOf(context).shortestSide >= 600 ||
+                              availW >= 900;
                       final railW = VerticalQuestionRail.idealRailWidth(
                         _current.verticalTerms,
                         rowHighlightEnabled:
                             controller.settings.rowHighlightEnabled,
+                        availableWidth: availW,
+                        isTablet: isTablet,
                       );
+                      final portraitRailH =
+                          (availH * 0.25).clamp(112.0, 176.0);
+                      final abacusMaxH = isNarrowSplit
+                          ? (availH - portraitRailH - 6).clamp(96.0, 560.0)
+                          : availH.clamp(96.0, 620.0);
 
                       final sorobanPane = SorobanWidget(
                         board: _board,
@@ -618,8 +640,7 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
                             : controller.feedback.playBeadDown(),
                         onQuickClear: controller.feedback.playSweep,
                         onBoardChanged: _onBoardChanged,
-                        maxHeight: (MediaQuery.sizeOf(context).height * 0.78)
-                            .clamp(280.0, 580.0),
+                        maxHeight: abacusMaxH,
                       );
 
                       final railPane = VerticalQuestionRail(
@@ -638,6 +659,7 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
                         isSolved: _transitioning,
                         subtitle: l10n.rowsShort(_current.verticalTerms.length),
                         compactHorizontal: isNarrowSplit,
+                        portraitHeight: portraitRailH,
                       );
 
                       if (isNarrowSplit) {

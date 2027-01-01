@@ -1,3 +1,4 @@
+import 'package:abacus_mind/core/engine/soroban_board.dart';
 import 'package:abacus_mind/core/engine/soroban_problem_generator.dart';
 import 'package:abacus_mind/core/engine/soroban_walkthrough_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -93,21 +94,100 @@ void main() {
       expect(s3.any((s) => s.description.contains('06')), isTrue);
     });
 
-    test('Division: 22274 / 86 = 259 includes smart rounding & raise-guess revision!', () {
+    test('Division: 22274 / 86 = 259 uses direct estimation (NO rounding) & catches 507 overshoot', () {
       final steps = SorobanWalkthroughEngine.explainDivision(
         BigInt.from(22274),
         BigInt.from(86),
         isArabic: true,
       );
       expect(steps.first.zones.length, 3);
-      expect(steps.any((s) => s.description.contains('التقريب الذكي')), isTrue);
-      // Must explicitly catch the 774 - 8*86 = 86 trick and raise guess 8 -> 9!
+      final roundingRegex = RegExp(r'تقريب|نقرّب|نقرب|فنقرّبه|round', caseSensitive: false);
+      for (final s in steps) {
+        expect(roundingRegex.hasMatch(s.description), isFalse, reason: s.description);
+        expect(roundingRegex.hasMatch(s.equationBadge ?? ''), isFalse);
+      }
+      // Must explicitly catch overshoot 6 × 86 = 516 > 507 and step down to 5!
       expect(
-        steps.any((s) =>
-            s.description.contains('688') && s.description.contains('9')),
+        steps.any((s) => s.description.contains('516') && s.description.contains('5')),
         isTrue,
       );
       expect(steps.last.equationBadge, contains('259'));
+    });
+
+    test('All 11 Golden Benchmark Division Problems: exact quotient, rem, board state & zero rounding words', () {
+      final roundingRegex = RegExp(r'تقريب|نقرّب|نقرب|فنقرّبه|round', caseSensitive: false);
+      const cases = <(int, int, String, int, int, String?)>[
+        (1935, 43, '45', 0, 0, null),
+        (11648, 28, '416', 0, 0, '140'),
+        (379, 61, '6.21', 19, 2, null),
+        (288, 38, '7.57', 34, 2, '342'),
+        (89, 25, '3.56', 0, 2, null),
+        (1824, 71, '25.69', 1, 2, '497'),
+        (4725, 62, '76.209', 42, 3, '60 < 62'),
+        (25122, 318, '79', 0, 0, '2,544'),
+        (13472, 842, '16', 0, 0, null),
+        (24684, 726, '34', 0, 0, null),
+        (22274, 86, '259', 0, 0, '516'),
+      ];
+
+      String readZone(SorobanBoard board, int start, int end) {
+        final buf = StringBuffer();
+        for (var r = start; r <= end; r++) {
+          buf.write(board.rods[r].digitValue);
+        }
+        return buf.toString();
+      }
+
+      for (final (dividend, divisor, expectedQ, expectedRem, expectedDec, mustContain) in cases) {
+        for (final isArabic in [true, false]) {
+          final steps = SorobanWalkthroughEngine.explainDivision(
+            BigInt.from(dividend),
+            BigInt.from(divisor),
+            isArabic: isArabic,
+          );
+          final label = '$dividend ÷ $divisor (ar=$isArabic)';
+          expect(steps.last.equationBadge, contains('= $expectedQ'), reason: label);
+          expect(steps.last.decimalPlaces, expectedDec, reason: label);
+
+          // Check ZERO rounding words in every single step description and badge.
+          for (final s in steps) {
+            expect(roundingRegex.hasMatch(s.description), isFalse, reason: '$label: ${s.description}');
+            expect(roundingRegex.hasMatch(s.equationBadge ?? ''), isFalse, reason: '$label: ${s.equationBadge}');
+          }
+
+          // Check final remainder on narration AND final abacus rod zones.
+          final last = steps.last;
+          final qZone = last.zones[0];
+          final dZone = last.zones[1];
+          final rZone = last.zones[2];
+          final cleanExpectedQ = expectedQ.replaceAll('.', '');
+          expect(
+            readZone(last.resultBoard, qZone.startRod, qZone.endRod),
+            startsWith(cleanExpectedQ),
+            reason: '$label quotient zone mismatch',
+          );
+          expect(
+            int.parse(readZone(last.resultBoard, dZone.startRod, dZone.endRod)),
+            divisor,
+            reason: '$label divisor zone mismatch',
+          );
+          expect(
+            int.parse(readZone(last.resultBoard, rZone.startRod, rZone.endRod)),
+            expectedRem,
+            reason: '$label remainder zone mismatch',
+          );
+
+          if (mustContain != null && isArabic) {
+            expect(
+              steps.any((s) =>
+                  s.description.contains(mustContain) ||
+                  (s.equationBadge ?? '').contains(mustContain)),
+              isTrue,
+              reason: '$label must mention $mustContain',
+            );
+          }
+        }
+      }
     });
 
     test('Division: 184 / 8 = 23 and decimal 153 / 4 = 38.25', () {

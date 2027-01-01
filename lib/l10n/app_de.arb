@@ -311,7 +311,7 @@
   "controlForceUpdateTitle": "Update erforderlich",
   "controlOptionalUpdateTitle": "Update verfügbar",
   "controlOfflineTitle": "Internetprüfung erforderlich",
-  "controlOfflineBody": "Bitte verbinden Sie sich mindestens alle 3 Tage einmal mit dem Internet, um Ihre Version zu prüfen, und tippen Sie dann auf Erneut versuchen.",
+  "controlOfflineBody": "Bitte verbinden Sie sich mindestens alle {days} Tage einmal mit dem Internet, um Ihre Version zu prüfen, und tippen Sie dann auf Erneut versuchen.",
   "controlTamperTitle": "Nicht verifizierte Kopie",
   "controlTamperBody": "Die digitale Signatur dieser App wurde verändert. Bitte installieren Sie nur die offizielle Version.",
   "controlUpdateNow": "Jetzt aktualisieren",

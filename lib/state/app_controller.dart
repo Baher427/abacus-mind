@@ -316,6 +316,9 @@ class AppController extends ChangeNotifier {
   Future<void> setConfirmAnswerWithButton(bool enabled) =>
       updateSettings(_settings.copyWith(confirmAnswerWithButton: enabled));
 
+  Future<void> setWalkthroughSpeed(double speed) =>
+      updateSettings(_settings.copyWith(walkthroughSpeed: speed));
+
   Future<void> completeTutorialStep(String stepId) async {
     final added = _completedTutorialSteps.add(stepId);
     if (!added) return;

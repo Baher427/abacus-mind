@@ -1,5 +1,6 @@
 package com.abacusmind.app
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,18 +13,21 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
-import java.io.FileInputStream
 import java.security.MessageDigest
-import kotlin.random.Random
 
 class MainActivity : FlutterActivity() {
     private val soundChannelName = "com.abacusmind.app/sound"
     private val platformChannelName = "com.abacusmind.app/platform"
+    private val updateEventsChannelName = "com.abacusmind.app/update_events"
+    private val notifPermissionRequestCode = 4110
 
     private var soundPool: SoundPool? = null
     private var lowLatencyAudio: LowLatencyAudioEngine? = null
@@ -188,10 +192,28 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, updateEventsChannelName)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    ApkUpdateDownloadService.setEventListener { snapshot ->
+                        events?.success(snapshot)
+                    }
+                    events?.success(ApkUpdateDownloadService.getPersistedState(applicationContext))
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    ApkUpdateDownloadService.setEventListener(null)
+                }
+            })
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, platformChannelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "getAppVersionInfo" -> result.success(readVersionInfo())
+                    "isInMultiWindowMode" -> {
+                        val multi = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInMultiWindowMode
+                        result.success(multi)
+                    }
                     "verifySigningCertificate" -> result.success(verifySigningCertificate())
                     "openExternalUrl" -> {
                         val url = call.argument<String>("url") ?: ""
@@ -203,8 +225,46 @@ class MainActivity : FlutterActivity() {
                         val currentVersionCode =
                             (call.argument<Number>("currentVersionCode") ?: 1L).toLong()
                         Thread {
-                            val res = verifyDownloadedApk(filePath, expectedSha, currentVersionCode)
+                            val res = ApkVerifier.verifyDownloadedApk(
+                                applicationContext,
+                                filePath,
+                                expectedSha,
+                                currentVersionCode,
+                            )
                             runOnUiThread { result.success(res) }
+                        }.start()
+                    }
+                    "startBackgroundUpdate" -> {
+                        val targetVersion = (call.argument<Number>("targetVersion") ?: 0).toInt()
+                        val apkUrl = call.argument<String>("apkUrl") ?: ""
+                        val expectedSha = call.argument<String>("expectedSha256")
+                        val expectedSize = (call.argument<Number>("expectedSizeBytes"))?.toLong()
+                        val currentVersionCode =
+                            (call.argument<Number>("currentVersionCode") ?: 1L).toLong()
+                        requestNotificationPermissionIfNeeded()
+                        ApkUpdateDownloadService.startOrResume(
+                            context = applicationContext,
+                            targetVersion = targetVersion,
+                            apkUrl = apkUrl,
+                            expectedSha256 = expectedSha,
+                            expectedSizeBytes = expectedSize,
+                            currentVersionCode = currentVersionCode,
+                        )
+                        result.success(true)
+                    }
+                    "pauseBackgroundUpdate" -> {
+                        ApkUpdateDownloadService.pause(applicationContext)
+                        result.success(true)
+                    }
+                    "getBackgroundUpdateState" -> {
+                        result.success(ApkUpdateDownloadService.getPersistedState(applicationContext))
+                    }
+                    "cleanupStaleUpdates" -> {
+                        val currentVersionCode =
+                            (call.argument<Number>("currentVersionCode") ?: 1L).toLong()
+                        Thread {
+                            ApkUpdateDownloadService.cleanupStaleFiles(applicationContext, currentVersionCode)
+                            runOnUiThread { result.success(true) }
                         }.start()
                     }
                     "canRequestPackageInstalls" -> result.success(canRequestPackageInstalls())
@@ -342,128 +402,29 @@ class MainActivity : FlutterActivity() {
         )
     }
 
-    private fun isInsideUpdatesDir(file: File): Boolean {
-        return try {
-            val updatesDir = File(cacheDir, "updates").canonicalFile
-            val canonical = file.canonicalFile
-            canonical.path.startsWith(updatesDir.path + File.separator)
-        } catch (_: Exception) {
-            false
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                try {
+                    ActivityCompat.requestPermissions(
+                        this,
+                        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                        notifPermissionRequestCode,
+                    )
+                } catch (_: Exception) {
+                    // Gracefully continue download even if prompt cannot be shown.
+                }
+            }
         }
     }
 
-    private fun verifyDownloadedApk(
-        filePath: String,
-        expectedSha256: String?,
-        currentVersionCode: Long,
-    ): Map<String, Any> {
-        val file = File(filePath)
-        if (!file.exists() || !isInsideUpdatesDir(file)) {
-            return mapOf("valid" to false, "reason" to "invalid_path")
-        }
+    private fun isInsideUpdatesDir(file: File): Boolean =
+        ApkVerifier.isInsideUpdatesDir(applicationContext, file)
 
-        // Layer 1: Stream full file SHA-256 verification.
-        if (!expectedSha256.isNullOrBlank()) {
-            val normalizedExpected = expectedSha256.trim().lowercase()
-            val actualSha = try {
-                computeFileSha256(file)
-            } catch (_: Exception) {
-                ""
-            }
-            if (actualSha.isEmpty() || actualSha != normalizedExpected) {
-                file.delete()
-                return mapOf("valid" to false, "reason" to "sha256_mismatch")
-            }
-        }
-
-        // Layer 2: Verify APK archive package name, anti-downgrade versionCode,
-        // and official signing certificate fingerprint.
-        return try {
-            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                PackageManager.GET_SIGNING_CERTIFICATES
-            } else {
-                @Suppress("DEPRECATION")
-                PackageManager.GET_SIGNATURES
-            }
-            val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                packageManager.getPackageArchiveInfo(
-                    file.absolutePath,
-                    PackageManager.PackageInfoFlags.of(flags.toLong())
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                packageManager.getPackageArchiveInfo(file.absolutePath, flags)
-            }
-            if (archiveInfo == null) {
-                file.delete()
-                return mapOf("valid" to false, "reason" to "corrupt_apk")
-            }
-            if (archiveInfo.packageName != packageName) {
-                file.delete()
-                return mapOf("valid" to false, "reason" to "package_mismatch")
-            }
-            val archiveVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                archiveInfo.longVersionCode
-            } else {
-                @Suppress("DEPRECATION")
-                archiveInfo.versionCode.toLong()
-            }
-            if (archiveVersion <= currentVersionCode) {
-                file.delete()
-                return mapOf("valid" to false, "reason" to "version_downgrade")
-            }
-
-            val expectedCert = BuildConfig.EXPECTED_CERT_SHA256.uppercase()
-            val sigHashes = extractArchiveCertSha256List(archiveInfo)
-            val certMatches = expectedCert.isNotEmpty() &&
-                sigHashes.any { it.equals(expectedCert, ignoreCase = true) }
-            if (!BuildConfig.DEBUG && !certMatches) {
-                file.delete()
-                return mapOf("valid" to false, "reason" to "signature_mismatch")
-            }
-
-            mapOf(
-                "valid" to true,
-                "versionCode" to archiveVersion,
-                "reason" to "ok",
-            )
-        } catch (_: Exception) {
-            file.delete()
-            mapOf("valid" to false, "reason" to "verify_exception")
-        }
-    }
-
-    private fun computeFileSha256(file: File): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        val buf = ByteArray(64 * 1024)
-        FileInputStream(file).use { fis ->
-            var n = fis.read(buf)
-            while (n > 0) {
-                md.update(buf, 0, n)
-                n = fis.read(buf)
-            }
-        }
-        return md.digest().joinToString("") { "%02x".format(it) }
-    }
-
-    private fun extractArchiveCertSha256List(pkgInfo: android.content.pm.PackageInfo): List<String> {
-        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val signingInfo = pkgInfo.signingInfo ?: return emptyList()
-            if (signingInfo.hasMultipleSigners()) {
-                signingInfo.apkContentsSigners
-            } else {
-                signingInfo.signingCertificateHistory
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            pkgInfo.signatures ?: emptyArray()
-        }
-        val md = MessageDigest.getInstance("SHA-256")
-        return signatures.map { sig ->
-            md.reset()
-            md.digest(sig.toByteArray()).joinToString("") { "%02X".format(it) }
-        }
-    }
+    private fun extractArchiveCertSha256List(pkgInfo: android.content.pm.PackageInfo): List<String> =
+        ApkVerifier.extractArchiveCertSha256List(pkgInfo)
 
     private fun canRequestPackageInstalls(): Boolean {
         return try {
@@ -647,6 +608,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        ApkUpdateDownloadService.setEventListener(null)
         lowLatencyAudio?.release()
         lowLatencyAudio = null
         soundPool?.release()

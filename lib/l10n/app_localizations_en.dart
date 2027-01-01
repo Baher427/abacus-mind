@@ -1007,8 +1007,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get controlOfflineTitle => 'Internet Check Required';
 
   @override
-  String get controlOfflineBody =>
-      'To keep your version and security settings verified, please connect to the internet at least once every 3 days, then tap Retry.';
+  String controlOfflineBody(int days) {
+    return 'To keep your version and security settings verified, please connect to the internet at least once every $days days, then tap Retry.';
+  }
 
   @override
   String get controlTamperTitle => 'Unverified App Copy';

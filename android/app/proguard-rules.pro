@@ -8,6 +8,8 @@
 
 # Keep MainActivity & platform MethodChannel bridge
 -keep class com.abacusmind.app.MainActivity { *; }
+-keep class com.abacusmind.app.ApkUpdateDownloadService { *; }
+-keep class com.abacusmind.app.ApkVerifier { *; }
 -keep class com.abacusmind.app.BuildConfig { *; }
 
 # Firebase Core & Messaging (safe reflection & background isolate entrypoints)

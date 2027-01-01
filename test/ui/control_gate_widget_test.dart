@@ -91,12 +91,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('renders 3-day offline screen and unlocks on retry', (tester) async {
+  testWidgets('renders 10-day offline screen and unlocks on retry', (tester) async {
     final storage = await ControlStorage.create();
     final now = DateTime.utc(2026, 12, 29, 12);
-    final fourDaysAgo = now.subtract(const Duration(days: 4));
-    await storage.saveLastVerifiedAt(fourDaysAgo);
-    await storage.ensureFirstSeenAt(fourDaysAgo);
+    final elevenDaysAgo = now.subtract(const Duration(days: 11));
+    await storage.saveLastVerifiedAt(elevenDaysAgo);
+    await storage.ensureFirstSeenAt(elevenDaysAgo);
 
     AppControlConfig? response;
     final ctrl = AppControlController(

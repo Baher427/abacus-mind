@@ -57,4 +57,5 @@ android/app/google-services.json
 tools/secrets/
 *firebase-adminsdk*.json
 *-service-account*.json
+preview_screenshots/
 

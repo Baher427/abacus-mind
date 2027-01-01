@@ -12,9 +12,10 @@ import 'soroban_rod.dart';
 ///   padding like `06`, explicit starting rod explanations, and column-by-column
 ///   addition rules using Friends of 5 & 10).
 /// - **3-Zone Smart Division** (`[ Quotient (Left) | Divisor (Middle) |
-///   Dividend/Remainder (Right) ]`) with smart rounding estimation and automatic
-///   guess revision (raise if remainder >= divisor, lower if product > partial),
-///   plus step-by-step decimal expansion (`153 ÷ 4 = 38.25`).
+///   Dividend/Remainder (Right) ]`) with **direct leading-digit estimation**
+///   (actual unrounded divisor digit), explicit trial-and-check overshoot &
+///   undershoot teaching, zero-in-quotient placeholders, and seamless decimal
+///   continuation (`153 ÷ 4 = 38.25`, `4725 ÷ 62 = 76.209`).
 class SorobanWalkthroughEngine {
   const SorobanWalkthroughEngine._();
 
@@ -127,6 +128,7 @@ class SorobanWalkthroughEngine {
                 : 'Row 1: Set the first number ($formatted) on the abacus.',
             technique: ComplementTechnique.direct,
             resultBoard: SorobanBoard.fromValue(running, rodCount: rods),
+            sourceRowIndex: 0,
           ),
         );
         continue;
@@ -162,6 +164,7 @@ class SorobanWalkthroughEngine {
             description: '$rowHeader${s.description}',
             technique: s.technique,
             resultBoard: s.resultBoard,
+            sourceRowIndex: i,
           ),
         );
       }
@@ -355,9 +358,10 @@ class SorobanWalkthroughEngine {
     return SorobanBoard(rods);
   }
 
-  /// Detailed 3-zone Soroban division walkthrough with **Smart Rounding
-  /// Estimation & Automatic Trial/Revision** (e.g. `22274 ÷ 86 = 259`) plus
-  /// step-by-step decimal expansion (`153 ÷ 4 = 38.25`).
+  /// Detailed 3-zone Soroban division walkthrough using **direct leading-digit
+  /// estimation (no divisor rounding)**, explicit trial-and-check revision
+  /// (overshoot step-down / undershoot step-up), zero-in-quotient placeholders,
+  /// and automatic decimal continuation whenever remainder != 0.
   static List<SorobanStep> explainDivision(
     BigInt dividend,
     BigInt divisor, {
@@ -370,32 +374,74 @@ class SorobanWalkthroughEngine {
     }
     final dividendStr = dividend.toString();
     final divisorStr = divisor.toString();
-    final safeDecimals = decimalPlaces.clamp(0, 2);
+    final ten = BigInt.from(10);
 
-    // Reserve 3 clean non-overlapping visual zones on 11..13 rods:
+    // Dry-run integer & decimal lengths so all 3 zones fit cleanly inside <= 13 rods.
+    final baseMaxDecimals =
+        decimalPlaces <= 0 ? 2 : decimalPlaces.clamp(1, 3);
+    final dryDigits = dividendStr.split('').map(int.parse).toList();
+    var dryQIntLen = 0;
+    var dryPartial = BigInt.zero;
+    var dryCursor = 0;
+    var dryMaxRemLen = dividendStr.length;
+    if (dividend < divisor) {
+      dryQIntLen = 1;
+      dryPartial = dividend;
+      dryCursor = dryDigits.length;
+    } else {
+      while (dryCursor < dryDigits.length && dryPartial < divisor) {
+        dryPartial = dryPartial * ten + BigInt.from(dryDigits[dryCursor]);
+        dryCursor++;
+      }
+      dryQIntLen = 1;
+      dryPartial = dryPartial % divisor;
+      while (dryCursor < dryDigits.length) {
+        dryPartial = dryPartial * ten + BigInt.from(dryDigits[dryCursor]);
+        dryCursor++;
+        dryQIntLen++;
+        if (dryPartial.toString().length > dryMaxRemLen) {
+          dryMaxRemLen = dryPartial.toString().length;
+        }
+        dryPartial = dryPartial % divisor;
+      }
+    }
+    var dryDecCount = 0;
+    var dryDecLimit = baseMaxDecimals;
+    var dryRem = dryPartial;
+    while (dryRem > BigInt.zero && dryDecCount < dryDecLimit) {
+      dryRem = dryRem * ten;
+      if (dryRem.toString().length > dryMaxRemLen) {
+        dryMaxRemLen = dryRem.toString().length;
+      }
+      final qd = dryRem ~/ divisor;
+      dryDecCount++;
+      if (qd == BigInt.zero && dryDecLimit < 3) {
+        dryDecLimit = 3;
+      }
+      dryRem = dryRem % divisor;
+    }
+
     final divLen = divisorStr.length;
-    final remLen = dividendStr.length + (safeDecimals > 0 ? 1 : 0);
-    final qLen = math.max(
-      dividendStr.length - divLen + 1 + safeDecimals,
-      2,
-    );
-    final neededRods = qLen + 1 + divLen + 1 + remLen;
-    final totalRods = (rodCount ?? math.max(11, neededRods))
+    final remLen = math.max(dividendStr.length, dryMaxRemLen);
+    final qLen = math.max(dryQIntLen + dryDecCount, 2);
+    final rawTotalNeeded = qLen + 1 + divLen + 1 + remLen;
+    final tightNeeded = qLen + divLen + remLen;
+    final totalRods = (rodCount ?? math.max(11, rawTotalNeeded))
         .clamp(
-          math.max(9, math.min(kMaxSorobanRods, qLen + divLen + remLen)),
+          math.max(9, math.min(kMaxSorobanRods, tightNeeded)),
           kMaxSorobanRods,
         )
         .toInt();
 
-    final actualRemLen = math.min(remLen, totalRods - 4);
-    final remStart = totalRods - actualRemLen;
-    final availForQAndDiv = remStart;
-    final actualDivLen = math.min(divLen, math.max(1, availForQAndDiv - 3));
-    final divEnd = remStart - 2 >= 0 ? remStart - 2 : remStart - 1;
-    final divStart = (divEnd - actualDivLen + 1).clamp(1, divEnd).toInt();
-    final qEnd = (divStart - 2 >= 0 ? divStart - 2 : divStart - 1)
-        .clamp(0, totalRods - 1)
+    final useSeparators = rawTotalNeeded <= totalRods;
+    final sep = useSeparators ? 1 : 0;
+    final actualRemLen = math.min(remLen, totalRods - divLen - qLen - sep * 2)
+        .clamp(1, totalRods - 2)
         .toInt();
+    final remStart = totalRods - actualRemLen;
+    final divEnd = (remStart - 1 - sep).clamp(1, totalRods - 1).toInt();
+    final divStart = (divEnd - divLen + 1).clamp(1, divEnd).toInt();
+    final qEnd = (divStart - 1 - sep).clamp(0, divStart - 1).toInt();
 
     final zones = <SorobanZoneLabel>[
       SorobanZoneLabel(
@@ -417,7 +463,7 @@ class SorobanWalkthroughEngine {
         endRod: totalRods - 1,
         labelAr: 'المسألة / الباقي',
         labelEn: 'Dividend / Rem',
-        accentHex: 0xFF1F3A5F,
+        accentHex: 0xFF3B82F6,
       ),
     ];
 
@@ -450,20 +496,19 @@ class SorobanWalkthroughEngine {
       ),
     ];
 
-    // Integer long-division digit-by-digit walkthrough
     final digits = dividendStr.split('').map(int.parse).toList();
     var cursor = 0;
     var partial = BigInt.zero;
     final qBuffer = StringBuffer();
 
-    // Step 1: grab minimal prefix >= divisor
+    // Step 1: grab minimal leftmost prefix >= actual divisor
     if (dividend < divisor) {
       qBuffer.write('0');
       partial = dividend;
       cursor = digits.length;
     } else {
       while (cursor < digits.length && partial < divisor) {
-        partial = partial * BigInt.from(10) + BigInt.from(digits[cursor]);
+        partial = partial * ten + BigInt.from(digits[cursor]);
         cursor++;
       }
       final takenStr = dividendStr.substring(0, cursor);
@@ -476,7 +521,7 @@ class SorobanWalkthroughEngine {
             zones: zones,
             equationBadge: '$tooSmall < $dsrFmt → $takenStr',
             description:
-                'تحديد الرقم الأول: الـ $tooSmall أصغر من $dsrFmt، فهناخد أول $cursor أرقام: $takenStr.',
+                'تحديد الرقم الأول: الـ $tooSmall أصغر من $dsrFmt، فنأخذ أول $cursor أرقام: $takenStr.',
             technique: ComplementTechnique.direct,
             resultBoard: _composeDivisionBoard(
               totalRods: totalRods,
@@ -518,32 +563,24 @@ class SorobanWalkthroughEngine {
 
     var placedDecimals = 0;
 
-    void runOneStep({required bool isDecimal}) {
+    bool runOneStep({required bool isDecimal}) {
       final tail = isDecimal ? '' : dividendStr.substring(cursor);
       final currentRemDisplay = '$partial$tail';
       final qPosIdx = qBuffer.toString().replaceAll('.', '').length;
       final qRod = qPosIdx <= qEnd ? qPosIdx : qEnd;
 
-      if (divisor >= BigInt.from(10) && partial >= divisor) {
-        // Smart Rounding Estimation!
-        final leadDigit = int.parse(divisorStr[0]);
-        final secondDigit = int.parse(divisorStr[1]);
-        final roundedUp = secondDigit >= 5;
-        final approxLead = (roundedUp ? leadDigit + 1 : leadDigit).clamp(1, 10);
-        final approxScale = BigInt.from(10).pow(divisorStr.length - 1);
-        final approxPartial = partial ~/ approxScale;
-        var guess = (approxPartial ~/ BigInt.from(approxLead)).toInt().clamp(1, 9);
-
+      if (partial < divisor) {
+        qBuffer.write('0');
         steps.add(
           SorobanStep(
-            rodIndex: divStart,
-            highlightRods: {...dRods, ...rRods},
+            rodIndex: qRod,
+            highlightRods: {qRod, ...rRods},
             zones: zones,
             decimalPlaces: placedDecimals,
-            equationBadge: '$dsrFmt ≈ ${approxLead * approxScale.toInt()}  →  $approxPartial ÷ $approxLead ≈ $guess',
+            equationBadge: '$partial < $dsrFmt → 0',
             description: isArabic
-                ? 'التقريب الذكي: الرقم التاني في $dsrFmt هو ($secondDigit)${roundedUp ? " كبير، فنقرّبه ونعتبر أول رقم $approxLead في دماغنا" : " صغير، فنخلي أول رقم $approxLead زي ما هو"}. نسأل نفسنا: إيه اللي نضربه في $approxLead يدينا قريب من $approxPartial؟ الإجابة: $guess (لأن $guess × $approxLead = ${guess * approxLead}).'
-                : 'Smart rounding: 2nd digit of $dsrFmt is $secondDigit, round lead to $approxLead. What × $approxLead is close to $approxPartial? Try $guess ($guess × $approxLead = ${guess * approxLead}).',
+                ? 'الرقم $partial أصغر من $dsrFmt، فنضع 0 في خانة الإجابة (يسار) لحفظ المكان قبل أخذ الرقم التالي.'
+                : '$partial < $dsrFmt, so place 0 in the Answer zone (Left) as a placeholder before taking the next digit.',
             technique: ComplementTechnique.direct,
             resultBoard: _composeDivisionBoard(
               totalRods: totalRods,
@@ -557,90 +594,150 @@ class SorobanWalkthroughEngine {
             ),
           ),
         );
+        return true; // placed zero placeholder
+      }
 
-        // Trial & Revision loop (explicitly teaches raising or lowering guess!)
+      if (divisor >= ten) {
+        // Direct leading-digit estimation using strictly the actual first digit.
+        final leadDigit = int.parse(divisorStr[0]);
+        final scale = ten.pow(divisorStr.length - 1);
+        final leadPartial = partial ~/ scale;
+        final initialGuess =
+            (leadPartial ~/ BigInt.from(leadDigit)).toInt().clamp(1, 9);
+        var guess = initialGuess;
+        final partialFmt = SorobanBoard.formatBigInt(partial);
+
+        // Trial-and-check: step down on overshoot, step up on undershoot.
+        final rejectedOvershoots = <String>[];
+        final rejectedUndershoots = <String>[];
         var guard = 0;
         while (guard < 10) {
           guard++;
           final trialProd = divisor * BigInt.from(guess);
+          final prodFmt = SorobanBoard.formatBigInt(trialProd);
           if (trialProd > partial) {
-            final nextGuess = math.max(0, guess - 1);
-            steps.add(
-              SorobanStep(
-                rodIndex: divStart,
-                highlightRods: {...dRods, ...rRods},
-                zones: zones,
-                decimalPlaces: placedDecimals,
-                equationBadge: '$guess × $dsrFmt = ${SorobanBoard.formatBigInt(trialProd)} > $partial  →  ↓ $nextGuess',
-                description: isArabic
-                    ? 'تجربة التخمين ($guess): لو ضربنا $guess × $dsrFmt = ${SorobanBoard.formatBigInt(trialProd)}، وده أكبر من $partial! يبقى التخمين كبير درجة وننزّله نخليه $nextGuess.'
-                    : 'Trial $guess: $guess × $dsrFmt = ${SorobanBoard.formatBigInt(trialProd)} > $partial. Too big — lower guess to $nextGuess.',
-                technique: ComplementTechnique.direct,
-                resultBoard: _composeDivisionBoard(
-                  totalRods: totalRods,
-                  qEnd: qEnd,
-                  divStart: divStart,
-                  divEnd: divEnd,
-                  remStart: remStart,
-                  quotientText: qBuffer.toString(),
-                  divisor: divisor,
-                  remText: currentRemDisplay,
-                ),
-              ),
-            );
-            guess = nextGuess;
+            rejectedOvershoots.add('$guess × $dsrFmt = $prodFmt > $partialFmt');
+            if (guess <= 1) {
+              guess = 0;
+              break;
+            }
+            guess--;
             continue;
           }
           final trialRem = partial - trialProd;
           if (trialRem >= divisor) {
-            final nextGuess = math.min(9, guess + 1);
-            steps.add(
-              SorobanStep(
-                rodIndex: divStart,
-                highlightRods: {...dRods, ...rRods},
-                zones: zones,
-                decimalPlaces: placedDecimals,
-                equationBadge: '$partial − ${SorobanBoard.formatBigInt(trialProd)} = $trialRem ≥ $dsrFmt  →  ↑ $nextGuess',
-                description: isArabic
-                    ? 'تريكة التصحيح! لو جربنا $guess × $dsrFmt = ${SorobanBoard.formatBigInt(trialProd)} وطرحنا $partial − ${SorobanBoard.formatBigInt(trialProd)} = $trialRem. طالما الباقي ($trialRem) قد المقسوم عليه ($dsrFmt) أو أكبر منه، يبقى التخمين قليل درجة ونرفعه نخليه $nextGuess!'
-                    : 'Revision! $guess × $dsrFmt = ${SorobanBoard.formatBigInt(trialProd)}, leaving remainder $trialRem ≥ $dsrFmt. Guess too small — raise to $nextGuess!',
-                technique: ComplementTechnique.direct,
-                resultBoard: _composeDivisionBoard(
-                  totalRods: totalRods,
-                  qEnd: qEnd,
-                  divStart: divStart,
-                  divEnd: divEnd,
-                  remStart: remStart,
-                  quotientText: qBuffer.toString(),
-                  divisor: divisor,
-                  remText: currentRemDisplay,
-                ),
-              ),
+            rejectedUndershoots.add(
+              '$partialFmt − $prodFmt = ${SorobanBoard.formatBigInt(trialRem)} ≥ $dsrFmt',
             );
-            guess = nextGuess;
+            if (guess >= 9) break;
+            guess++;
             continue;
           }
           break;
         }
 
-        // Confirmed digit -> place on Left, multiply & subtract from Right!
+        if (rejectedOvershoots.isNotEmpty) {
+          final fitProd = divisor * BigInt.from(guess);
+          final fitProdFmt = SorobanBoard.formatBigInt(fitProd);
+          final rejectedJoined = rejectedOvershoots.join('، ');
+          steps.add(
+            SorobanStep(
+              rodIndex: divStart,
+              highlightRods: {...dRods, ...rRods},
+              zones: zones,
+              decimalPlaces: placedDecimals,
+              equationBadge:
+                  '$leadPartial ÷ $leadDigit → $initialGuess  (↓ $guess)',
+              description: isArabic
+                  ? 'نبدأ بأول رقم في $dsrFmt (الرقم $leadDigit): $leadPartial ÷ $leadDigit ≈ $initialGuess. لكن بالتجربة: $rejectedJoined — الرقم عدّى $partialFmt، فننزل خطوة إلى $guess لأن $guess × $dsrFmt = $fitProdFmt.'
+                  : 'Use the actual leading digit of $dsrFmt ($leadDigit): $leadPartial ÷ $leadDigit ≈ $initialGuess. Testing shows $rejectedJoined (exceeds $partialFmt), so step down to $guess because $guess × $dsrFmt = $fitProdFmt.',
+              technique: ComplementTechnique.direct,
+              resultBoard: _composeDivisionBoard(
+                totalRods: totalRods,
+                qEnd: qEnd,
+                divStart: divStart,
+                divEnd: divEnd,
+                remStart: remStart,
+                quotientText: qBuffer.toString(),
+                divisor: divisor,
+                remText: currentRemDisplay,
+              ),
+            ),
+          );
+        } else if (rejectedUndershoots.isNotEmpty) {
+          final fitProd = divisor * BigInt.from(guess);
+          final fitProdFmt = SorobanBoard.formatBigInt(fitProd);
+          final rejectedJoined = rejectedUndershoots.join('، ');
+          steps.add(
+            SorobanStep(
+              rodIndex: divStart,
+              highlightRods: {...dRods, ...rRods},
+              zones: zones,
+              decimalPlaces: placedDecimals,
+              equationBadge:
+                  '$leadPartial ÷ $leadDigit → $initialGuess  (↑ $guess)',
+              description: isArabic
+                  ? 'نبدأ بأول رقم في $dsrFmt (الرقم $leadDigit): $leadPartial ÷ $leadDigit ≈ $initialGuess. لكن بالتجربة: $rejectedJoined — الباقي ما زال أكبر من أو يساوي $dsrFmt، فنرفع التخمين إلى $guess لأن $guess × $dsrFmt = $fitProdFmt.'
+                  : 'Use the actual leading digit of $dsrFmt ($leadDigit): $leadPartial ÷ $leadDigit ≈ $initialGuess. Testing shows $rejectedJoined (remainder ≥ $dsrFmt), so step up to $guess because $guess × $dsrFmt = $fitProdFmt.',
+              technique: ComplementTechnique.direct,
+              resultBoard: _composeDivisionBoard(
+                totalRods: totalRods,
+                qEnd: qEnd,
+                divStart: divStart,
+                divEnd: divEnd,
+                remStart: remStart,
+                quotientText: qBuffer.toString(),
+                divisor: divisor,
+                remText: currentRemDisplay,
+              ),
+            ),
+          );
+        } else {
+          steps.add(
+            SorobanStep(
+              rodIndex: divStart,
+              highlightRods: {...dRods, ...rRods},
+              zones: zones,
+              decimalPlaces: placedDecimals,
+              equationBadge:
+                  '$leadPartial ÷ $leadDigit = $guess  •  $guess × $dsrFmt = ${SorobanBoard.formatBigInt(divisor * BigInt.from(guess))}',
+              description: isArabic
+                  ? 'نبدأ بأول رقم في $dsrFmt (الرقم $leadDigit): $leadPartial ÷ $leadDigit = $guess. وبالتحقق المباشر: $guess × $dsrFmt = ${SorobanBoard.formatBigInt(divisor * BigInt.from(guess))}، مناسب مباشرةً.'
+                  : 'Use the actual leading digit of $dsrFmt ($leadDigit): $leadPartial ÷ $leadDigit = $guess. Check: $guess × $dsrFmt = ${SorobanBoard.formatBigInt(divisor * BigInt.from(guess))}, fits directly.',
+              technique: ComplementTechnique.direct,
+              resultBoard: _composeDivisionBoard(
+                totalRods: totalRods,
+                qEnd: qEnd,
+                divStart: divStart,
+                divEnd: divEnd,
+                remStart: remStart,
+                quotientText: qBuffer.toString(),
+                divisor: divisor,
+                remText: currentRemDisplay,
+              ),
+            ),
+          );
+        }
+
         final qDigit = guess;
         final prod = divisor * BigInt.from(qDigit);
         final rem = partial - prod;
         qBuffer.write('$qDigit');
-
-        // Sub-step A: place quotient digit + show multiplication & subtraction
+        final prodFmt = SorobanBoard.formatBigInt(prod);
+        final remFmt = SorobanBoard.formatBigInt(rem);
         final subDetails = _describeSubtractionRules(partial, prod, isArabic);
+
         steps.add(
           SorobanStep(
             rodIndex: qRod,
             highlightRods: {qRod, ...rRods},
             zones: zones,
             decimalPlaces: placedDecimals,
-            equationBadge: '$qDigit × $dsrFmt = ${SorobanBoard.formatBigInt(prod)}  •  $partial − ${SorobanBoard.formatBigInt(prod)} = $rem',
+            equationBadge:
+                '$qDigit × $dsrFmt = $prodFmt  •  $partialFmt − $prodFmt = $remFmt',
             description: isArabic
-                ? 'نثبّت الرقم $qDigit في منطقة الإجابة (يسار). نضرب $qDigit × $dsrFmt = ${SorobanBoard.formatBigInt(prod)}، ونطرحه من $partial على اليمين ($subDetails) ← الباقي: $rem.'
-                : 'Set $qDigit on Answer zone (Left). $qDigit × $dsrFmt = ${SorobanBoard.formatBigInt(prod)}. Subtract from $partial on Right ($subDetails) → remainder: $rem.',
+                ? 'نثبّت الرقم $qDigit في الإجابة (يسار). نضرب $qDigit × $dsrFmt = $prodFmt، ونطرحه من $partialFmt على اليمين ($subDetails) ← الباقي: $remFmt.'
+                : 'Set $qDigit on Answer zone (Left). $qDigit × $dsrFmt = $prodFmt. Subtract from $partialFmt on Right ($subDetails) → remainder: $remFmt.',
             technique: ComplementTechnique.tenComplement,
             resultBoard: _composeDivisionBoard(
               totalRods: totalRods,
@@ -655,23 +752,19 @@ class SorobanWalkthroughEngine {
           ),
         );
         partial = rem;
+        return false;
       } else {
-        // Direct single-digit divisor or partial < divisor (digit is 0)
+        // Single-digit divisor direct step.
         final qDigit = (partial ~/ divisor).toInt();
         final prod = divisor * BigInt.from(qDigit);
         final rem = partial - prod;
         qBuffer.write('$qDigit');
+        final partialFmt = SorobanBoard.formatBigInt(partial);
+        final prodFmt = SorobanBoard.formatBigInt(prod);
+        final remFmt = SorobanBoard.formatBigInt(rem);
         final subDetails = prod > BigInt.zero
             ? _describeSubtractionRules(partial, prod, isArabic)
             : '';
-
-        final msg = qDigit == 0
-            ? (isArabic
-                ? 'الـ $partial أصغر من $dsrFmt، فنحط 0 في الإجابة (يسار) ونكمّل تنزيل الرقم اللي عليه الدور.'
-                : '$partial < $dsrFmt, place 0 in Answer zone (Left) and bring down next digit.')
-            : (isArabic
-                ? 'أقرب رقم نضربه في $dsrFmt ويدينا $partial أو أقل هو $qDigit (لأن $qDigit × $dsrFmt = ${SorobanBoard.formatBigInt(prod)}). نحط $qDigit على اليسار ونطرح على اليمين ($subDetails) ← الباقي: $rem.'
-                : 'Closest multiple of $dsrFmt ≤ $partial is $qDigit ($qDigit × $dsrFmt = ${SorobanBoard.formatBigInt(prod)}). Place $qDigit on Left, subtract on Right ($subDetails) → rem: $rem.');
 
         steps.add(
           SorobanStep(
@@ -679,13 +772,12 @@ class SorobanWalkthroughEngine {
             highlightRods: {qRod, ...rRods},
             zones: zones,
             decimalPlaces: placedDecimals,
-            equationBadge: qDigit == 0
-                ? '$partial < $dsrFmt → 0'
-                : '$qDigit × $dsrFmt = ${SorobanBoard.formatBigInt(prod)}  •  $partial − ${SorobanBoard.formatBigInt(prod)} = $rem',
-            description: msg,
-            technique: prod > BigInt.zero
-                ? ComplementTechnique.direct
-                : ComplementTechnique.direct,
+            equationBadge:
+                '$qDigit × $dsrFmt = $prodFmt  •  $partialFmt − $prodFmt = $remFmt',
+            description: isArabic
+                ? 'أقرب عدد نضربه في $dsrFmt ولا يتجاوز $partialFmt هو $qDigit (لأن $qDigit × $dsrFmt = $prodFmt). نضع $qDigit على اليسار ونطرح على اليمين ($subDetails) ← الباقي: $remFmt.'
+                : 'Largest multiple of $dsrFmt ≤ $partialFmt is $qDigit ($qDigit × $dsrFmt = $prodFmt). Place $qDigit on Left, subtract on Right ($subDetails) → rem: $remFmt.',
+            technique: ComplementTechnique.direct,
             resultBoard: _composeDivisionBoard(
               totalRods: totalRods,
               qEnd: qEnd,
@@ -699,16 +791,17 @@ class SorobanWalkthroughEngine {
           ),
         );
         partial = rem;
+        return false;
       }
     }
 
-    // Main integer loop
+    // Main integer division loop.
     if (dividend >= divisor) {
       runOneStep(isDecimal: false);
       while (cursor < digits.length) {
         final nextDigit = digits[cursor];
         cursor++;
-        partial = partial * BigInt.from(10) + BigInt.from(nextDigit);
+        partial = partial * ten + BigInt.from(nextDigit);
         steps.add(
           SorobanStep(
             rodIndex: remStart,
@@ -716,7 +809,7 @@ class SorobanWalkthroughEngine {
             zones: zones,
             equationBadge: '↓ $nextDigit  →  $partial',
             description: isArabic
-                ? 'تنزيل الرقم اللي عليه الدور ($nextDigit) بجانب الباقي، فيصبح الرقم الجديد: $partial.'
+                ? 'تنزيل الرقم التالي ($nextDigit) بجانب الباقي ليصبح الرقم الجديد: $partial.'
                 : 'Bring down the next digit ($nextDigit) beside remainder → $partial.',
             technique: ComplementTechnique.direct,
             resultBoard: _composeDivisionBoard(
@@ -735,8 +828,9 @@ class SorobanWalkthroughEngine {
       }
     }
 
-    // Decimal expansion phase (when remainder != 0 and decimals requested)
-    if (partial > BigInt.zero && safeDecimals > 0) {
+    // Seamless decimal continuation whenever remainder != 0.
+    if (partial > BigInt.zero && baseMaxDecimals > 0) {
+      final intQuotient = qBuffer.toString();
       qBuffer.write('.');
       steps.add(
         SorobanStep(
@@ -744,10 +838,10 @@ class SorobanWalkthroughEngine {
           highlightRods: {...qRods, ...rRods},
           zones: zones,
           decimalPlaces: placedDecimals,
-          equationBadge: '${qBuffer.toString()}  (باقي $partial)',
+          equationBadge: '$intQuotient  (rem $partial)',
           description: isArabic
-              ? 'خلصت الأرقام الصحيحة وتبقى باقي ($partial). نضع العلامة العشرية (.) في الإجابة ونبدأ بإضافة صفر للباقي في كل خطوة عشرية.'
-              : 'Integer digits done with remainder $partial. Place a decimal point (.) and append 0 to the remainder.',
+              ? 'انتهت الأرقام الصحيحة: الناتج الصحيح $intQuotient والباقي $partial. نضع العلامة العشرية (.) ونضيف صفراً للباقي لنكمل القسمة العشرية.'
+              : 'Integer part done: quotient $intQuotient with remainder $partial. Place the decimal point (.) and append 0 to the remainder to continue.',
           technique: ComplementTechnique.direct,
           resultBoard: _composeDivisionBoard(
             totalRods: totalRods,
@@ -761,8 +855,10 @@ class SorobanWalkthroughEngine {
           ),
         ),
       );
-      for (var d = 0; d < safeDecimals && partial > BigInt.zero; d++) {
-        partial = partial * BigInt.from(10);
+
+      var maxDecimals = baseMaxDecimals;
+      for (var d = 0; d < maxDecimals && partial > BigInt.zero; d++) {
+        partial = partial * ten;
         placedDecimals++;
         steps.add(
           SorobanStep(
@@ -787,7 +883,10 @@ class SorobanWalkthroughEngine {
             ),
           ),
         );
-        runOneStep(isDecimal: true);
+        final placedZero = runOneStep(isDecimal: true);
+        if (placedZero && maxDecimals < 3) {
+          maxDecimals = 3;
+        }
       }
     }
 
@@ -804,8 +903,8 @@ class SorobanWalkthroughEngine {
                 ? 'تصفير! انتهت القسمة بدون باقي، والناتج النهائي على اليسار هو: $finalQStr.'
                 : 'Remainder is 0! Final answer on Left zone: $finalQStr.')
             : (isArabic
-                ? 'الناتج على اليسار هو $finalQStr (تبقى باقي صغير: $partial).'
-                : 'Answer on Left zone: $finalQStr (remaining: $partial).'),
+                ? 'الناتج النهائي على اليسار هو $finalQStr (الباقي: $partial).'
+                : 'Final answer on Left zone: $finalQStr (remainder: $partial).'),
         technique: ComplementTechnique.direct,
         resultBoard: _composeDivisionBoard(
           totalRods: totalRods,

@@ -100,9 +100,13 @@ class FlashPlayScreen extends StatefulWidget {
   const FlashPlayScreen({
     super.key,
     required this.initialConfig,
+    this.initialProblem,
+    this.previewResultMode = false,
   });
 
   final FlashSessionConfig initialConfig;
+  final SorobanProblem? initialProblem;
+  final bool previewResultMode;
 
   @override
   State<FlashPlayScreen> createState() => _FlashPlayScreenState();
@@ -195,6 +199,17 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
     super.didChangeDependencies();
     if (!_initialized) {
       _initialized = true;
+      if (widget.initialProblem != null) {
+        _problem = widget.initialProblem!;
+        _board = SorobanBoard.empty(rodCount: _problem.requiredRods);
+        _activeSpeedMs = _config.speedMs;
+        if (widget.previewResultMode) {
+          _lastSubmittedDisplay = '0';
+          _questionsPlayed = 1;
+          _phase = _FlashPhase.result;
+          return;
+        }
+      }
       _startNewProblem(isReplay: false);
     }
   }
@@ -213,7 +228,10 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
     _advanceTimer?.cancel();
     _holdController.reset();
     _ticker?.stop();
-    if (!isReplay) {
+    if (!isReplay && widget.initialProblem != null && _questionsPlayed == 0 && _phase == _FlashPhase.countdown) {
+      _problem = widget.initialProblem!;
+      _activeSpeedMs = _config.speedMs;
+    } else if (!isReplay) {
       if (_config.operation == SorobanOperation.multiplication1Digit) {
         _problem = _generator.generateCustomMultiplication(
           firstDigits: _config.multDivConfig.multFirstDigits,
@@ -486,130 +504,413 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
     return content;
   }
 
+  Widget _buildUnifiedTopBar({
+    required BuildContext context,
+    required AppLocalizations l10n,
+    required Color hudFg,
+    required Color surface,
+    required bool isLandscape,
+    required double availW,
+    required double textScale,
+  }) {
+    final p = _palette;
+    final accent = _numberColor();
+    final isPaper = p.stageBgArgb == 0xFFF4F1EA;
+    final barBg = isPaper
+        ? Color.alphaBlend(Colors.black.withValues(alpha: 0.04), surface)
+        : Color.alphaBlend(Colors.white.withValues(alpha: 0.06), Color(p.stageBgArgb));
+    final borderColor = hudFg.withValues(alpha: isPaper ? 0.16 : 0.18);
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final backIcon = isArabic ? LucideIcons.arrowRight : LucideIcons.arrowLeft;
+    final singleRow = isLandscape && availW >= 580 && textScale <= 1.30;
+    final compact = singleRow || isLandscape;
+    final btnMin = compact ? const Size(34, 34) : const Size(44, 44);
+    final slowerMs = (_activeSpeedMs * 1.4).round().clamp(150, 3500);
+
+    final controller = AppScope.of(context);
+    final theme = controller.activeTheme;
+
+    final progressLabel = _config.endlessSession
+        ? (_isTraining ? l10n.flashTabTraining : l10n.flashTabChallenge)
+        : '${_questionsPlayed + (_phase == _FlashPhase.result || _phase == _FlashPhase.correctFlash || _phase == _FlashPhase.walkthrough ? 0 : 1)} / ${_config.ruleConfig.questionCount}';
+
+    final actionWidgets = <Widget>[
+      if (_phase == _FlashPhase.flashing)
+        ValueListenableBuilder<_FlashFrameState>(
+          valueListenable: _frameNotifier,
+          builder: (context, frame, _) => Directionality(
+            textDirection: TextDirection.ltr,
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 8 : 10,
+                vertical: compact ? 3 : 4,
+              ),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '${(frame.termIndex + 1).clamp(1, _problem.verticalTerms.length)}/${_problem.verticalTerms.length}',
+                key: const Key('flash_step_counter'),
+                style: TextStyle(
+                  color: hudFg,
+                  fontSize: compact ? 12 : 12.8,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+        ),
+      if (_phase == _FlashPhase.revealPrompt ||
+          _phase == _FlashPhase.revealAnswer)
+        IconButton.filledTonal(
+          key: const Key('flash_replay_top_button'),
+          tooltip: l10n.replaySlower,
+          style: IconButton.styleFrom(
+            minimumSize: btnMin,
+            padding: EdgeInsets.zero,
+            foregroundColor: hudFg,
+            backgroundColor: hudFg.withValues(alpha: 0.12),
+            tapTargetSize:
+                compact ? MaterialTapTargetSize.shrinkWrap : MaterialTapTargetSize.padded,
+            visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
+          ),
+          onPressed: () => _startNewProblem(
+            isReplay: true,
+            speedOverrideMs: slowerMs,
+          ),
+          icon: Icon(LucideIcons.rotateCcw, size: compact ? 16 : 18),
+        ),
+      if (_phase == _FlashPhase.input &&
+          _config.inputMode == FlashInputMode.soroban) ...[
+        QuickClearButton(
+          visible: _board.value > BigInt.zero,
+          theme: theme,
+          tooltip: l10n.clear,
+          onPressed: () {
+            controller.feedback.playSweep();
+            setState(() => _board = _board.reset());
+          },
+        ),
+        FilledButton.icon(
+          key: const Key('flash_submit_button'),
+          style: FilledButton.styleFrom(
+            backgroundColor: accent,
+            foregroundColor: Color(p.buttonFgArgb),
+            minimumSize: compact ? const Size(52, 34) : const Size(64, 44),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 10 : 14,
+              vertical: compact ? 5 : 9,
+            ),
+            tapTargetSize:
+                compact ? MaterialTapTargetSize.shrinkWrap : MaterialTapTargetSize.padded,
+            visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
+          ),
+          onPressed: () => _submitResult(
+            isCorrect: _board.value == _problem.answer,
+            submittedDisplay: _formatScaledBigInt(
+              _board.value,
+              _problem.decimalPlaces,
+            ),
+          ),
+          icon: const Icon(LucideIcons.check, size: 16),
+          label: Text(
+            l10n.checkAnswer,
+            style: TextStyle(
+              fontSize: compact ? 12.0 : 13.0,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ),
+      ],
+      if (_phase == _FlashPhase.result) ...[
+        FilledButton.tonalIcon(
+          key: const Key('flash_watch_walkthrough_button'),
+          style: FilledButton.styleFrom(
+            minimumSize: compact ? const Size(44, 34) : const Size(48, 44),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 9 : 12,
+              vertical: compact ? 5 : 8,
+            ),
+            tapTargetSize:
+                compact ? MaterialTapTargetSize.shrinkWrap : MaterialTapTargetSize.padded,
+            visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
+          ),
+          onPressed: () => setState(() => _phase = _FlashPhase.walkthrough),
+          icon: Icon(LucideIcons.playCircle, size: compact ? 15 : 17),
+          label: Text(
+            compact && isArabic ? 'الشرح' : l10n.watchWalkthrough,
+            style: TextStyle(
+              fontSize: compact ? 11.8 : 12.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        IconButton.filledTonal(
+          key: const Key('flash_review_toggle'),
+          tooltip: l10n.sequenceReview,
+          style: IconButton.styleFrom(
+            minimumSize: btnMin,
+            padding: EdgeInsets.zero,
+            foregroundColor: _showReview ? Color(p.buttonFgArgb) : hudFg,
+            backgroundColor: _showReview
+                ? accent
+                : hudFg.withValues(alpha: 0.12),
+            tapTargetSize:
+                compact ? MaterialTapTargetSize.shrinkWrap : MaterialTapTargetSize.padded,
+            visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
+          ),
+          onPressed: () => setState(() => _showReview = !_showReview),
+          icon: Icon(
+            _showReview ? LucideIcons.chevronUp : LucideIcons.list,
+            size: compact ? 16 : 18,
+          ),
+        ),
+        IconButton.filledTonal(
+          tooltip: l10n.replaySlower,
+          style: IconButton.styleFrom(
+            minimumSize: btnMin,
+            padding: EdgeInsets.zero,
+            foregroundColor: hudFg,
+            backgroundColor: hudFg.withValues(alpha: 0.12),
+            tapTargetSize:
+                compact ? MaterialTapTargetSize.shrinkWrap : MaterialTapTargetSize.padded,
+            visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
+          ),
+          onPressed: () => _startNewProblem(
+            isReplay: true,
+            speedOverrideMs: slowerMs,
+          ),
+          icon: Icon(LucideIcons.rotateCcw, size: compact ? 15.5 : 18),
+        ),
+        FilledButton.icon(
+          key: const Key('flash_next_button'),
+          style: FilledButton.styleFrom(
+            backgroundColor: accent,
+            foregroundColor: Color(p.buttonFgArgb),
+            minimumSize: compact ? const Size(48, 34) : const Size(52, 44),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 10 : 12,
+              vertical: compact ? 5 : 8,
+            ),
+            tapTargetSize:
+                compact ? MaterialTapTargetSize.shrinkWrap : MaterialTapTargetSize.padded,
+            visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
+          ),
+          onPressed: _handleNextOrFinish,
+          icon: Icon(
+            isArabic ? LucideIcons.arrowLeft : LucideIcons.arrowRight,
+            size: compact ? 15 : 16,
+          ),
+          label: Text(
+            !_config.endlessSession &&
+                    _questionsPlayed >= _config.ruleConfig.questionCount
+                ? l10n.done
+                : (!singleRow && isArabic ? 'التالي' : l10n.nextFlash),
+            style: TextStyle(
+              fontSize: compact ? 12.0 : 12.5,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ),
+      ],
+    ];
+
+    final nextAction = (!singleRow && _phase == _FlashPhase.result)
+        ? actionWidgets.removeLast()
+        : null;
+
+    final streakBadge = (!_isTraining && _streak > 0)
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                LucideIcons.flame,
+                size: 14,
+                color: isPaper
+                    ? const Color(0xFFD97706)
+                    : const Color(0xFFFACC15),
+              ),
+              const SizedBox(width: 2),
+              Text(
+                '$_streak',
+                style: TextStyle(
+                  color: isPaper
+                      ? const Color(0xFFD97706)
+                      : const Color(0xFFFACC15),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          )
+        : null;
+
+    final headerRow = Row(
+      children: [
+        IconButton(
+          key: const Key('flash_back_button'),
+          tooltip: isArabic ? 'رجوع' : 'Back',
+          style: IconButton.styleFrom(
+            minimumSize: compact ? const Size(36, 36) : const Size(44, 44),
+            padding: EdgeInsets.zero,
+            tapTargetSize:
+                compact ? MaterialTapTargetSize.shrinkWrap : MaterialTapTargetSize.padded,
+            visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
+          ),
+          color: hudFg,
+          icon: Icon(backIcon, size: 20),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              progressLabel,
+              style: TextStyle(
+                color: hudFg,
+                fontSize: compact ? 13.5 : 14.5,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+        if (streakBadge != null) ...[
+          streakBadge,
+          const SizedBox(width: 6),
+        ],
+        if (singleRow)
+          for (final w in actionWidgets) ...[
+            w,
+            const SizedBox(width: 4),
+          ]
+        else if (nextAction != null) ...[
+          nextAction,
+          const SizedBox(width: 2),
+        ],
+      ],
+    );
+
+    return Container(
+      key: const Key('flash_top_bar'),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 6 : 8,
+        vertical: compact ? 4 : 6,
+      ),
+      decoration: BoxDecoration(
+        color: barBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor, width: 0.85),
+      ),
+      child: (singleRow || actionWidgets.isEmpty)
+          ? headerRow
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                headerRow,
+                const SizedBox(height: 6),
+                Wrap(
+                  key: const Key('flash_top_controls_row2'),
+                  spacing: 6,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: actionWidgets,
+                ),
+              ],
+            ),
+    );
+  }
+
   Widget _buildStage(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final p = _palette;
     final bg = Color(p.stageBgArgb);
     final hudFg = Color(p.hudFgArgb);
+    final surface = Color(p.surfaceArgb);
+    final isWalkthrough = _phase == _FlashPhase.walkthrough;
+    final isKeypadInput = _phase == _FlashPhase.input &&
+        _config.inputMode == FlashInputMode.keypad;
+    final isLongChain = _problem.verticalTerms.length > 2 &&
+        !_problem.verticalTerms.any((t) => t.operatorSymbol != null);
 
     return Scaffold(
       backgroundColor: bg,
       body: SafeArea(
-        bottom: _phase != _FlashPhase.input ||
-            _config.inputMode == FlashInputMode.soroban,
+        bottom: !isKeypadInput,
         child: Padding(
           padding: EdgeInsets.fromLTRB(
-            _phase == _FlashPhase.input &&
-                    _config.inputMode == FlashInputMode.keypad
-                ? 0
-                : 12,
+            isKeypadInput ? 0 : 10,
             6,
-            _phase == _FlashPhase.input &&
-                    _config.inputMode == FlashInputMode.keypad
-                ? 0
-                : 12,
-            _phase == _FlashPhase.input &&
-                    _config.inputMode == FlashInputMode.keypad
-                ? 0
-                : 10,
+            isKeypadInput ? 0 : 10,
+            isKeypadInput ? 0 : 8,
           ),
-          child: Column(
-            children: [
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: _phase == _FlashPhase.input &&
-                          _config.inputMode == FlashInputMode.keypad
-                      ? 12
-                      : 0,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 38),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        color: hudFg,
-                        icon: const BackButtonIcon(),
-                        onPressed: () => Navigator.of(context).maybePop(),
-                      ),
-                      Expanded(
-                        child: Text(
-                          _config.endlessSession
-                              ? (_isTraining
-                                  ? l10n.flashTabTraining
-                                  : l10n.flashTabChallenge)
-                              : '${_questionsPlayed + (_phase == _FlashPhase.result || _phase == _FlashPhase.correctFlash || _phase == _FlashPhase.walkthrough ? 0 : 1)} / ${_config.ruleConfig.questionCount}',
-                          style: TextStyle(
-                            color: hudFg,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
+          child: isWalkthrough
+              ? SorobanWalkthroughView(
+                  headerTitle: isLongChain
+                      ? l10n.rowsShort(_problem.verticalTerms.length)
+                      : _problem.displayExpression,
+                  onBack: () => setState(() => _phase = _FlashPhase.result),
+                  problem: _problem,
+                  accentColor: _numberColor(),
+                  foregroundColor: hudFg,
+                  skipLabel: l10n.walkthroughSkipNext,
+                  onSkip: _handleNextOrFinish,
+                )
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final availW = constraints.maxWidth.isFinite
+                        ? constraints.maxWidth
+                        : MediaQuery.sizeOf(context).width;
+                    final availH = constraints.maxHeight.isFinite
+                        ? constraints.maxHeight
+                        : MediaQuery.sizeOf(context).height;
+                    final isLandscape = availW > availH;
+                    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+
+                    return Column(
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isKeypadInput ? 10 : 0,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (_phase == _FlashPhase.flashing)
-                        ValueListenableBuilder<_FlashFrameState>(
-                          valueListenable: _frameNotifier,
-                          builder: (context, frame, _) => Text(
-                            '${(frame.termIndex + 1).clamp(1, _problem.verticalTerms.length)}/${_problem.verticalTerms.length}',
-                            key: const Key('flash_step_counter'),
-                            style: TextStyle(
-                              color: hudFg.withValues(alpha: 0.78),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
+                          child: _buildUnifiedTopBar(
+                            context: context,
+                            l10n: l10n,
+                            hudFg: hudFg,
+                            surface: surface,
+                            isLandscape: isLandscape,
+                            availW: availW,
+                            textScale: textScale,
                           ),
                         ),
-                      if (!_isTraining && _streak > 0) ...[
-                        const SizedBox(width: 8),
-                        Icon(
-                          LucideIcons.flame,
-                          size: 14,
-                          color: p.stageBgArgb == 0xFFF4F1EA
-                              ? const Color(0xFFD97706)
-                              : const Color(0xFFFACC15),
-                        ),
-                        const SizedBox(width: 2),
-                        Text(
-                          '$_streak',
-                          style: TextStyle(
-                            color: p.stageBgArgb == 0xFFF4F1EA
-                                ? const Color(0xFFD97706)
-                                : const Color(0xFFFACC15),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                          ),
+                        const SizedBox(height: 6),
+                        Expanded(
+                          child: switch (_phase) {
+                            _FlashPhase.countdown => _buildCountdown(l10n),
+                            _FlashPhase.flashing => _buildFlashing(),
+                            _FlashPhase.revealPrompt =>
+                              _buildRevealPrompt(l10n),
+                            _FlashPhase.revealAnswer =>
+                              _buildRevealAnswer(l10n),
+                            _FlashPhase.input =>
+                              _config.inputMode == FlashInputMode.soroban
+                                  ? _buildSorobanInput(l10n)
+                                  : _buildKeypadInput(l10n),
+                            _FlashPhase.correctFlash => _buildCorrectFlash(l10n),
+                            _FlashPhase.result => _buildResult(l10n),
+                            _FlashPhase.walkthrough => const SizedBox.shrink(),
+                          },
                         ),
                       ],
-                    ],
-                  ),
+                    );
+                  },
                 ),
-              ),
-              Expanded(
-                child: switch (_phase) {
-                  _FlashPhase.countdown => _buildCountdown(l10n),
-                  _FlashPhase.flashing => _buildFlashing(),
-                  _FlashPhase.revealPrompt => _buildRevealPrompt(l10n),
-                  _FlashPhase.revealAnswer => _buildRevealAnswer(l10n),
-                  _FlashPhase.input =>
-                    _config.inputMode == FlashInputMode.soroban
-                        ? _buildSorobanInput(l10n)
-                        : _buildKeypadInput(l10n),
-                  _FlashPhase.correctFlash => _buildCorrectFlash(l10n),
-                  _FlashPhase.result => _buildResult(l10n),
-                  _FlashPhase.walkthrough => SorobanWalkthroughView(
-                      problem: _problem,
-                      accentColor: _numberColor(),
-                      foregroundColor: hudFg,
-                      skipLabel: l10n.walkthroughSkipNext,
-                      onSkip: _handleNextOrFinish,
-                    ),
-                },
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -951,73 +1252,37 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
   Widget _buildSorobanInput(AppLocalizations l10n) {
     final controller = AppScope.of(context);
     final theme = controller.activeTheme;
-    final p = _palette;
-    final accent = _numberColor();
-    final hudFg = Color(p.hudFgArgb);
+    final hudFg = Color(_palette.hudFgArgb);
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
-          child: Row(
-            children: [
-              Text(
-                l10n.enterYourAnswer,
-                style: TextStyle(
-                  color: hudFg.withValues(alpha: 0.78),
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const Spacer(),
-              QuickClearButton(
-                visible: _board.value > BigInt.zero,
-                theme: theme,
-                tooltip: l10n.clear,
-                onPressed: () {
-                  controller.feedback.playSweep();
-                  setState(() => _board = _board.reset());
-                },
-              ),
-              const SizedBox(width: 8),
-              FilledButton.icon(
-                key: const Key('flash_submit_button'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: Color(p.buttonFgArgb),
-                  visualDensity: VisualDensity.compact,
-                ),
-                onPressed: () => _submitResult(
-                  isCorrect: _board.value == _problem.answer,
-                  submittedDisplay: _formatScaledBigInt(
-                    _board.value,
-                    _problem.decimalPlaces,
-                  ),
-                ),
-                icon: const Icon(LucideIcons.check, size: 16),
-                label: Text(
-                  l10n.checkAnswer,
-                  style: const TextStyle(fontWeight: FontWeight.w900),
-                ),
-              ),
-            ],
+          child: Text(
+            l10n.enterYourAnswer,
+            style: TextStyle(
+              color: hudFg.withValues(alpha: 0.78),
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
         Expanded(
-          child: Center(
-            child: SorobanWidget(
-              board: _board,
-              theme: theme,
-              beadShape: controller.settings.beadShape,
-              showPlaceValues: controller.settings.showPlaceValues,
-              showRodDigits: controller.settings.showNumericReadout,
-              decimalPlaces: _problem.decimalPlaces,
-              onBeadMovedDirection: (towardBeam) => towardBeam
-                  ? controller.feedback.playBeadUp()
-                  : controller.feedback.playBeadDown(),
-              onQuickClear: controller.feedback.playSweep,
-              onBoardChanged: (next) => setState(() => _board = next),
-              maxHeight: (MediaQuery.sizeOf(context).height * 0.74)
-                  .clamp(260.0, 540.0),
+          child: LayoutBuilder(
+            builder: (context, boardBox) => Center(
+              child: SorobanWidget(
+                board: _board,
+                theme: theme,
+                beadShape: controller.settings.beadShape,
+                showPlaceValues: controller.settings.showPlaceValues,
+                showRodDigits: controller.settings.showNumericReadout,
+                decimalPlaces: _problem.decimalPlaces,
+                onBeadMovedDirection: (towardBeam) => towardBeam
+                    ? controller.feedback.playBeadUp()
+                    : controller.feedback.playBeadDown(),
+                onQuickClear: controller.feedback.playSweep,
+                onBoardChanged: (next) => setState(() => _board = next),
+                maxHeight: boardBox.maxHeight.clamp(120.0, 560.0),
+              ),
             ),
           ),
         ),
@@ -1057,18 +1322,17 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
     final resultColor =
         isPaper ? const Color(0xFFB91C1C) : const Color(0xFFF87171);
     final totals = _problem.runningTotals;
-    final slowerMs = (_activeSpeedMs * 1.4).round().clamp(150, 3500);
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
+        constraints: const BoxConstraints(maxWidth: 500),
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(LucideIcons.circleX, size: 56, color: resultColor),
-              const SizedBox(height: 8),
+              Icon(LucideIcons.circleX, size: 52, color: resultColor),
+              const SizedBox(height: 6),
               Text(
                 l10n.tryAgain,
                 style: TextStyle(
@@ -1110,63 +1374,6 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  FilledButton.tonalIcon(
-                    key: const Key('flash_watch_walkthrough_button'),
-                    onPressed: () =>
-                        setState(() => _phase = _FlashPhase.walkthrough),
-                    icon: const Icon(LucideIcons.playCircle, size: 17),
-                    label: Text(l10n.watchWalkthrough),
-                  ),
-                  OutlinedButton.icon(
-                    key: const Key('flash_review_toggle'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: hudFg,
-                      side: BorderSide(color: hudFg.withValues(alpha: 0.28)),
-                    ),
-                    onPressed: () => setState(() => _showReview = !_showReview),
-                    icon: Icon(
-                      _showReview ? LucideIcons.chevronUp : LucideIcons.list,
-                      size: 16,
-                    ),
-                    label: Text(l10n.sequenceReview),
-                  ),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: hudFg,
-                      side: BorderSide(color: hudFg.withValues(alpha: 0.28)),
-                    ),
-                    onPressed: () => _startNewProblem(
-                      isReplay: true,
-                      speedOverrideMs: slowerMs,
-                    ),
-                    icon: const Icon(LucideIcons.rotateCcw, size: 16),
-                    label: Text(l10n.replaySlower),
-                  ),
-                  FilledButton.icon(
-                    key: const Key('flash_next_button'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _numberColor(),
-                      foregroundColor: Color(p.buttonFgArgb),
-                    ),
-                    onPressed: _handleNextOrFinish,
-                    icon: const Icon(LucideIcons.arrowRight, size: 16),
-                    label: Text(
-                      !_config.endlessSession &&
-                              _questionsPlayed >=
-                                  _config.ruleConfig.questionCount
-                          ? l10n.done
-                          : l10n.nextFlash,
-                      style: const TextStyle(fontWeight: FontWeight.w900),
-                    ),
-                  ),
-                ],
               ),
               if (_showReview) ...[
                 const SizedBox(height: 12),

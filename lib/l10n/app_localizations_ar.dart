@@ -1002,8 +1002,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get controlOfflineTitle => 'يلزم التحقق عبر الإنترنت';
 
   @override
-  String get controlOfflineBody =>
-      'لضمان حصولك على أحدث إصدار وإعدادات الأمان، يرجى الاتصال بالإنترنت مرة واحدة على الأقل كل 3 أيام ثم الضغط على إعادة المحاولة.';
+  String controlOfflineBody(int days) {
+    return 'لضمان حصولك على أحدث إصدار وإعدادات الأمان، يرجى الاتصال بالإنترنت مرة واحدة على الأقل كل $days أيام ثم الضغط على إعادة المحاولة.';
+  }
 
   @override
   String get controlTamperTitle => 'نسخة غير أصلية';

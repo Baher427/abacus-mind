@@ -95,6 +95,7 @@ class _CustomProblemSolverScreenState extends State<CustomProblemSolverScreen> {
   void _launchWalkthrough() {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     List<SorobanStep> steps;
+    List<VerticalTerm>? verticalTerms;
     String title;
 
     if (_mode == _SolverMode.addSub) {
@@ -144,6 +145,7 @@ class _CustomProblemSolverScreenState extends State<CustomProblemSolverScreen> {
         terms,
         isArabic: isArabic,
       );
+      verticalTerms = terms;
       title = isArabic ? 'شرح الجمع والطرح' : 'Add/Sub Walkthrough';
     } else if (_mode == _SolverMode.multiply) {
       final a = BigInt.tryParse(_mulA.text.replaceAll(',', '').trim());
@@ -197,6 +199,7 @@ class _CustomProblemSolverScreenState extends State<CustomProblemSolverScreen> {
         builder: (_) => SorobanWalkthroughScreen(
           title: title,
           customSteps: steps,
+          verticalTerms: verticalTerms,
         ),
       ),
     );
@@ -209,20 +212,128 @@ class _CustomProblemSolverScreenState extends State<CustomProblemSolverScreen> {
     final rm = ResponsiveMetrics.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          isArabic ? 'اشرح أي مسألة على المعداد' : 'Solve Any Problem',
-        ),
-      ),
-      body: AdaptivePageContainer(
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            rm.horizontalPadding,
-            12,
-            rm.horizontalPadding,
-            28,
-          ),
-          children: [
+      body: SafeArea(
+        child: AdaptivePageContainer(
+          child: Column(
+            children: [
+              // Unified Top Control Bar matching Flash & Walkthrough screens.
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  rm.horizontalPadding,
+                  8,
+                  rm.horizontalPadding,
+                  4,
+                ),
+                child: LayoutBuilder(
+                  builder: (context, topBox) {
+                    final compactTop = topBox.maxWidth >= 560;
+                    final explainBtn = FilledButton.icon(
+                      key: const Key('solver_start_button'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: Size(compactTop ? 120 : double.infinity, 44),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                      ),
+                      onPressed: _launchWalkthrough,
+                      icon: const Icon(LucideIcons.play, size: 17),
+                      label: Text(
+                        isArabic
+                            ? 'اشرح المسألة على المعداد'
+                            : 'Explain on Abacus',
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    );
+                    return Container(
+                      key: const Key('solver_top_bar'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: cs.outlineVariant.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: compactTop
+                          ? Row(
+                              children: [
+                                IconButton(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 44,
+                                    minHeight: 44,
+                                  ),
+                                  icon: const BackButtonIcon(),
+                                  onPressed: () =>
+                                      Navigator.of(context).maybePop(),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    isArabic
+                                        ? 'اشرح أي مسألة على المعداد'
+                                        : 'Solve Any Problem',
+                                    style: const TextStyle(
+                                      fontSize: 15.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                explainBtn,
+                              ],
+                            )
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    IconButton(
+                                      constraints: const BoxConstraints(
+                                        minWidth: 44,
+                                        minHeight: 44,
+                                      ),
+                                      icon: const BackButtonIcon(),
+                                      onPressed: () =>
+                                          Navigator.of(context).maybePop(),
+                                    ),
+                                    Expanded(
+                                      child: Text(
+                                        isArabic
+                                            ? 'اشرح أي مسألة على المعداد'
+                                            : 'Solve Any Problem',
+                                        style: const TextStyle(
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                explainBtn,
+                              ],
+                            ),
+                    );
+                  },
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    rm.horizontalPadding,
+                    8,
+                    rm.horizontalPadding,
+                    28,
+                  ),
+                  children: [
             UnifiedSegmentedControl<_SolverMode>(
               controlKey: const Key('solver_mode_selector'),
               segments: [
@@ -511,15 +622,11 @@ class _CustomProblemSolverScreenState extends State<CustomProblemSolverScreen> {
               ),
             ],
             const SizedBox(height: 16),
-            UnifiedPrimaryButton(
-              buttonKey: const Key('solver_start_button'),
-              onPressed: _launchWalkthrough,
-              icon: LucideIcons.play,
-              label: isArabic
-                  ? 'اشرح المسألة على المعداد'
-                  : 'Explain on Abacus',
-            ),
-          ],
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -1971,8 +1971,8 @@ abstract class AppLocalizations {
   /// No description provided for @controlOfflineBody.
   ///
   /// In en, this message translates to:
-  /// **'To keep your version and security settings verified, please connect to the internet at least once every 3 days, then tap Retry.'**
-  String get controlOfflineBody;
+  /// **'To keep your version and security settings verified, please connect to the internet at least once every {days} days, then tap Retry.'**
+  String controlOfflineBody(int days);
 
   /// No description provided for @controlTamperTitle.
   ///

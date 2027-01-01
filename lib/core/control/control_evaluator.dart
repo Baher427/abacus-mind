@@ -11,7 +11,7 @@ enum ControlDecision {
   /// Installed version is below `min_version_code`.
   forceUpdate,
 
-  /// Device has stayed offline beyond `offline_grace_days` (default: 3 days)
+  /// Device has stayed offline beyond `offline_grace_days` (default: 10 days)
   /// or rolled the system clock backward past tolerance.
   offlineExpired,
 
@@ -73,7 +73,7 @@ ControlDecision evaluateControlDecision({
     return ControlDecision.forceUpdate;
   }
 
-  // Priority 3: Offline grace verification (default: must verify every 3 days).
+  // Priority 3: Offline grace verification (default: must verify every 10 days).
   if (config.offlineGraceDays > 0) {
     final nowUtc = now.toUtc();
     final anchor = (lastVerifiedAt ?? firstSeenAt).toUtc();

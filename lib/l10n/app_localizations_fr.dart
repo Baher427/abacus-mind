@@ -1004,8 +1004,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get controlOfflineTitle => 'Vérification en ligne requise';
 
   @override
-  String get controlOfflineBody =>
-      'Veuillez vous connecter à Internet au moins une fois tous les 3 jours pour vérifier votre version, puis appuyez sur Réessayer.';
+  String controlOfflineBody(int days) {
+    return 'Veuillez vous connecter à Internet au moins une fois tous les $days jours pour vérifier votre version, puis appuyez sur Réessayer.';
+  }
 
   @override
   String get controlTamperTitle => 'Copie non vérifiée';

@@ -10,7 +10,7 @@ import 'in_app_updater.dart';
 
 /// Unified Navy / Warm-Gold / Teal remote-control gate enforcing release
 /// signature integrity, maintenance mode, **in-app multi-part resumable APK
-/// force & optional updates**, and 3-day offline verification.
+/// force & optional updates**, and 10-day offline verification.
 class AppControlGate extends StatefulWidget {
   const AppControlGate({
     super.key,
@@ -224,9 +224,12 @@ class _AppControlGateState extends State<AppControlGate>
           primaryLabel: l10n.controlUpdateNow,
           primaryIcon: LucideIcons.download,
           onPrimary: control.openUpdateUrl,
-          secondaryLabel:
-              control.isChecking ? l10n.controlChecking : l10n.controlRetry,
-          onSecondary: control.isChecking ? null : control.retryVerification,
+          secondaryLabel: control.config.hasDirectApk
+              ? null
+              : (control.isChecking ? l10n.controlChecking : l10n.controlRetry),
+          onSecondary: control.config.hasDirectApk
+              ? null
+              : (control.isChecking ? null : control.retryVerification),
           checking: control.isChecking,
         ),
       ControlDecision.offlineExpired => _BlockingControlScreen(
@@ -234,7 +237,7 @@ class _AppControlGateState extends State<AppControlGate>
           accent: _teal,
           icon: LucideIcons.wifiOff,
           title: l10n.controlOfflineTitle,
-          message: l10n.controlOfflineBody,
+          message: l10n.controlOfflineBody(control.config.offlineGraceDays),
           primaryLabel:
               control.isChecking ? l10n.controlChecking : l10n.controlRetry,
           primaryIcon: LucideIcons.refreshCw,
@@ -255,17 +258,32 @@ class _InAppUpdatePanel extends StatelessWidget {
   final AppControlController control;
   final Color accent;
 
+  static const Set<String> _redownloadErrorCodes = {
+    'invalid_server_file',
+    'sha256_mismatch',
+    'signature_mismatch',
+    'package_mismatch',
+    'version_downgrade',
+    'corrupt_apk',
+  };
+
   String _errorText(String? code, bool isArabic) {
     return switch (code) {
       'untrusted_url' => isArabic
           ? 'تم رفض رابط التحديث لأنه خارج النطاقات الموثوقة.'
           : 'Update link rejected: untrusted host.',
+      'invalid_server_file' => isArabic
+          ? 'الملف المستلم من الخادم غير صالح (ليس ملف APK). يرجى المحاولة لاحقاً أو استخدام رابط التحميل البديل.'
+          : 'Invalid file received from server (not an APK). Please retry later or use the fallback link.',
       'sha256_mismatch' => isArabic
           ? 'فشل التحقق الأمني من بصمة الملف (SHA-256). تم حذف الملف لحمايتك.'
-          : 'SHA-256 integrity check failed. File deleted.',
+          : 'SHA-256 integrity check failed. File deleted for your safety.',
       'signature_mismatch' => isArabic
-          ? 'شهادة توقيع التحديث غير مطابقة للشهادة الرسمية! تم الحذف فوراً.'
-          : 'Signature mismatch with official app certificate!',
+          ? 'شهادة توقيع التحديث غير مطابقة للشهادة الرسمية. تم حذف الملف فوراً.'
+          : 'Update signature does not match the official certificate. File deleted.',
+      'low_storage' => isArabic
+          ? 'لا توجد مساحة تخزين كافية على الجهاز لتحميل التحديث. يرجى تفريغ مساحة ثم المحاولة مجدداً.'
+          : 'Not enough storage space to download this update. Free up space and retry.',
       'package_mismatch' => isArabic
           ? 'حزمة التحديث غير مطابقة لهذا التطبيق.'
           : 'Package name mismatch.',
@@ -273,12 +291,28 @@ class _InAppUpdatePanel extends StatelessWidget {
           ? 'تم رفض التحديث لأن إصداره أقدم أو مطابق للإصدار المثبت.'
           : 'Rejected downgrade package.',
       'size_mismatch' || 'incomplete_download' => isArabic
-          ? 'حجم الملف المحمّل غير مكتمل. اضغط إعادة المحاولة للاستئناف.'
-          : 'Downloaded size mismatch. Tap retry to resume.',
+          ? 'حجم الملف المحمّل غير مكتمل. اضغط لإعادة المحاولة والاستئناف.'
+          : 'Downloaded file size is incomplete. Tap retry to resume.',
       _ => isArabic
-          ? 'انقطع الاتصال أثناء التحميل. يمكنك الاستئناف من حيث توقفت.'
-          : 'Connection interrupted. You can resume right where it stopped.',
+          ? 'انقطع الاتصال أثناء التحميل. تم حفظ التقدم ويمكنك الاستئناف.'
+          : 'Connection interrupted. Progress is saved and you can resume.',
     };
+  }
+
+  Widget _fallbackLink(bool isArabic) {
+    return TextButton(
+      key: const Key('inapp_update_fallback_btn'),
+      onPressed: control.openUpdateUrl,
+      child: Text(
+        isArabic ? 'فتح صفحة التحميل كبديل' : 'Open release page instead',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: Colors.white.withValues(alpha: 0.72),
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
   }
 
   @override
@@ -299,20 +333,24 @@ class _InAppUpdatePanel extends StatelessWidget {
     }) {
       return SizedBox(
         width: double.infinity,
-        child: FilledButton.icon(
+        child: FilledButton(
           key: key,
           style: FilledButton.styleFrom(
             backgroundColor: bg ?? accent,
             foregroundColor: fg ?? kBrandNavy,
             disabledBackgroundColor: (bg ?? accent).withValues(alpha: 0.45),
-            padding: const EdgeInsets.symmetric(vertical: 14),
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
             ),
           ),
           onPressed: onTap,
-          icon: spinning
-              ? const SizedBox(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (spinning)
+                const SizedBox(
                   width: 18,
                   height: 18,
                   child: CircularProgressIndicator(
@@ -320,10 +358,21 @@ class _InAppUpdatePanel extends StatelessWidget {
                     color: kBrandNavy,
                   ),
                 )
-              : Icon(icon, size: 18),
-          label: Text(
-            label,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              else
+                Icon(icon, size: 18),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  softWrap: true,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -331,15 +380,23 @@ class _InAppUpdatePanel extends StatelessWidget {
 
     switch (phase) {
       case UpdateDownloadPhase.idle:
-        return primaryBtn(
-          key: const Key('inapp_update_download_btn'),
-          label: isArabic ? 'تحميل التحديث داخل التطبيق' : 'Download Update In-App',
-          icon: LucideIcons.download,
-          onTap: control.startInAppUpdate,
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            primaryBtn(
+              key: const Key('inapp_update_download_btn'),
+              label: isArabic ? 'تحميل التحديث' : 'Download Update',
+              icon: LucideIcons.download,
+              onTap: control.startInAppUpdate,
+            ),
+            const SizedBox(height: 6),
+            _fallbackLink(isArabic),
+          ],
         );
 
       case UpdateDownloadPhase.probing:
         return Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             const LinearProgressIndicator(
               color: kBrandGold,
@@ -349,8 +406,9 @@ class _InAppUpdatePanel extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               isArabic
-                  ? 'جارٍ الاتصال الآمن والتحقق من حجم التحديث...'
+                  ? 'جارٍ الاتصال الآمن وتجهيز التحديث...'
                   : 'Connecting securely and preparing download...',
+              textAlign: TextAlign.center,
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.82),
                 fontSize: 12.5,
@@ -365,6 +423,7 @@ class _InAppUpdatePanel extends StatelessWidget {
         final isPaused = phase == UpdateDownloadPhase.paused;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               padding: const EdgeInsets.all(14),
@@ -377,9 +436,13 @@ class _InAppUpdatePanel extends StatelessWidget {
                 ),
               ),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
                     children: [
                       Text(
                         '$pctInt%',
@@ -390,15 +453,19 @@ class _InAppUpdatePanel extends StatelessWidget {
                           fontWeight: FontWeight.w900,
                         ),
                       ),
-                      Text(
-                        isPaused
-                            ? (isArabic ? 'متوقف مؤقتاً' : 'Paused')
-                            : updater.formattedSpeed,
-                        key: const Key('inapp_update_speed_text'),
-                        style: TextStyle(
-                          color: isPaused ? kBrandGold : kBrandTeal,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
+                      Directionality(
+                        textDirection:
+                            isPaused ? Directionality.of(context) : TextDirection.ltr,
+                        child: Text(
+                          isPaused
+                              ? (isArabic ? 'متوقف مؤقتاً' : 'Paused')
+                              : updater.formattedSpeed,
+                          key: const Key('inapp_update_speed_text'),
+                          style: TextStyle(
+                            color: isPaused ? kBrandGold : kBrandTeal,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ],
@@ -414,50 +481,70 @@ class _InAppUpdatePanel extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
                         updater.formattedProgressMb,
+                        key: const Key('inapp_update_progress_mb_text'),
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.78),
+                          color: Colors.white.withValues(alpha: 0.8),
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      if (updater.multiPartActive)
-                        Text(
-                          isArabic ? 'تحميل سريع متعدد الدفعات' : 'Fast multi-part',
-                          style: TextStyle(
-                            color: kBrandTeal.withValues(alpha: 0.9),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
+                  if (!isPaused) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      isArabic
+                          ? 'يستمر التحميل في الخلفية عبر الإشعارات'
+                          : 'Download continues in the background via notifications',
+                      style: TextStyle(
+                        color: kBrandTeal.withValues(alpha: 0.92),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
             const SizedBox(height: 12),
-            if (isPaused)
+            if (isPaused) ...[
               primaryBtn(
                 key: const Key('inapp_update_resume_btn'),
                 label: isArabic ? 'استئناف التحميل' : 'Resume Download',
                 icon: LucideIcons.play,
                 onTap: control.startInAppUpdate,
-              )
-            else
-              OutlinedButton.icon(
+              ),
+              const SizedBox(height: 6),
+              _fallbackLink(isArabic),
+            ] else
+              OutlinedButton(
                 key: const Key('inapp_update_pause_btn'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: kBrandCream,
                   side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
                 ),
                 onPressed: control.pauseInAppUpdate,
-                icon: const Icon(LucideIcons.pause, size: 17),
-                label: Text(isArabic ? 'إيقاف مؤقت' : 'Pause'),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(LucideIcons.pause, size: 17),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        isArabic ? 'إيقاف مؤقت' : 'Pause',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ),
               ),
           ],
         );
@@ -466,8 +553,8 @@ class _InAppUpdatePanel extends StatelessWidget {
         return primaryBtn(
           key: const Key('inapp_update_verifying_btn'),
           label: isArabic
-              ? 'جارٍ التحقق من سلامة الملف والتوقيع...'
-              : 'Verifying SHA-256 & signature...',
+              ? 'جاري التحقق من سلامة الملف...'
+              : 'Verifying file integrity...',
           icon: LucideIcons.shieldCheck,
           onTap: null,
           spinning: true,
@@ -475,6 +562,7 @@ class _InAppUpdatePanel extends StatelessWidget {
 
       case UpdateDownloadPhase.permissionNeeded:
         return Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               padding: const EdgeInsets.all(12),
@@ -486,8 +574,8 @@ class _InAppUpdatePanel extends StatelessWidget {
               ),
               child: Text(
                 isArabic
-                    ? 'فعّل خيار «السماح بتثبيت التطبيقات من هذا المصدر» ثم عد للتطبيق واضغط تثبيت.'
-                    : 'Enable "Allow from this source" in settings, then return and tap Install.',
+                    ? 'فعّل خيار «السماح بتثبيت التطبيقات من هذا المصدر» ثم عد للتطبيق وسيستكمل التثبيت.'
+                    : 'Enable "Allow from this source" in settings, then return to continue installing.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: kBrandCream,
@@ -509,6 +597,7 @@ class _InAppUpdatePanel extends StatelessWidget {
       case UpdateDownloadPhase.readyToInstall:
       case UpdateDownloadPhase.installing:
         return Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -526,8 +615,9 @@ class _InAppUpdatePanel extends StatelessWidget {
                   Flexible(
                     child: Text(
                       isArabic
-                          ? 'تم التحقق من التوقيع الرسمي وسلامة الملف 100%'
-                          : 'Verified official signature & SHA-256',
+                          ? 'تم تحميل التحديث والتحقق من سلامته'
+                          : 'Update downloaded and verified',
+                      textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: kBrandTeal,
                         fontSize: 12,
@@ -540,7 +630,9 @@ class _InAppUpdatePanel extends StatelessWidget {
             ),
             primaryBtn(
               key: const Key('inapp_update_install_btn'),
-              label: isArabic ? 'تثبيت التطبيق الآن' : 'Install Update Now',
+              label: isArabic
+                  ? 'تم تحميل التحديث — تثبيت الآن'
+                  : 'Update Ready — Install Now',
               icon: LucideIcons.packageCheck,
               bg: kBrandTeal,
               onTap: control.installInAppUpdate,
@@ -549,9 +641,12 @@ class _InAppUpdatePanel extends StatelessWidget {
         );
 
       case UpdateDownloadPhase.error:
+        final redownload = _redownloadErrorCodes.contains(updater.errorCode);
         return Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
+              width: double.infinity,
               padding: const EdgeInsets.all(10),
               margin: const EdgeInsets.only(bottom: 10),
               decoration: BoxDecoration(
@@ -573,21 +668,14 @@ class _InAppUpdatePanel extends StatelessWidget {
             ),
             primaryBtn(
               key: const Key('inapp_update_retry_btn'),
-              label: isArabic ? 'إعادة المحاولة / الاستئناف' : 'Retry / Resume',
+              label: redownload
+                  ? (isArabic ? 'إعادة التحميل' : 'Redownload')
+                  : (isArabic ? 'إعادة المحاولة / الاستئناف' : 'Retry / Resume'),
               icon: LucideIcons.refreshCw,
               onTap: control.startInAppUpdate,
             ),
             const SizedBox(height: 6),
-            TextButton(
-              onPressed: control.openUpdateUrl,
-              child: Text(
-                isArabic ? 'فتح صفحة التحميل كبديل' : 'Open release page instead',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.68),
-                  fontSize: 12,
-                ),
-              ),
-            ),
+            _fallbackLink(isArabic),
           ],
         );
     }
@@ -673,13 +761,17 @@ class _BlockingControlScreen extends StatelessWidget {
                           children: [
                             Icon(icon, size: 15, color: accent),
                             const SizedBox(width: 6),
-                            const Text(
-                              'Abacus Mind',
-                              style: TextStyle(
-                                color: kBrandCream,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.3,
+                            const Flexible(
+                              child: Text(
+                                'Abacus Mind',
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: kBrandCream,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.3,
+                                ),
                               ),
                             ),
                           ],
