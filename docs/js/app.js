@@ -152,6 +152,12 @@
   }
 
   function init() {
+    // Purge legacy cached release metadata from older sessions
+    try {
+      localStorage.removeItem("abacus_mind_release_cache_v1");
+      localStorage.removeItem("abacus_mind_release_cache_v2");
+    } catch (_) {}
+
     applyLang(currentLang());
 
     const langToggle = document.getElementById("lang-toggle");

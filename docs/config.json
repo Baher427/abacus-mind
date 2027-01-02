@@ -1,14 +1,13 @@
 {
   "app_enabled": true,
   "maintenance_message": "التطبيق تحت الصيانة حالياً لتحسين الأداء. يرجى المحاولة بعد قليل.",
-  "min_version_code": 6,
-  "latest_version_code": 7,
-  "update_url": "https://github.com/Baher427/abacus-mind/releases/tag/v1.0.6",
-  "apk_url": "https://github.com/Baher427/abacus-mind/releases/download/v1.0.6/Abacus-Mind-v1.0.6-arm.apk",
-  "apk_sha256": "81003478f9641df6eea1cb9d31556545386c3ec77b9e615653600c3601dadbdd",
-  "apk_size_bytes": 52523262,
-  "force_update_message": "يتوفر تحديث مهم وإجباري من Abacus Mind (الإصدار 1.0.6). يرجى التحديث الآن للمتابعة.",
-  "optional_update_message": "يتوفر تحديث جديد من Abacus Mind (الإصدار 1.0.6) يتضمن ألبوم الجوائز و200 ملصق أصلي، ومعداداً متحركاً في الرئيسية، وتمركزاً تلقائياً صامتاً للأسئلة، وصفحات أوفلاين متكاملة للاستخدام والأمان.",
+  "min_version_code": 7,
+  "latest_version_code": 8,
+  "update_url": "https://abacus-mind.vercel.app/",
+  "apk_url": "https://abacus-mind-download.abacus-mind-dl.workers.dev",
+  "apk_size_bytes": 52638414,
+  "force_update_message": "يتوفر تحديث مهم وإجباري من Abacus Mind (الإصدار 1.0.7). يرجى التحديث الآن للمتابعة.",
+  "optional_update_message": "يتوفر تحديث جديد من Abacus Mind (الإصدار 1.0.7) يتضمن تطوير شاشة اشرح أي مسألة بزري [ + | − ]، ونظام مكافآت متجدد، وشاشة إعداد من 3 خطوات، وعرض الملصقات على معداد الرئيسية.",
   "offline_grace_days": 10,
-  "config_version": 7
+  "config_version": 8
 }
