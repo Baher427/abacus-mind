@@ -168,7 +168,7 @@ class AppSettings {
         customStudioPalette: customStudioPalette ?? this.customStudioPalette,
         hasCompletedOnboarding:
             hasCompletedOnboarding ?? this.hasCompletedOnboarding,
-        onboardingStep: (onboardingStep ?? this.onboardingStep).clamp(0, 1),
+        onboardingStep: (onboardingStep ?? this.onboardingStep).clamp(0, 2),
         walkthroughSpeed: walkthroughSpeed != null
             ? snapWalkthroughSpeed(walkthroughSpeed)
             : this.walkthroughSpeed,
@@ -271,7 +271,7 @@ class AppSettings {
           ((json['lessonQuestionCount'] as num?)?.toInt() ?? 25).clamp(10, 30),
       customStudioPalette: savedPalette,
       hasCompletedOnboarding: (json['hasCompletedOnboarding'] as bool?) ?? false,
-      onboardingStep: ((json['onboardingStep'] as num?)?.toInt() ?? 0).clamp(0, 1),
+      onboardingStep: ((json['onboardingStep'] as num?)?.toInt() ?? 0).clamp(0, 2),
       walkthroughSpeed: snapWalkthroughSpeed(
         (json['walkthroughSpeed'] as num?)?.toDouble() ?? 1.0,
       ),

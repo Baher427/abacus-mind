@@ -10,6 +10,7 @@ import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/app_scope.dart';
 import '../../shared/widgets/l10n_helpers.dart';
 import '../../shared/widgets/orientation_guard.dart';
+import '../../shared/widgets/sticker_category_bar.dart';
 import '../../shared/widgets/sticker_picture.dart';
 import '../board/soroban_widget.dart';
 import '../rewards/rewards_album_screen.dart';
@@ -475,52 +476,14 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
                     ],
                   ),
                 ),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          key: const Key('picker_cat_all'),
-                          visualDensity: VisualDensity.compact,
-                          selectedColor: _accent.withValues(alpha: 0.25),
-                          backgroundColor: _surface,
-                          labelStyle: TextStyle(
-                            color: selectedCat == null ? _accent : Colors.white70,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          label: Text(l10n.stickerCatAll),
-                          selected: selectedCat == null,
-                          onSelected: (_) =>
-                              setSheetState(() => selectedCat = null),
-                        ),
-                      ),
-                      ...StickerCategory.values.map((c) {
-                        final isSel = selectedCat == c;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ChoiceChip(
-                            key: Key('picker_cat_${c.name}'),
-                            visualDensity: VisualDensity.compact,
-                            selectedColor: _accent.withValues(alpha: 0.25),
-                            backgroundColor: _surface,
-                            labelStyle: TextStyle(
-                              color: isSel ? _accent : Colors.white70,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                            label: Text(localizedStickerCategoryName(l10n, c)),
-                            selected: isSel,
-                            onSelected: (_) =>
-                                setSheetState(() => selectedCat = c),
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
+                StickerCategoryBar(
+                  selectedCategory: selectedCat,
+                  onSelected: (cat) => setSheetState(() => selectedCat = cat),
+                  includeAll: true,
+                  allLabel: l10n.stickerCatAll,
+                  rewards: controller.rewards,
+                  keyPrefix: 'picker_cat',
+                  margin: const EdgeInsets.symmetric(horizontal: 12),
                 ),
                 const SizedBox(height: 8),
                 Expanded(

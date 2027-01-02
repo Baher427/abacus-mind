@@ -17,7 +17,8 @@ Future<AppController> _makeController() async {
 }
 
 void main() {
-  testWidgets('First-launch wizard: Step 1 -> Step 2 -> Skip enters Home & persists',
+  testWidgets(
+      '3-step First-launch wizard: Welcome -> Terms checkbox gates Next -> Customize & Finish',
       (tester) async {
     final controller = await _makeController();
     expect(controller.settings.hasCompletedOnboarding, isFalse);
@@ -27,7 +28,33 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Step 1: Welcome from Developer Baher Boutros | Country: Egypt
+    expect(find.byKey(const Key('onboarding_step_welcome')), findsOneWidget);
+    expect(find.textContaining('Baher Boutros'), findsWidgets);
+    await tester.tap(find.byKey(const Key('onboarding_welcome_next_button')));
+    await tester.pumpAndSettle();
+
+    // Step 2: Legal acceptance gates Continue button
+    expect(find.byKey(const Key('onboarding_step_legal')), findsOneWidget);
+    expect(controller.settings.onboardingStep, 1);
+    final nextBtn = tester.widget<FilledButton>(
+      find.byKey(const Key('onboarding_legal_next_button')),
+    );
+    expect(nextBtn.onPressed, isNull);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('onboarding_accept_terms_checkbox')),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const Key('onboarding_accept_terms_checkbox')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('onboarding_legal_next_button')));
+    await tester.pumpAndSettle();
+
+    // Step 3: Customize bead shape & finish
     expect(find.byKey(const Key('onboarding_step_abacus')), findsOneWidget);
+    expect(controller.settings.onboardingStep, 2);
     await tester.scrollUntilVisible(
       find.byKey(const Key('onboarding_bead_roundedWood')),
       180,
@@ -37,12 +64,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.settings.beadShape, BeadShape.roundedWood);
 
-    await tester.tap(find.byKey(const Key('onboarding_next_button')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('onboarding_step_stickers')), findsOneWidget);
-    expect(controller.settings.onboardingStep, 1);
-
-    await tester.tap(find.byKey(const Key('onboarding_skip_stickers_button')));
+    await tester.tap(find.byKey(const Key('onboarding_finish_button')));
     await tester.pumpAndSettle();
 
     expect(controller.settings.hasCompletedOnboarding, isTrue);
@@ -53,38 +75,37 @@ void main() {
     expect(find.byKey(const Key('nav_exam_studio')), findsNothing);
   });
 
-  testWidgets('First-launch wizard: Add Stickers returns to Step 2 and never auto-completes',
+  testWidgets(
+      'First-launch wizard: Add Stickers returns to Step 3 and never auto-completes',
       (tester) async {
     final controller = await _makeController();
+    await controller.setOnboardingStep(2);
     await tester.pumpWidget(
       AbacusMindApp(controller: controller, enableOnboarding: true),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('onboarding_next_button')));
-    await tester.pumpAndSettle();
-    expect(controller.settings.onboardingStep, 1);
-
+    expect(find.byKey(const Key('onboarding_step_abacus')), findsOneWidget);
     await tester.tap(find.byKey(const Key('onboarding_add_stickers_button')));
     await tester.pumpAndSettle();
 
     expect(find.byType(AbacusStudioScreen), findsOneWidget);
     expect(controller.settings.hasCompletedOnboarding, isFalse);
 
-    // Popping back from Studio keeps user on Step 2 until explicit Save & Start!
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('onboarding_step_stickers')), findsOneWidget);
+    expect(find.byKey(const Key('onboarding_step_abacus')), findsOneWidget);
     expect(controller.settings.hasCompletedOnboarding, isFalse);
 
-    await tester.tap(find.byKey(const Key('onboarding_skip_stickers_button')));
+    await tester.tap(find.byKey(const Key('onboarding_finish_button')));
     await tester.pumpAndSettle();
     expect(controller.settings.hasCompletedOnboarding, isTrue);
     expect(find.byKey(const Key('bottom_nav_home')), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('SorobanWidget scales cleanly on tablets & narrow Arabic phones without label clipping',
+  testWidgets(
+      'SorobanWidget scales cleanly on tablets & narrow Arabic phones without label clipping',
       (tester) async {
     final sizes = [
       ('small_ar_1.35x', const Size(320, 568), 1.35, 7),
@@ -96,7 +117,7 @@ void main() {
       tester.view.physicalSize = size * 2.0;
       tester.view.devicePixelRatio = 2.0;
 
-      final board = SorobanBoard.fromInt(2026, rodCount: rods);
+      final board = SorobanBoard.fromInt(2027, rodCount: rods);
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -119,8 +140,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'Failed on $name');
 
-      // Backdrop takes rodCount directly so moving beads never invalidates it.
-      final backdrop = tester.widget<SorobanBackdrop>(find.byType(SorobanBackdrop));
+      final backdrop =
+          tester.widget<SorobanBackdrop>(find.byType(SorobanBackdrop));
       expect(backdrop.rodCount, rods);
     }
 

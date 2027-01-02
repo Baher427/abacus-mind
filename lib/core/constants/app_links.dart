@@ -7,22 +7,26 @@ import 'package:url_launcher/url_launcher.dart';
 import '../theme/brand_palette.dart';
 
 /// Centralized official links and independent developer attribution for
-/// **Abacus Mind** (developed solely by **Baher Botros — Egypt**).
+/// **Abacus Mind** (developed solely by **Developer: Baher Boutros** | **Country: Egypt**).
 class AppLinks {
   const AppLinks._();
 
   static const String appName = 'Abacus Mind';
-  static const String appVersion = '1.0.6';
+  static const String appVersion = '1.0.7';
   static const String baseUrl = 'https://abacus-mind.vercel.app';
   static const String homeUrl = '$baseUrl/';
   static const String termsUrl = '$baseUrl/terms';
   static const String privacyUrl = '$baseUrl/privacy';
   static const String aboutUrl = '$baseUrl/about';
 
-  static const String developerAr = 'المطور باهر بطرس — مصر';
+  static const String developerLabelAr = 'المطور: باهر بطرس';
+  static const String countryLabelAr = 'الدولة: مصر';
+  static const String developerAr = '$developerLabelAr | $countryLabelAr';
   static const String developerFullAr =
-      'تطوير وإعداد: باهر بطرس — جمهورية مصر العربية';
-  static const String developerEn = 'Developer Baher Botros — Egypt';
+      'المطور: باهر بطرس | الدولة: جمهورية مصر العربية';
+  static const String developerLabelEn = 'Developer: Baher Boutros';
+  static const String countryLabelEn = 'Country: Egypt';
+  static const String developerEn = '$developerLabelEn | $countryLabelEn';
 
   /// Opens [url] externally via `url_launcher`. If offline or no browser is
   /// available, presents a calm Arabic/English dialog with a 1-tap Copy button.
@@ -57,8 +61,8 @@ class AppLinks {
   static Future<void> shareOfficialAppLink(BuildContext context) async {
     final isAr = Localizations.localeOf(context).languageCode == 'ar';
     final text = isAr
-        ? 'جرّب تطبيق Abacus Mind لتعليم الحساب الذهني والسوروبان الياباني مجاناً بدون إعلانات — تطوير باهر بطرس (مصر):\n$baseUrl'
-        : 'Try Abacus Mind — free, ad-free Japanese Soroban & mental arithmetic trainer by Baher Botros (Egypt):\n$baseUrl';
+        ? 'جرّب تطبيق Abacus Mind لتعليم الحساب الذهني والسوروبان الياباني مجاناً بدون إعلانات\nالمطور: باهر بطرس | الدولة: مصر\n$baseUrl'
+        : 'Try Abacus Mind — free, ad-free Japanese Soroban & mental arithmetic trainer\nDeveloper: Baher Boutros | Country: Egypt\n$baseUrl';
     try {
       await Share.share(text, subject: 'Abacus Mind');
     } catch (_) {

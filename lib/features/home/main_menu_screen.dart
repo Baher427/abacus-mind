@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/engine/tutorial_curriculum.dart';
+import '../../core/rewards/sticker_rewards_state.dart';
 import '../../core/theme/brand_palette.dart';
 import '../../core/theme/stickers_catalog.dart';
 import '../../l10n/app_localizations.dart';
@@ -17,8 +18,9 @@ import '../tutorial/tutorial_list_screen.dart';
 import 'animated_hero_soroban.dart';
 
 /// Refined calm home screen with custom SVG [SorobanLogo], crisp [LucideIcons],
-/// gently animated 7-rod hero board, rewards progress badge, and core modes.
-class MainMenuScreen extends StatelessWidget {
+/// gently animated 7-rod hero board (showing equipped stickers), rewards badge,
+/// inactivity protection check, and core learning modes.
+class MainMenuScreen extends StatefulWidget {
   const MainMenuScreen({
     super.key,
     this.isTab = false,
@@ -27,6 +29,100 @@ class MainMenuScreen extends StatelessWidget {
 
   final bool isTab;
   final bool isTabActive;
+
+  @override
+  State<MainMenuScreen> createState() => _MainMenuScreenState();
+}
+
+class _MainMenuScreenState extends State<MainMenuScreen> {
+  bool _checkedInactivity = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_checkedInactivity && widget.isTabActive) {
+      _checkedInactivity = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkInactivity());
+    }
+  }
+
+  Future<void> _checkInactivity() async {
+    if (!mounted) return;
+    final controller = AppScope.of(context);
+    final status = await controller.evaluateInactivityStatus();
+    if (!mounted || status == InactivityCheckStatus.active) return;
+    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+    final isReset = status == InactivityCheckStatus.resetAfter7Days;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: Key(
+          isReset ? 'inactivity_reset_dialog' : 'inactivity_warning_dialog',
+        ),
+        backgroundColor: kBrandNavySurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(
+            color: (isReset ? const Color(0xFFEF4444) : kBrandGold)
+                .withValues(alpha: 0.65),
+          ),
+        ),
+        title: Row(
+          children: [
+            Icon(
+              isReset ? LucideIcons.rotateCcw : LucideIcons.flame,
+              color: isReset ? const Color(0xFFEF4444) : kBrandGold,
+              size: 22,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                isReset
+                    ? (isAr
+                        ? 'تمت إعادة ضبط الملصقات المكتسبة'
+                        : 'Earned Stickers Reset')
+                    : (isAr
+                        ? 'تدرّب الآن لحماية جوائزك'
+                        : 'Practice Now to Protect Rewards'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          isReset
+              ? (isAr
+                  ? 'لقد مرّ 7 أيام أو أكثر بدون تدريب، لذلك أُعيدت الملصقات المكتسبة مع الاحتفاظ بحزمة البداية (10 ملصقات). ابدأ جلسة سريعة اليوم واجمعها من جديد!'
+                  : 'It has been 7+ days without practice, so earned stickers were reset while keeping your 10 starter stickers. Start a quick session today!')
+              : (isAr
+                  ? 'لقد غبت منذ 4 أيام! تدرّب الآن لحماية جوائزك قبل مرور 7 أيام من الانقطاع. كلما حللت أكثر، كسبت ملصقات أكثر!'
+                  : 'You have been away for 4+ days! Practice today to protect your unlocked stickers before the 7-day reset.'),
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.85),
+            fontSize: 13.5,
+            height: 1.6,
+          ),
+        ),
+        actions: [
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: kBrandGold,
+              foregroundColor: kBrandNavy,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(
+              isAr ? 'هيا نبدأ!' : "Let's Go!",
+              style: const TextStyle(fontWeight: FontWeight.w900),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +235,15 @@ class MainMenuScreen extends StatelessWidget {
                                 child: AnimatedHeroSoroban(
                                   theme: theme,
                                   beadShape: controller.settings.beadShape,
-                                  isActive: isTabActive,
+                                  placedStickers:
+                                      controller.settings.placedStickers,
+                                  stickerId:
+                                      controller.settings.activeStickerId,
+                                  stickerPlacement:
+                                      controller.settings.stickerPlacement,
+                                  stickerOpacity:
+                                      controller.settings.stickerOpacity,
+                                  isActive: widget.isTabActive,
                                   maxHeight: rm.isTablet
                                       ? 140
                                       : (rm.isCompact ? 94 : 112),

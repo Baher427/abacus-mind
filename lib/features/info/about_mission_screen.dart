@@ -64,15 +64,25 @@ class AboutMissionScreen extends StatelessWidget {
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      isAr ? AppLinks.developerFullAr : AppLinks.developerEn,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: kBrandGold,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        _AttributionChip(
+                          icon: LucideIcons.userCheck,
+                          label: isAr
+                              ? AppLinks.developerLabelAr
+                              : AppLinks.developerLabelEn,
+                        ),
+                        _AttributionChip(
+                          icon: LucideIcons.mapPin,
+                          label: isAr
+                              ? AppLinks.countryLabelAr
+                              : AppLinks.countryLabelEn,
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 10),
                     Container(
@@ -233,6 +243,40 @@ class AboutMissionScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AttributionChip extends StatelessWidget {
+  const _AttributionChip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+      decoration: BoxDecoration(
+        color: kBrandGold.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: kBrandGold.withValues(alpha: 0.42)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: kBrandGold, size: 13.5),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              color: kBrandGold,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -162,7 +162,7 @@ class AppController extends ChangeNotifier {
   PlayerStats get stats => _stats;
 
   Future<void> setOnboardingStep(int step) =>
-      updateSettings(_settings.copyWith(onboardingStep: step.clamp(0, 1)));
+      updateSettings(_settings.copyWith(onboardingStep: step.clamp(0, 2)));
 
   Future<void> completeOnboarding() => updateSettings(
         _settings.copyWith(
@@ -336,6 +336,14 @@ class AppController extends ChangeNotifier {
   Future<void> setWalkthroughSpeed(double speed) =>
       updateSettings(_settings.copyWith(walkthroughSpeed: speed));
 
+  int _rollNextThreshold() =>
+      StickerRewardsState.minUnlockThreshold +
+      _rewardRng.nextInt(
+        StickerRewardsState.maxUnlockThreshold -
+            StickerRewardsState.minUnlockThreshold +
+            1,
+      );
+
   /// Records a completed tutorial lesson and returns a [RewardUnlockResult]
   /// when this is a newly completed lesson unlocking a sticker (plus any 3-day streak bonus).
   Future<RewardUnlockResult?> completeTutorialStep(
@@ -358,60 +366,147 @@ class AppController extends ChangeNotifier {
     return reward;
   }
 
-  /// Evaluates a finished Challenge round: `>= 75%` accuracy unlocks 1 random
-  /// locked sticker (plus 2 bonus stickers if a 3-day consecutive streak milestone hits).
+  /// Evaluates a finished Challenge round:
+  /// - `50+` questions at `>= 75%` accuracy awards a **Big Random Reward (2–4 stickers)**!
+  /// - Otherwise accumulates `correctCount` toward the randomized `[15, 20]` threshold.
   Future<RewardUnlockResult?> evaluateChallengeRoundReward({
     required int correctCount,
     required int totalQuestions,
     DateTime? now,
   }) async {
+    if (correctCount <= 0) return null;
     final qualifies =
         totalQuestions > 0 && (correctCount / totalQuestions) >= 0.75;
-    if (!qualifies && correctCount <= 0) return null;
-    final reward = await _grantStickers(
-      source: RewardTriggerSource.challenge,
-      baseCount: qualifies ? 1 : 0,
+    final isBig =
+        qualifies && totalQuestions >= StickerRewardsState.bigRewardMinQuestions;
+    final reward = await _recordCorrectProgressAndGrant(
+      correctDelta: correctCount,
+      source: isBig ? RewardTriggerSource.bigSession : RewardTriggerSource.challenge,
+      bonusStickers: isBig ? (2 + _rewardRng.nextInt(3)) : 0,
+      isBigReward: isBig,
       now: now,
     );
     notifyListeners();
     return reward;
   }
 
-  /// Evaluates a finished Flash Challenge session: `>= 75%` accuracy unlocks
-  /// 1 random locked sticker (plus 2 bonus stickers on a 3-day streak milestone).
+  /// Evaluates a finished Flash Challenge session:
+  /// - `50+` questions at `>= 75%` accuracy awards a **Big Random Reward (2–4 stickers)**!
+  /// - Otherwise accumulates `correctCount` toward the randomized `[15, 20]` threshold.
   Future<RewardUnlockResult?> evaluateFlashRoundReward({
     required int correctCount,
     required int totalQuestions,
     DateTime? now,
   }) async {
+    if (correctCount <= 0) return null;
     final qualifies =
         totalQuestions > 0 && (correctCount / totalQuestions) >= 0.75;
-    if (!qualifies && correctCount <= 0) return null;
-    final reward = await _grantStickers(
-      source: RewardTriggerSource.flash,
-      baseCount: qualifies ? 1 : 0,
+    final isBig =
+        qualifies && totalQuestions >= StickerRewardsState.bigRewardMinQuestions;
+    final reward = await _recordCorrectProgressAndGrant(
+      correctDelta: correctCount,
+      source: isBig ? RewardTriggerSource.bigSession : RewardTriggerSource.flash,
+      bonusStickers: isBig ? (2 + _rewardRng.nextInt(3)) : 0,
+      isBigReward: isBig,
       now: now,
     );
     notifyListeners();
     return reward;
   }
 
-  /// Records 1 correctly solved problem in Zen Mode. Every 5th correct problem
-  /// unlocks 1 random locked sticker (plus 2 bonus stickers on a 3-day streak milestone).
+  /// Records 1 correctly solved problem in Zen Mode toward the randomized
+  /// `[15, 20]` correct-answer reward threshold.
   Future<RewardUnlockResult?> recordZenProblemReward({DateTime? now}) async {
-    final nextProgress = _rewards.zenCorrectProgress + 1;
-    final hitGift = nextProgress >= StickerRewardsState.zenGiftInterval;
-    _rewards = _rewards.copyWith(
-      zenCorrectProgress: hitGift ? 0 : nextProgress,
-    );
-    final reward = await _grantStickers(
+    final reward = await _recordCorrectProgressAndGrant(
+      correctDelta: 1,
       source: RewardTriggerSource.zen,
-      baseCount: hitGift ? 1 : 0,
       now: now,
     );
-    await _storage.saveStickerRewards(_rewards);
     notifyListeners();
     return reward;
+  }
+
+  /// Checks elapsed days since last practice:
+  /// - `4..6` days away -> returns [InactivityCheckStatus.warningAfter4Days] once per day.
+  /// - `7+` days away -> resets earned stickers back to the **10-sticker starter pack**
+  ///   and returns [InactivityCheckStatus.resetAfter7Days].
+  Future<InactivityCheckStatus> evaluateInactivityStatus({DateTime? now}) async {
+    final lastKey = _rewards.effectiveLastPracticeDate;
+    final lastDate = StickerRewardsState.parseDateKey(lastKey);
+    if (lastDate == null) return InactivityCheckStatus.active;
+
+    final dt = now ?? DateTime.now();
+    final todayDate = DateTime(dt.year, dt.month, dt.day);
+    final todayKey = StickerRewardsState.dateKey(todayDate);
+    final diffDays = todayDate.difference(lastDate).inDays;
+
+    if (diffDays >= StickerRewardsState.resetInactivityDays) {
+      final hadEarned = _rewards.hasEarnedStickersBeyondStarter ||
+          _rewards.consecutiveDaysStreak > 0;
+      if (hadEarned) {
+        final iso = dt.toIso8601String();
+        _rewards = StickerRewardsState(
+          unlockedStickers: {
+            for (final st in StickerCatalog.starterStickers) st.id: iso,
+          },
+          correctProgress: 0,
+          zenCorrectProgress: 0,
+          nextUnlockThreshold: _rollNextThreshold(),
+          practiceDates: const [],
+          consecutiveDaysStreak: 0,
+          lastPracticeDate: todayKey,
+          starterGranted: true,
+        );
+        await _storage.saveStickerRewards(_rewards);
+        notifyListeners();
+        return InactivityCheckStatus.resetAfter7Days;
+      }
+      _rewards = _rewards.copyWith(lastPracticeDate: todayKey);
+      await _storage.saveStickerRewards(_rewards);
+      return InactivityCheckStatus.active;
+    }
+
+    if (diffDays >= StickerRewardsState.warningInactivityDays &&
+        _rewards.lastInactivityWarningDate != todayKey) {
+      _rewards = _rewards.copyWith(lastInactivityWarningDate: todayKey);
+      await _storage.saveStickerRewards(_rewards);
+      return InactivityCheckStatus.warningAfter4Days;
+    }
+
+    return InactivityCheckStatus.active;
+  }
+
+  /// Accumulates [correctDelta] toward the variable `[15, 20]` threshold, rolls
+  /// a fresh threshold on every unlock, and grants any [bonusStickers] too.
+  Future<RewardUnlockResult?> _recordCorrectProgressAndGrant({
+    required int correctDelta,
+    required RewardTriggerSource source,
+    int bonusStickers = 0,
+    bool isBigReward = false,
+    DateTime? now,
+  }) async {
+    var progress = _rewards.correctProgress + correctDelta;
+    var threshold = _rewards.nextUnlockThreshold.clamp(
+      StickerRewardsState.minUnlockThreshold,
+      StickerRewardsState.maxUnlockThreshold,
+    );
+    var earned = 0;
+    while (progress >= threshold) {
+      progress -= threshold;
+      earned++;
+      threshold = _rollNextThreshold();
+    }
+    _rewards = _rewards.copyWith(
+      correctProgress: progress,
+      zenCorrectProgress: progress,
+      nextUnlockThreshold: threshold,
+    );
+    return _grantStickers(
+      source: source,
+      baseCount: earned + bonusStickers,
+      isBigReward: isBigReward,
+      now: now,
+    );
   }
 
   /// Debug/test helper to inject custom [StickerRewardsState] cleanly.
@@ -425,6 +520,7 @@ class AppController extends ChangeNotifier {
   Future<RewardUnlockResult?> _grantStickers({
     required RewardTriggerSource source,
     required int baseCount,
+    bool isBigReward = false,
     DateTime? now,
   }) async {
     final dt = now ?? DateTime.now();
@@ -462,6 +558,7 @@ class AppController extends ChangeNotifier {
       unlockedStickers: nextUnlocked,
       practiceDates: updatedDates,
       consecutiveDaysStreak: streak,
+      lastPracticeDate: today,
       lastStreakBonusDate:
           streakBonusTriggered ? today : _rewards.lastStreakBonusDate,
     );
@@ -481,6 +578,7 @@ class AppController extends ChangeNotifier {
           : source,
       includedStreakBonus: streakBonusTriggered,
       streakDays: streak,
+      isBigReward: isBigReward,
       newlyCompletedCategories: newlyCompletedCats,
     );
   }

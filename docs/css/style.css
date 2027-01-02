@@ -1051,3 +1051,59 @@ a {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Frontend protection & bespoke showcase gallery */
+body,
+img,
+a,
+button,
+.card,
+.doc-card {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+img {
+  -webkit-user-drag: none;
+}
+
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 18px;
+}
+
+.showcase-card {
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.showcase-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(244, 185, 66, 0.55);
+}
+
+.showcase-card img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.showcase-card figcaption {
+  padding: 12px 16px;
+  font-size: 0.9rem;
+  color: var(--ink-body);
+  line-height: 1.55;
+}

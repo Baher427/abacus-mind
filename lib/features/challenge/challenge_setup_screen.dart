@@ -23,8 +23,6 @@ class ChallengeSetupScreen extends StatefulWidget {
 }
 
 class _ChallengeSetupScreenState extends State<ChallengeSetupScreen> {
-  static const _rowOptions = [2, 3, 5, 7, 10, 12, 15];
-  static const _countOptions = [5, 10, 15, 20, 30, 50];
   static const _timerOptions = [10, 20, 30, 45, 60];
 
   SorobanOperation _mode = SorobanOperation.verticalChain;
@@ -142,52 +140,76 @@ class _ChallengeSetupScreenState extends State<ChallengeSetupScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (isRules) ...[
-                    Text(
-                      l10n.verticalRows,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
+                    UnifiedStepperSlider(
+                      minusKey: const Key('challenge_rows_minus'),
+                      plusKey: const Key('challenge_rows_plus'),
+                      sliderKey: const Key('challenge_rows_slider'),
+                      icon: LucideIcons.listOrdered,
+                      label: l10n.verticalRows,
+                      valueLabel: '${ruleCfg.rowCount.clamp(2, 15)}',
+                      value: ruleCfg.rowCount.clamp(2, 15),
+                      min: 2,
+                      max: 15,
+                      onChanged: (r) => controller.updateChallengeRuleConfig(
+                        ruleCfg.copyWith(rowCount: r),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: _rowOptions.map((r) {
-                        return ChoiceChip(
-                          label: Text('$r'),
-                          selected: ruleCfg.rowCount == r,
-                          onSelected: (_) =>
-                              controller.updateChallengeRuleConfig(
-                            ruleCfg.copyWith(rowCount: r),
-                          ),
-                        );
-                      }).toList(),
                     ),
                     const SizedBox(height: 14),
                   ],
-                  Text(
-                    l10n.numQuestions,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
+                  UnifiedStepperSlider(
+                    minusKey: const Key('challenge_questions_minus'),
+                    plusKey: const Key('challenge_questions_plus'),
+                    sliderKey: const Key('challenge_questions_slider'),
+                    icon: LucideIcons.hash,
+                    label: l10n.numQuestions,
+                    valueLabel: '${ruleCfg.questionCount.clamp(10, 100)}',
+                    value: ruleCfg.questionCount.clamp(10, 100),
+                    min: 10,
+                    max: 100,
+                    onChanged: (c) => controller.updateChallengeRuleConfig(
+                      ruleCfg.copyWith(questionCount: c),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: _countOptions.map((c) {
-                      return ChoiceChip(
-                        label: Text('$c'),
-                        selected: ruleCfg.questionCount == c,
-                        onSelected: (_) =>
-                            controller.updateChallengeRuleConfig(
-                          ruleCfg.copyWith(questionCount: c),
+                  if (ruleCfg.questionCount >= 50) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      key: const Key('challenge_big_reward_badge'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD9A942).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFFD9A942).withValues(alpha: 0.65),
                         ),
-                      );
-                    }).toList(),
-                  ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            LucideIcons.sparkles,
+                            size: 16,
+                            color: Color(0xFFD9A942),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              Localizations.localeOf(context).languageCode ==
+                                      'ar'
+                                  ? 'مكافأة كبرى! إكمال 50+ مسألة يمنحك 2 إلى 4 ملصقات عشوائية دفعة واحدة!'
+                                  : 'Big Reward! Finish 50+ questions for 2–4 random stickers!',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFFD9A942),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Text(
                     l10n.timerModeLabel,

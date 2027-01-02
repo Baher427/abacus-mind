@@ -1,6 +1,6 @@
 /* Abacus Mind Website Runtime — XSS-safe DOM updates, UA detection,
- * GitHub Releases latest metadata (15-min cache), QR rendering, i18n toggle,
- * SHA-256 copy, and sticky mobile download bar.
+ * direct in-page Cloudflare R2 download wiring, QR rendering, i18n toggle,
+ * and sticky mobile download bar.
  */
 (function () {
   "use strict";
@@ -22,7 +22,7 @@
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(showToast._timer);
-    showToast._timer = setTimeout(() => el.classList.remove("show"), 2000);
+    showToast._timer = setTimeout(() => el.classList.remove("show"), 2200);
   }
 
   function currentLang() {
@@ -80,118 +80,63 @@
     document.body.removeChild(ta);
   }
 
-  function formatBytesMb(bytes) {
-    if (!bytes || bytes <= 0) return CFG.fallbackSizeMb || "—";
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  }
-
   function setText(id, val) {
     const node = document.getElementById(id);
     if (node && val !== undefined && val !== null) node.textContent = String(val);
   }
 
-  function setDownloadLinks(url) {
-    if (!url || !url.startsWith("https://")) return;
-    document.querySelectorAll("[data-download-link]").forEach((a) => {
-      a.setAttribute("href", url);
-    });
+  function resolveDownloadUrl() {
+    const r2 = (CFG.r2DownloadUrl || "").trim();
+    if (r2.startsWith("https://") && !r2.includes("REPLACE-WITH-YOUR-R2-DOMAIN")) {
+      return r2;
+    }
+    return CFG.downloadEndpoint || "/api/download";
   }
 
-  function applyReleaseData(data) {
-    const version = data.version || CFG.fallbackVersion || "1.0.6";
-    const sizeStr = data.sizeBytes ? formatBytesMb(data.sizeBytes) : (CFG.fallbackSizeMb || "—");
-    const dateStr = data.date ? String(data.date).slice(0, 10) : (CFG.fallbackDate || "");
-    const dlUrl = data.downloadUrl || CFG.fallbackDownloadUrl;
-    const relUrl = data.releaseUrl || CFG.fallbackReleaseUrl;
-    const sha = data.sha256 || CFG.fallbackSha256 || "";
+  function wireDownloadMetadata() {
+    const version = CFG.appVersion || "1.0.7";
+    const sizeStr = CFG.apkSizeMb || "—";
+    const dateStr = CFG.releaseDate || "";
+    const dlUrl = resolveDownloadUrl();
 
     setText("release-version", `v${version}`);
     setText("release-size", sizeStr);
     setText("release-date", dateStr);
     setText("about-version", `v${version}`);
-    setText("sha256-value", sha);
-    setDownloadLinks(dlUrl);
 
-    const relAnchor = document.getElementById("release-page-link");
-    if (relAnchor && relUrl && relUrl.startsWith("https://")) {
-      relAnchor.setAttribute("href", relUrl);
-    }
-
-    const notesEl = document.getElementById("release-notes-body");
-    if (notesEl) {
-      notesEl.textContent =
-        data.notes && data.notes.trim().length > 0
-          ? data.notes.trim()
-          : "Abacus Mind — Signed ARM release verified via SHA-256.";
-    }
-  }
-
-  function extractShaFromNotes(text) {
-    if (!text) return null;
-    const m = String(text).match(/\b[a-fA-F0-9]{64}\b/);
-    return m ? m[0].toLowerCase() : null;
-  }
-
-  async function loadLatestRelease() {
-    // Paint verified fallback metadata immediately (zero layout shift / zero wait)
-    applyReleaseData({
-      version: CFG.fallbackVersion,
-      sizeBytes: CFG.fallbackSizeBytes,
-      date: CFG.fallbackDate,
-      downloadUrl: CFG.fallbackDownloadUrl,
-      releaseUrl: CFG.fallbackReleaseUrl,
-      sha256: CFG.fallbackSha256,
-      notes: "",
-    });
-
-    if (!CFG.owner || !CFG.repo) return;
-
-    // Check 15-minute localStorage cache
-    try {
-      const raw = localStorage.getItem(CFG.cacheKey);
-      if (raw) {
-        const cached = JSON.parse(raw);
-        if (cached && cached.ts && Date.now() - cached.ts < (CFG.cacheTtlMs || 900000)) {
-          applyReleaseData(cached.data);
-          return;
-        }
+    document.querySelectorAll("[data-download-link]").forEach((a) => {
+      a.setAttribute("href", dlUrl);
+      if (dlUrl.startsWith("https://")) {
+        a.setAttribute("download", CFG.apkFileName || `Abacus-Mind-v${version}-arm.apk`);
       }
-    } catch (_) {}
-
-    try {
-      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(CFG.owner)}/${encodeURIComponent(CFG.repo)}/releases/latest`;
-      const res = await fetch(apiUrl, { headers: { Accept: "application/vnd.github+json" } });
-      if (!res.ok) return;
-      const json = await res.json();
-      const assets = Array.isArray(json.assets) ? json.assets : [];
-      const apkAsset =
-        assets.find((a) => typeof a.name === "string" && a.name.toLowerCase().endsWith(".apk")) ||
-        null;
-
-      const parsed = {
-        version: typeof json.tag_name === "string" ? json.tag_name.replace(/^v/i, "") : CFG.fallbackVersion,
-        sizeBytes: apkAsset && typeof apkAsset.size === "number" ? apkAsset.size : CFG.fallbackSizeBytes,
-        date: json.published_at || CFG.fallbackDate,
-        downloadUrl: apkAsset && typeof apkAsset.browser_download_url === "string"
-          ? apkAsset.browser_download_url
-          : CFG.fallbackDownloadUrl,
-        releaseUrl: typeof json.html_url === "string" ? json.html_url : CFG.fallbackReleaseUrl,
-        sha256: extractShaFromNotes(json.body) || CFG.fallbackSha256,
-        notes: typeof json.body === "string" ? json.body : "",
-      };
-
-      applyReleaseData(parsed);
-      try {
-        localStorage.setItem(CFG.cacheKey, JSON.stringify({ ts: Date.now(), data: parsed }));
-      } catch (_) {}
-    } catch (_) {
-      // Offline or rate-limited: fallback data already visible.
-    }
+      a.addEventListener("click", (e) => {
+        if (dlUrl === "/api/download") {
+          e.preventDefault();
+          fetch("/api/download", { method: "HEAD" })
+            .then((res) => {
+              if (res.status === 503) {
+                const dict = I18N[currentLang()] || I18N.ar || {};
+                showToast(
+                  dict.downloadPreparingToast ||
+                    "Direct download link is being prepared."
+                );
+              } else {
+                window.location.href = dlUrl;
+              }
+            })
+            .catch(() => {
+              window.location.href = dlUrl;
+            });
+        }
+      });
+    });
   }
 
   function setupDeviceDetection() {
     const ua = navigator.userAgent || "";
-    const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isIOS =
+      /iPhone|iPad|iPod/i.test(ua) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const isAndroid = /Android/i.test(ua);
 
     const iosBanner = document.getElementById("ios-banner");
@@ -200,13 +145,15 @@
       iosBanner.classList.add("visible");
     }
     if (qrCard && isAndroid) {
-      // Keep QR helpful on desktop; compact/secondary on Android
       qrCard.setAttribute("data-device", "android");
     }
 
     const qrMount = document.getElementById("qr-mount");
     if (qrMount && window.AbacusQR) {
-      window.AbacusQR.render(qrMount, CFG.siteUrl || "https://abacus-mind.vercel.app");
+      window.AbacusQR.render(
+        qrMount,
+        CFG.siteUrl || "https://abacus-mind.vercel.app"
+      );
     }
   }
 
@@ -238,16 +185,10 @@
       });
     }
 
-    const copyShaBtn = document.getElementById("copy-sha-btn");
-    if (copyShaBtn) {
-      copyShaBtn.addEventListener("click", () => {
-        const val = document.getElementById("sha256-value")?.textContent || CFG.fallbackSha256 || "";
-        if (val) copyText(val);
-      });
-    }
-
     document.querySelectorAll("[data-copy-site]").forEach((btn) => {
-      btn.addEventListener("click", () => copyText(CFG.siteUrl || "https://abacus-mind.vercel.app"));
+      btn.addEventListener("click", () =>
+        copyText(CFG.siteUrl || "https://abacus-mind.vercel.app")
+      );
     });
 
     document.querySelectorAll("[data-share-site]").forEach((btn) => {
@@ -265,7 +206,7 @@
 
     setupDeviceDetection();
     setupStickyMobileBar();
-    loadLatestRelease();
+    wireDownloadMetadata();
   }
 
   if (document.readyState === "loading") {

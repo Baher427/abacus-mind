@@ -104,7 +104,7 @@ void main() {
           .widget<SorobanWidget>(find.byKey(const Key('animated_hero_soroban')))
           .board
           .value;
-      expect(before, BigInt.from(2026));
+      expect(before, BigInt.from(2027));
 
       await tester.pump(const Duration(milliseconds: 2800));
       final after = tester
@@ -112,6 +112,7 @@ void main() {
           .board
           .value;
       expect(after, isNot(equals(before)));
+      expect(after >= BigInt.from(2027) && after <= BigInt.from(3030), isTrue);
 
       // Pause via isActive = false
       await tester.pumpWidget(
@@ -251,7 +252,9 @@ void main() {
   });
 
   group('Task 4 — Rewards & Stickers Album Economy & UI', () {
-    test('starter pack, lesson, >=75% challenge/flash, zen every 5, and 3-day streak bonus', () async {
+    test(
+        'starter pack, lesson, variable 15–20 threshold, 50+ Big Reward (2–4), 4-day warning & 7-day reset',
+        () async {
       final controller = await _createController();
       // Starter pack = 10 stickers (1 per category)
       expect(controller.rewards.unlockedCount, 10);
@@ -272,47 +275,64 @@ void main() {
       final rDup = await controller.completeTutorialStep('c1_l1', now: day1);
       expect(rDup, isNull);
 
-      // Challenge < 75% unlocks 0
-      final rFail = await controller.evaluateChallengeRoundReward(
-        correctCount: 2,
-        totalQuestions: 4,
+      // Inject deterministic threshold = 16 to verify variable [15, 20] progress
+      await controller.setRewardsForTesting(
+        controller.rewards.copyWith(correctProgress: 0, nextUnlockThreshold: 16),
+      );
+
+      // 10 correct adds progress only (10/16) -> no sticker yet
+      final rCh10 = await controller.evaluateChallengeRoundReward(
+        correctCount: 10,
+        totalQuestions: 10,
         now: day1,
       );
-      expect(rFail, isNull);
+      expect(rCh10, isNull);
+      expect(controller.rewards.correctProgress, 10);
 
-      // Challenge >= 75% unlocks +1
-      final rCh = await controller.evaluateChallengeRoundReward(
-        correctCount: 3,
-        totalQuestions: 4,
-        now: day1,
-      );
-      expect(rCh?.newlyUnlocked.length, 1);
-      expect(controller.rewards.unlockedCount, 12);
-
-      // Flash >= 75% unlocks +1 on day 2
-      final rFl = await controller.evaluateFlashRoundReward(
-        correctCount: 4,
-        totalQuestions: 5,
+      // +6 more correct crosses threshold 16 -> unlocks +1 and rolls new threshold in [15, 20]
+      final rFl6 = await controller.evaluateFlashRoundReward(
+        correctCount: 6,
+        totalQuestions: 6,
         now: day2,
       );
-      expect(rFl?.newlyUnlocked.length, 1);
-      expect(controller.rewards.unlockedCount, 13);
+      expect(rFl6?.newlyUnlocked.length, 1);
+      expect(controller.rewards.correctProgress, 0);
+      expect(
+        controller.rewards.nextUnlockThreshold,
+        inInclusiveRange(15, 20),
+      );
+      expect(controller.rewards.unlockedCount, 12);
 
-      // Zen solves 1..4 on day 3: solve 1 triggers 3-day streak bonus (+2!)
+      // 50+ question Big Reward (>=75% accuracy) grants 2–4 bonus stickers + progress unlocks!
+      final beforeBig = controller.rewards.unlockedCount;
+      final rBig = await controller.evaluateChallengeRoundReward(
+        correctCount: 40,
+        totalQuestions: 50,
+        now: day2,
+      );
+      expect(rBig?.isBigReward, isTrue);
+      expect(rBig!.newlyUnlocked.length, greaterThanOrEqualTo(4));
+      expect(controller.rewards.unlockedCount, greaterThan(beforeBig + 2));
+
+      // Day 3 Zen triggers 3-day streak bonus (+2)
       final rZ1 = await controller.recordZenProblemReward(now: day3);
       expect(rZ1?.includedStreakBonus, isTrue);
       expect(rZ1?.newlyUnlocked.length, 2);
-      expect(controller.rewards.unlockedCount, 15);
-      expect(controller.rewards.zenCorrectProgress, 1);
 
-      await controller.recordZenProblemReward(now: day3);
-      await controller.recordZenProblemReward(now: day3);
-      await controller.recordZenProblemReward(now: day3);
-      // 5th Zen correct unlocks +1 gift!
-      final rZ5 = await controller.recordZenProblemReward(now: day3);
-      expect(rZ5?.newlyUnlocked.length, 1);
-      expect(controller.rewards.zenCorrectProgress, 0);
-      expect(controller.rewards.unlockedCount, 16);
+      // 4 days inactive -> warningAfter4Days (once per day)
+      final day7 = DateTime(2027, 1, 7, 10, 0);
+      final warn = await controller.evaluateInactivityStatus(now: day7);
+      expect(warn, InactivityCheckStatus.warningAfter4Days);
+      final warnRepeat = await controller.evaluateInactivityStatus(now: day7);
+      expect(warnRepeat, InactivityCheckStatus.active);
+
+      // 7+ days inactive -> resetAfter7Days preserving 10 starter stickers!
+      final day11 = DateTime(2027, 1, 11, 10, 0);
+      final reset = await controller.evaluateInactivityStatus(now: day11);
+      expect(reset, InactivityCheckStatus.resetAfter7Days);
+      expect(controller.rewards.unlockedCount, 10);
+      expect(controller.rewards.consecutiveDaysStreak, 0);
+      expect(controller.rewards.correctProgress, 0);
     });
 
     testWidgets('Home Screen keeps 4 bottom nav items and opens Rewards Album + unlocked preview', (tester) async {

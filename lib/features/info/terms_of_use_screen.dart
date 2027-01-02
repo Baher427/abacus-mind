@@ -16,7 +16,7 @@ class TermsOfUseScreen extends StatelessWidget {
         ? const [
             (
               'المادة 1: التعريف بالخدمة وقبول الشروط',
-              'يُعد تطبيق Abacus Mind مشروعاً تعليمياً مستقلاً ومجانياً تماماً لتعليم الحساب الذهني والسوروبان الياباني، طوره المطور باهر بطرس — جمهورية مصر العربية. باستخدامك للتطبيق أو تنزيله فإنك تقر بموافقتك الكاملة على هذه الشروط.',
+              'يُعد تطبيق Abacus Mind مشروعاً تعليمياً مستقلاً ومجانياً تماماً لتعليم الحساب الذهني والسوروبان الياباني.\nالمطور: باهر بطرس | الدولة: مصر.\nباستخدامك للتطبيق أو تنزيله فإنك تقر بموافقتك الكاملة على هذه الشروط.',
             ),
             (
               'المادة 2: الترخيص الشخصي المجاني',
@@ -24,7 +24,7 @@ class TermsOfUseScreen extends StatelessWidget {
             ),
             (
               'المادة 3: حقوق الملكية الفكرية',
-              'جميع حقوق الملكية الفكرية — بما تشمله من الشيفرة البرمجية، ومحرك الحساب والقسمة التعليمية، ومنهج الـ 110 درساً، وتصميمات الواجهة، والـ 200 ملصق أصلي داخل ألبوم الجوائز — مملوكة حصرياً للمطور باهر بطرس (مصر).',
+              'جميع حقوق الملكية الفكرية — بما تشمله من الشيفرة البرمجية، ومحرك الحساب والقسمة التعليمية، ومنهج الـ 110 درساً، وتصميمات الواجهة، والـ 200 ملصق أصلي داخل ألبوم الجوائز — مملوكة حصرياً.\nالمطور: باهر بطرس | الدولة: مصر.',
             ),
             (
               'المادة 4: الاستخدامات المحظورة',
@@ -46,7 +46,7 @@ class TermsOfUseScreen extends StatelessWidget {
         : const [
             (
               'Article 1: Acceptance of Terms',
-              'Abacus Mind is an independent, 100% free educational app for Japanese Soroban and mental arithmetic, created by Developer Baher Botros — Egypt. By downloading or using the app, you agree to these terms.',
+              'Abacus Mind is an independent, 100% free educational app for Japanese Soroban and mental arithmetic.\nDeveloper: Baher Boutros | Country: Egypt.\nBy downloading or using the app, you agree to these terms.',
             ),
             (
               'Article 2: Free Personal Educational License',
@@ -54,7 +54,7 @@ class TermsOfUseScreen extends StatelessWidget {
             ),
             (
               'Article 3: Intellectual Property',
-              'All intellectual property — including source code, math & non-rounding division engines, 110 interactive lessons, UI designs, and all 200 original reward stickers — is exclusively owned by Developer Baher Botros — Egypt.',
+              'All intellectual property — including source code, math & non-rounding division engines, 110 interactive lessons, UI designs, and all 200 original reward stickers — is exclusively owned by:\nDeveloper: Baher Boutros | Country: Egypt.',
             ),
             (
               'Article 4: Prohibited Conduct',
@@ -119,8 +119,8 @@ class TermsOfUseScreen extends StatelessWidget {
                     Expanded(
                       child: Text(
                         isAr
-                            ? 'النص العربي هو النسخة القانونية المعتمدة والمُلزمة. جميع الحقوق محفوظة للمطور باهر بطرس — جمهورية مصر العربية.'
-                            : 'The Arabic text is the legally binding version. All rights reserved to Developer Baher Botros — Egypt.',
+                            ? 'النص العربي هو النسخة القانونية المعتمدة والمُلزمة. جميع الحقوق محفوظة — المطور: باهر بطرس | الدولة: مصر.'
+                            : 'The Arabic text is the legally binding version. All rights reserved — Developer: Baher Boutros | Country: Egypt.',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 12.8,

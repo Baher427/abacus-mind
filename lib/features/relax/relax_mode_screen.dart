@@ -14,7 +14,6 @@ import '../../shared/widgets/orientation_guard.dart';
 import '../../shared/widgets/quick_clear_button.dart';
 import '../../shared/widgets/rule_config_section.dart';
 import '../../shared/widgets/soroban_walkthrough_view.dart';
-import '../../core/rewards/sticker_rewards_state.dart';
 import '../../shared/widgets/unified_controls.dart';
 import '../board/soroban_widget.dart';
 import '../challenge/vertical_question_rail.dart';
@@ -37,7 +36,6 @@ class RelaxModeScreen extends StatefulWidget {
 
 class _RelaxModeScreenState extends State<RelaxModeScreen> {
   static const int _maxHistory = 40;
-  static const _rowOptions = [2, 3, 5, 7, 10, 12, 15];
 
   final _generator = SorobanProblemGenerator();
   final _ruleEngine = SorobanRuleEngine();
@@ -321,26 +319,19 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
                       onChanged: (next) => setSheetState(() => draft = next),
                     ),
                     const SizedBox(height: 14),
-                    Text(
-                      l10n.verticalRows,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
+                    UnifiedStepperSlider(
+                      minusKey: const Key('relax_sheet_rows_minus'),
+                      plusKey: const Key('relax_sheet_rows_plus'),
+                      sliderKey: const Key('relax_sheet_rows_slider'),
+                      icon: LucideIcons.listOrdered,
+                      label: l10n.verticalRows,
+                      valueLabel: '${draft.rowCount.clamp(2, 15)}',
+                      value: draft.rowCount.clamp(2, 15),
+                      min: 2,
+                      max: 15,
+                      onChanged: (r) => setSheetState(
+                        () => draft = draft.copyWith(rowCount: r),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: _rowOptions.map((r) {
-                        return ChoiceChip(
-                          label: Text('$r'),
-                          selected: draft.rowCount == r,
-                          onSelected: (_) => setSheetState(
-                            () => draft = draft.copyWith(rowCount: r),
-                          ),
-                        );
-                      }).toList(),
                     ),
                   ] else if (isMult || isDiv) ...[
                     const SizedBox(height: 14),
@@ -528,7 +519,7 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
                               Directionality(
                                 textDirection: TextDirection.ltr,
                                 child: Text(
-                                  '${controller.rewards.zenCorrectProgress}/${StickerRewardsState.zenGiftInterval}',
+                                  '${controller.rewards.correctProgress}/${controller.rewards.nextUnlockThreshold}',
                                   style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 10.5,

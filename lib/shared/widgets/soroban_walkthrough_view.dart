@@ -1014,6 +1014,7 @@ class SorobanWalkthroughScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return LandscapeGuard(
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),

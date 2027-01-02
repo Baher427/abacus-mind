@@ -27,8 +27,6 @@ class FlashSetupScreen extends StatefulWidget {
 
 class _FlashSetupScreenState extends State<FlashSetupScreen>
     with SingleTickerProviderStateMixin {
-  static const _sessionSizeOptions = [5, 10, 15, 20, 30, 50];
-
   late TabController _tabController;
   bool _syncedInitialTab = false;
 
@@ -183,12 +181,7 @@ class _FlashSetupScreenState extends State<FlashSetupScreen>
 
     void update(FlashSessionConfig next) => controller.updateFlashConfig(next);
 
-    final sessionDropdownValue = cfg.endlessSession ? 0 : rule.questionCount;
-    final safeSessionValue =
-        (sessionDropdownValue == 0 ||
-                _sessionSizeOptions.contains(sessionDropdownValue))
-            ? sessionDropdownValue
-            : 10;
+    final safeQuestionCount = rule.questionCount.clamp(10, 100);
 
     return AdaptivePageContainer(
       child: ListView(
@@ -327,33 +320,83 @@ class _FlashSetupScreenState extends State<FlashSetupScreen>
                   ),
                 ),
                 const SizedBox(height: 8),
-                UnifiedDropdownField<int>(
-                  fieldKey: ValueKey('flash_session_dropdown_${mode.name}'),
-                  value: safeSessionValue,
-                  label: l10n.sessionTypeLabel,
-                  prefixIcon: LucideIcons.repeat,
-                  items: [
-                    UnifiedDropdownField.textItem(0, l10n.sessionEndless),
-                    for (final c in _sessionSizeOptions)
-                      UnifiedDropdownField.textItem(
-                        c,
-                        '${l10n.sessionFixed}: $c',
-                      ),
+                UnifiedSegmentedControl<bool>(
+                  controlKey: ValueKey('flash_session_mode_${mode.name}'),
+                  segments: [
+                    ButtonSegment(
+                      value: true,
+                      label: Text(l10n.sessionEndless),
+                    ),
+                    ButtonSegment(
+                      value: false,
+                      label: Text(l10n.sessionFixed),
+                    ),
                   ],
-                  onChanged: (v) {
-                    if (v == null) return;
-                    if (v == 0) {
-                      update(cfg.copyWith(endlessSession: true));
-                    } else {
-                      update(
-                        cfg.copyWith(
-                          endlessSession: false,
-                          ruleConfig: rule.copyWith(questionCount: v),
-                        ),
-                      );
-                    }
-                  },
+                  selected: {cfg.endlessSession},
+                  onSelectionChanged: (sel) => update(
+                    cfg.copyWith(endlessSession: sel.first),
+                  ),
                 ),
+                if (!cfg.endlessSession) ...[
+                  const SizedBox(height: 12),
+                  UnifiedStepperSlider(
+                    minusKey: ValueKey('flash_questions_minus_${mode.name}'),
+                    plusKey: ValueKey('flash_questions_plus_${mode.name}'),
+                    sliderKey: ValueKey('flash_questions_slider_${mode.name}'),
+                    icon: LucideIcons.hash,
+                    label: l10n.numQuestions,
+                    valueLabel: '$safeQuestionCount',
+                    value: safeQuestionCount,
+                    min: 10,
+                    max: 100,
+                    onChanged: (v) => update(
+                      cfg.copyWith(
+                        endlessSession: false,
+                        ruleConfig: rule.copyWith(questionCount: v),
+                      ),
+                    ),
+                  ),
+                  if (safeQuestionCount >= 50) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      key: ValueKey('flash_big_reward_badge_${mode.name}'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD9A942).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFFD9A942).withValues(alpha: 0.65),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            LucideIcons.sparkles,
+                            size: 16,
+                            color: Color(0xFFD9A942),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              Localizations.localeOf(context).languageCode ==
+                                      'ar'
+                                  ? 'مكافأة كبرى! إكمال 50+ مسألة يمنحك 2 إلى 4 ملصقات عشوائية!'
+                                  : 'Big Reward! Finish 50+ questions for 2–4 random stickers!',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFFD9A942),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
               ],
             ),
           ),

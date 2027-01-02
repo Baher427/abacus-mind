@@ -36,7 +36,7 @@ class PrivacySafetyScreen extends StatelessWidget {
               LucideIcons.fingerprint,
               Color(0xFF60A5FA),
               'أمان الملفات والتحقق الرقمي (SHA-256)',
-              'كل تحديث يُنزّل من القناة الرسمية يُفحص تلقائياً عبر بصمة SHA-256 وتوقيع المطور الرسمي (Developer Baher Botros — Egypt) قبل السماح بالتثبيت، ويُحذف فوراً إذا لم يطابق البصمة الأمنية.',
+              'كل تحديث يُنزّل من القناة الرسمية يُفحص تلقائياً عبر بصمة SHA-256 وتوقيع المطور الرسمي (المطور: باهر بطرس | الدولة: مصر) قبل السماح بالتثبيت، ويُحذف فوراً إذا لم يطابق البصمة الأمنية.',
             ),
           ]
         : const [
@@ -62,7 +62,7 @@ class PrivacySafetyScreen extends StatelessWidget {
               LucideIcons.fingerprint,
               Color(0xFF60A5FA),
               'Binary Integrity (SHA-256 Verification)',
-              'Every official update is checked against its exact SHA-256 checksum and signing certificate (Developer Baher Botros — Egypt) prior to installation and deleted immediately if verification fails.',
+              'Every official update is checked against its exact SHA-256 checksum and signing certificate (Developer: Baher Boutros | Country: Egypt) prior to installation and deleted immediately if verification fails.',
             ),
           ];
 

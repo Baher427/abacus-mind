@@ -320,7 +320,7 @@ class SorobanRuleConfig {
         requiredComboAdd: requiredComboAdd ?? this.requiredComboAdd,
         requiredComboSub: requiredComboSub ?? this.requiredComboSub,
         rowCount: (rowCount ?? this.rowCount).clamp(2, 30),
-        questionCount: (questionCount ?? this.questionCount).clamp(1, 50),
+        questionCount: (questionCount ?? this.questionCount).clamp(1, 100),
       );
 
   Map<String, dynamic> toJson() => {
@@ -404,7 +404,7 @@ class SorobanRuleConfig {
       requiredComboAdd: _parseIntSet(json['requiredComboAdd'], 9, const {}),
       requiredComboSub: _parseIntSet(json['requiredComboSub'], 9, const {}),
       rowCount: ((json['rowCount'] as num?)?.toInt() ?? 5).clamp(2, 30),
-      questionCount: ((json['questionCount'] as num?)?.toInt() ?? 10).clamp(1, 50),
+      questionCount: ((json['questionCount'] as num?)?.toInt() ?? 10).clamp(1, 100),
     );
   }
 }
@@ -1082,7 +1082,7 @@ class SorobanRuleEngine {
     int maxRods = kMaxSorobanRods,
     bool requireTargetRuleHit = false,
   }) {
-    final total = (count ?? config.questionCount).clamp(1, 50);
+    final total = (count ?? config.questionCount).clamp(1, 100);
     return List<SorobanProblem>.generate(
       total,
       (_) => generateRuleProblem(

@@ -7,6 +7,7 @@ import '../../core/theme/stickers_catalog.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/app_scope.dart';
 import '../../shared/widgets/l10n_helpers.dart';
+import '../../shared/widgets/sticker_category_bar.dart';
 import '../../shared/widgets/sticker_picture.dart';
 import '../rewards/rewards_album_screen.dart';
 import 'abacus_studio_screen.dart';
@@ -640,9 +641,6 @@ class _StickersGalleryViewState extends State<StickersGalleryView> {
   /// `null` = All / Mixed interleaved across all 10 categories.
   StickerCategory? _category;
 
-  IconData _categoryIcon(StickerCategory cat) =>
-      StickerCatalog.metaFor(cat).icon;
-
   @override
   Widget build(BuildContext context) {
     final controller = AppScope.of(context);
@@ -786,70 +784,15 @@ class _StickersGalleryViewState extends State<StickersGalleryView> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                // All / Mixed + 9 Category Filter Chips with icons
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 6),
-                        child: ChoiceChip(
-                          key: const Key('gallery_cat_all'),
-                          visualDensity: VisualDensity.compact,
-                          showCheckmark: false,
-                          avatar: Icon(
-                            LucideIcons.sparkles,
-                            size: 13.5,
-                            color: _category == null
-                                ? cs.primary
-                                : cs.onSurfaceVariant,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          label: Text(
-                            l10n.stickerCatAll,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: _category == null ? cs.primary : null,
-                            ),
-                          ),
-                          selected: _category == null,
-                          onSelected: (_) => setState(() => _category = null),
-                        ),
-                      ),
-                      ...StickerCategory.values.map((cat) {
-                        final isSel = _category == cat;
-                        return Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 6),
-                          child: ChoiceChip(
-                            key: Key('gallery_cat_${cat.name}'),
-                            visualDensity: VisualDensity.compact,
-                            showCheckmark: false,
-                            avatar: Icon(
-                              _categoryIcon(cat),
-                              size: 13.5,
-                              color: isSel ? cs.primary : cs.onSurfaceVariant,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            label: Text(
-                              localizedStickerCategoryName(l10n, cat),
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: isSel ? cs.primary : null,
-                              ),
-                            ),
-                            selected: isSel,
-                            onSelected: (_) => setState(() => _category = cat),
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
+                // Shared sleek horizontal category bar matching Rewards Album
+                StickerCategoryBar(
+                  selectedCategory: _category,
+                  onSelected: (cat) => setState(() => _category = cat),
+                  includeAll: true,
+                  allLabel: l10n.stickerCatAll,
+                  rewards: controller.rewards,
+                  keyPrefix: 'gallery_cat',
+                  margin: EdgeInsets.zero,
                 ),
               ],
             ),

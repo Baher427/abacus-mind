@@ -6,6 +6,7 @@ import '../../core/theme/brand_palette.dart';
 import '../../core/theme/stickers_catalog.dart';
 import '../../shared/widgets/app_scope.dart';
 import '../../shared/widgets/responsive.dart';
+import '../../shared/widgets/sticker_category_bar.dart';
 import '../../shared/widgets/sticker_picture.dart';
 import '../themes/abacus_studio_screen.dart';
 
@@ -24,20 +25,29 @@ class RewardsAlbumScreen extends StatefulWidget {
 class _RewardsAlbumScreenState extends State<RewardsAlbumScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  int _activeCatIndex = 0;
 
   @override
   void initState() {
     super.initState();
+    _activeCatIndex = widget.initialCategoryIndex
+        .clamp(0, StickerCatalog.categories.length - 1);
     _tabController = TabController(
       length: StickerCatalog.categories.length,
       vsync: this,
-      initialIndex: widget.initialCategoryIndex
-          .clamp(0, StickerCatalog.categories.length - 1),
+      initialIndex: _activeCatIndex,
     );
+    _tabController.addListener(_onTabChanged);
+  }
+
+  void _onTabChanged() {
+    if (!mounted || _activeCatIndex == _tabController.index) return;
+    setState(() => _activeCatIndex = _tabController.index);
   }
 
   @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     super.dispose();
   }
@@ -233,7 +243,6 @@ class _RewardsAlbumScreenState extends State<RewardsAlbumScreen>
     final total = StickerCatalog.totalCount;
     final pct = (unlockedTotal / total).clamp(0.0, 1.0);
     final streak = rewards.consecutiveDaysStreak;
-    final zenProg = rewards.zenCorrectProgress;
 
     return Theme(
       data: ThemeData.dark(useMaterial3: true).copyWith(
@@ -341,11 +350,12 @@ class _RewardsAlbumScreenState extends State<RewardsAlbumScreen>
                                 ),
                                 Text(
                                   isAr
-                                      ? 'أكمل كل قسم لفتح كأس التميّز الخاص به!'
-                                      : 'Complete every category to earn its Trophy!',
+                                      ? 'كلما حللت أكثر، كسبت ملصقات أكثر!'
+                                      : 'The more you solve, the more stickers you earn!',
                                   style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.72),
+                                    color: Colors.white.withValues(alpha: 0.78),
                                     fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -400,8 +410,15 @@ class _RewardsAlbumScreenState extends State<RewardsAlbumScreen>
                             icon: LucideIcons.gift,
                             color: kBrandTeal,
                             label: isAr
-                                ? 'هدية الهادئ: $zenProg/${StickerRewardsState.zenGiftInterval}'
-                                : 'Zen Gift: $zenProg/${StickerRewardsState.zenGiftInterval}',
+                                ? 'الهدية القادمة: ${rewards.correctProgress}/${rewards.nextUnlockThreshold}'
+                                : 'Next Gift: ${rewards.correctProgress}/${rewards.nextUnlockThreshold}',
+                          ),
+                          _MiniRewardPill(
+                            icon: LucideIcons.sparkles,
+                            color: kBrandGold,
+                            label: isAr
+                                ? '50+ مسألة = 2–4 ملصقات'
+                                : '50+ Qs = 2–4 Stickers',
                           ),
                         ],
                       ),
@@ -409,67 +426,17 @@ class _RewardsAlbumScreenState extends State<RewardsAlbumScreen>
                   ),
                 ),
               ),
-              // Scrollable 10-category tabs
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 12),
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: kBrandNavySurface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: kBrandNavyOutline.withValues(alpha: 0.65),
-                  ),
-                ),
-                child: TabBar(
-                  controller: _tabController,
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  dividerColor: Colors.transparent,
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  indicator: BoxDecoration(
-                    color: kBrandGold.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: kBrandGold.withValues(alpha: 0.65),
-                    ),
-                  ),
-                  labelColor: kBrandGold,
-                  unselectedLabelColor: Colors.white70,
-                  labelStyle: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                  unselectedLabelStyle: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 12),
-                  tabs: [
-                    for (final meta in StickerCatalog.categoryMetas)
-                      Tab(
-                        key: Key('album_tab_${meta.category.name}'),
-                        height: 36,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(meta.icon, size: 14),
-                            const SizedBox(width: 5),
-                            Text(isAr ? meta.nameAr : meta.nameEn),
-                            const SizedBox(width: 5),
-                            Text(
-                              '${rewards.unlockedCountForCategory(meta.category)}/20',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                color: rewards.isCategoryComplete(meta.category)
-                                    ? const Color(0xFF4ADE80)
-                                    : null,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
+              // Shared sleek 10-category bar matching Studio & Sticker Picker
+              StickerCategoryBar(
+                selectedCategory: StickerCatalog.categories[_activeCatIndex],
+                includeAll: false,
+                rewards: rewards,
+                keyPrefix: 'album_tab',
+                onSelected: (cat) {
+                  if (cat == null) return;
+                  final idx = StickerCatalog.categories.indexOf(cat);
+                  if (idx >= 0) _tabController.animateTo(idx);
+                },
               ),
               const SizedBox(height: 8),
               // Tab shelves

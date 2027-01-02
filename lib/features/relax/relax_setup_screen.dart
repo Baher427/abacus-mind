@@ -20,8 +20,6 @@ class RelaxSetupScreen extends StatefulWidget {
 }
 
 class _RelaxSetupScreenState extends State<RelaxSetupScreen> {
-  static const _rowOptions = [2, 3, 5, 7, 10, 12, 15];
-
   SorobanOperation _mode = SorobanOperation.verticalChain;
 
   void _start() {
@@ -73,31 +71,19 @@ class _RelaxSetupScreenState extends State<RelaxSetupScreen> {
               ),
               UnifiedSettingsCard(
                 margin: EdgeInsets.only(bottom: rm.sectionGap + 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.verticalRows,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: _rowOptions.map((r) {
-                        return ChoiceChip(
-                          label: Text('$r'),
-                          selected: relaxCfg.rowCount == r,
-                          onSelected: (_) => controller.updateRelaxConfig(
-                            relaxCfg.copyWith(rowCount: r),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ],
+                child: UnifiedStepperSlider(
+                  minusKey: const Key('relax_setup_rows_minus'),
+                  plusKey: const Key('relax_setup_rows_plus'),
+                  sliderKey: const Key('relax_setup_rows_slider'),
+                  icon: LucideIcons.listOrdered,
+                  label: l10n.verticalRows,
+                  valueLabel: '${relaxCfg.rowCount.clamp(2, 15)}',
+                  value: relaxCfg.rowCount.clamp(2, 15),
+                  min: 2,
+                  max: 15,
+                  onChanged: (r) => controller.updateRelaxConfig(
+                    relaxCfg.copyWith(rowCount: r),
+                  ),
                 ),
               ),
             ] else
