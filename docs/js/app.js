@@ -86,11 +86,10 @@
   }
 
   function resolveDownloadUrl() {
-    const r2 = (CFG.r2DownloadUrl || "").trim();
-    if (r2.startsWith("https://") && !r2.includes("REPLACE-WITH-YOUR-R2-DOMAIN")) {
-      return r2;
-    }
-    return CFG.downloadEndpoint || "/api/download";
+    return (
+      (CFG.downloadUrl || "").trim() ||
+      "https://abacus-mind-download.abacus-mind-dl.workers.dev"
+    );
   }
 
   function wireDownloadMetadata() {
@@ -106,29 +105,7 @@
 
     document.querySelectorAll("[data-download-link]").forEach((a) => {
       a.setAttribute("href", dlUrl);
-      if (dlUrl.startsWith("https://")) {
-        a.setAttribute("download", CFG.apkFileName || `Abacus-Mind-v${version}-arm.apk`);
-      }
-      a.addEventListener("click", (e) => {
-        if (dlUrl === "/api/download") {
-          e.preventDefault();
-          fetch("/api/download", { method: "HEAD" })
-            .then((res) => {
-              if (res.status === 503) {
-                const dict = I18N[currentLang()] || I18N.ar || {};
-                showToast(
-                  dict.downloadPreparingToast ||
-                    "Direct download link is being prepared."
-                );
-              } else {
-                window.location.href = dlUrl;
-              }
-            })
-            .catch(() => {
-              window.location.href = dlUrl;
-            });
-        }
-      });
+      a.setAttribute("download", CFG.apkFileName || "Abacus-Mind.apk");
     });
   }
 
