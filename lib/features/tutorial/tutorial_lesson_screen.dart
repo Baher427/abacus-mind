@@ -17,6 +17,7 @@ import '../../shared/widgets/quick_clear_button.dart';
 import '../../shared/widgets/soroban_walkthrough_view.dart';
 import '../board/soroban_widget.dart';
 import '../challenge/vertical_question_rail.dart';
+import '../rewards/gift_box_dialog.dart';
 
 /// **2-Stage Interactive Animated Lesson** (Landscape):
 /// - **Stage 1 (`Watch & Learn`)**: Auto-playing step-by-step bead animation
@@ -368,8 +369,12 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
         if (!mounted) return;
         if (nextIdx >= _drill.length) {
           await controller.saveLessonMidProgress(_lesson.id, 0);
-          await controller.completeTutorialStep(_lesson.id);
+          final reward = await controller.completeTutorialStep(_lesson.id);
           if (!mounted) return;
+          if (reward != null && reward.hasRewards) {
+            await showStickerGiftDialog(context, reward);
+            if (!mounted) return;
+          }
           _showCompleteDialog();
         } else {
           await controller.saveLessonMidProgress(_lesson.id, nextIdx);
@@ -404,7 +409,7 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
     final confirmBtn = controller.settings.confirmAnswerWithButton;
     final totals = _problem.runningTotals;
 
-    if (highlightOn && totals.isNotEmpty && _activeRowIndex < totals.length) {
+    if (totals.isNotEmpty && _activeRowIndex < totals.length) {
       if (next.value == totals[_activeRowIndex]) {
         if (_activeRowIndex < totals.length - 1) {
           setState(() {
@@ -415,15 +420,19 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
           return;
         }
         setState(() => _board = next);
-        _autoCheckTimer = Timer(const Duration(milliseconds: 420), () {
-          if (mounted && !_solvedFlash && _board.value == _problem.answer) {
-            _submitPracticeAnswer();
-          }
-        });
+        if (!confirmBtn) {
+          _autoCheckTimer = Timer(const Duration(milliseconds: 420), () {
+            if (mounted && !_solvedFlash && _board.value == _problem.answer) {
+              _submitPracticeAnswer();
+            }
+          });
+        }
         return;
       }
-      setState(() => _board = next);
-      return;
+      if (highlightOn) {
+        setState(() => _board = next);
+        return;
+      }
     }
 
     setState(() => _board = next);
@@ -458,8 +467,12 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
     final nextIdx = _qIndex + 1;
     if (nextIdx >= _drill.length) {
       await controller.saveLessonMidProgress(_lesson.id, 0);
-      await controller.completeTutorialStep(_lesson.id);
+      final reward = await controller.completeTutorialStep(_lesson.id);
       if (!mounted) return;
+      if (reward != null && reward.hasRewards) {
+        await showStickerGiftDialog(context, reward);
+        if (!mounted) return;
+      }
       _showCompleteDialog();
     } else {
       await controller.saveLessonMidProgress(_lesson.id, nextIdx);
@@ -769,6 +782,7 @@ class _TutorialLessonScreenState extends State<TutorialLessonScreen> {
     final railW = VerticalQuestionRail.idealRailWidth(
       _problem.verticalTerms,
       rowHighlightEnabled: controller.settings.rowHighlightEnabled,
+      availableHeight: MediaQuery.sizeOf(context).height - 80,
       hintText: showFormulaHint ? '${l10n.lessonFormulaLabel}: ${_lesson.formula}' : null,
     );
 

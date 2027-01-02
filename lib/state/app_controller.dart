@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 import '../core/engine/player_stats.dart';
@@ -5,6 +7,7 @@ import '../core/engine/soroban_board.dart';
 import '../core/engine/soroban_problem_generator.dart';
 import '../core/engine/soroban_rule_engine.dart';
 import '../core/persistence/app_storage.dart';
+import '../core/rewards/sticker_rewards_state.dart';
 import '../core/services/feedback_service.dart';
 import '../core/theme/soroban_theme.dart';
 import '../core/theme/stickers_catalog.dart';
@@ -23,6 +26,11 @@ class AppController extends ChangeNotifier {
     _challengeMultDivConfig = _storage.loadChallengeMultDivConfig();
     _customThemes = _storage.loadCustomThemes();
     _lessonMidProgress = _storage.loadLessonMidProgress();
+    _rewards = _storage.loadStickerRewards();
+    if (!_rewards.starterGranted || _rewards.unlockedStickers.isEmpty) {
+      _rewards = StickerRewardsState.withStarterPack();
+      _storage.saveStickerRewards(_rewards);
+    }
     _stats = _storage.loadStats().copyWith(
           completedTutorialSteps: _completedTutorialSteps.length,
         );
@@ -37,6 +45,7 @@ class AppController extends ChangeNotifier {
   }
 
   final AppStorage _storage;
+  final math.Random _rewardRng = math.Random();
   late final FeedbackService feedback;
 
   late AppSettings _settings;
@@ -49,9 +58,17 @@ class AppController extends ChangeNotifier {
   late MultDivConfig _challengeMultDivConfig;
   late List<SorobanThemeData> _customThemes;
   late Map<String, int> _lessonMidProgress;
+  late StickerRewardsState _rewards;
   late PlayerStats _stats;
 
   AppSettings get settings => _settings;
+  StickerRewardsState get rewards => _rewards;
+
+  bool isStickerUnlocked(String stickerId) {
+    final resolved = StickerCatalog.findById(stickerId);
+    if (resolved == null) return false;
+    return _rewards.isUnlocked(resolved.id);
+  }
   List<SorobanThemeData> get customThemes => List.unmodifiable(_customThemes);
   SorobanThemeData get activeTheme =>
       findSorobanTheme(_settings.themeId, customThemes: _customThemes);
@@ -319,15 +336,153 @@ class AppController extends ChangeNotifier {
   Future<void> setWalkthroughSpeed(double speed) =>
       updateSettings(_settings.copyWith(walkthroughSpeed: speed));
 
-  Future<void> completeTutorialStep(String stepId) async {
+  /// Records a completed tutorial lesson and returns a [RewardUnlockResult]
+  /// when this is a newly completed lesson unlocking a sticker (plus any 3-day streak bonus).
+  Future<RewardUnlockResult?> completeTutorialStep(
+    String stepId, {
+    DateTime? now,
+  }) async {
     final added = _completedTutorialSteps.add(stepId);
-    if (!added) return;
+    if (!added) return null;
     _stats = _stats.copyWith(
       completedTutorialSteps: _completedTutorialSteps.length,
     );
     await _storage.saveCompletedTutorialSteps(_completedTutorialSteps);
     await _storage.saveStats(_stats);
+    final reward = await _grantStickers(
+      source: RewardTriggerSource.lesson,
+      baseCount: 1,
+      now: now,
+    );
     notifyListeners();
+    return reward;
+  }
+
+  /// Evaluates a finished Challenge round: `>= 75%` accuracy unlocks 1 random
+  /// locked sticker (plus 2 bonus stickers if a 3-day consecutive streak milestone hits).
+  Future<RewardUnlockResult?> evaluateChallengeRoundReward({
+    required int correctCount,
+    required int totalQuestions,
+    DateTime? now,
+  }) async {
+    final qualifies =
+        totalQuestions > 0 && (correctCount / totalQuestions) >= 0.75;
+    if (!qualifies && correctCount <= 0) return null;
+    final reward = await _grantStickers(
+      source: RewardTriggerSource.challenge,
+      baseCount: qualifies ? 1 : 0,
+      now: now,
+    );
+    notifyListeners();
+    return reward;
+  }
+
+  /// Evaluates a finished Flash Challenge session: `>= 75%` accuracy unlocks
+  /// 1 random locked sticker (plus 2 bonus stickers on a 3-day streak milestone).
+  Future<RewardUnlockResult?> evaluateFlashRoundReward({
+    required int correctCount,
+    required int totalQuestions,
+    DateTime? now,
+  }) async {
+    final qualifies =
+        totalQuestions > 0 && (correctCount / totalQuestions) >= 0.75;
+    if (!qualifies && correctCount <= 0) return null;
+    final reward = await _grantStickers(
+      source: RewardTriggerSource.flash,
+      baseCount: qualifies ? 1 : 0,
+      now: now,
+    );
+    notifyListeners();
+    return reward;
+  }
+
+  /// Records 1 correctly solved problem in Zen Mode. Every 5th correct problem
+  /// unlocks 1 random locked sticker (plus 2 bonus stickers on a 3-day streak milestone).
+  Future<RewardUnlockResult?> recordZenProblemReward({DateTime? now}) async {
+    final nextProgress = _rewards.zenCorrectProgress + 1;
+    final hitGift = nextProgress >= StickerRewardsState.zenGiftInterval;
+    _rewards = _rewards.copyWith(
+      zenCorrectProgress: hitGift ? 0 : nextProgress,
+    );
+    final reward = await _grantStickers(
+      source: RewardTriggerSource.zen,
+      baseCount: hitGift ? 1 : 0,
+      now: now,
+    );
+    await _storage.saveStickerRewards(_rewards);
+    notifyListeners();
+    return reward;
+  }
+
+  /// Debug/test helper to inject custom [StickerRewardsState] cleanly.
+  @visibleForTesting
+  Future<void> setRewardsForTesting(StickerRewardsState next) async {
+    _rewards = next;
+    await _storage.saveStickerRewards(_rewards);
+    notifyListeners();
+  }
+
+  Future<RewardUnlockResult?> _grantStickers({
+    required RewardTriggerSource source,
+    required int baseCount,
+    DateTime? now,
+  }) async {
+    final dt = now ?? DateTime.now();
+    final today = StickerRewardsState.dateKey(dt);
+    final updatedDates = <String>{..._rewards.practiceDates, today}.toList()
+      ..sort();
+    final streak = StickerRewardsState.computeStreak(updatedDates, dt);
+    final streakBonusTriggered = streak >=
+            StickerRewardsState.streakBonusIntervalDays &&
+        streak % StickerRewardsState.streakBonusIntervalDays == 0 &&
+        _rewards.lastStreakBonusDate != today;
+
+    final totalToUnlock = baseCount + (streakBonusTriggered ? 2 : 0);
+    final nextUnlocked = Map<String, String>.from(_rewards.unlockedStickers);
+    final newlyUnlocked = <StickerModel>[];
+    final previouslyComplete = {
+      for (final c in StickerCatalog.categories)
+        if (_rewards.isCategoryComplete(c)) c,
+    };
+
+    if (totalToUnlock > 0) {
+      final pool = StickerCatalog.all
+          .where((s) => !nextUnlocked.containsKey(s.id))
+          .toList();
+      final iso = dt.toIso8601String();
+      for (var i = 0; i < totalToUnlock && pool.isNotEmpty; i++) {
+        final pickIdx = _rewardRng.nextInt(pool.length);
+        final picked = pool.removeAt(pickIdx);
+        nextUnlocked[picked.id] = iso;
+        newlyUnlocked.add(picked);
+      }
+    }
+
+    _rewards = _rewards.copyWith(
+      unlockedStickers: nextUnlocked,
+      practiceDates: updatedDates,
+      consecutiveDaysStreak: streak,
+      lastStreakBonusDate:
+          streakBonusTriggered ? today : _rewards.lastStreakBonusDate,
+    );
+    await _storage.saveStickerRewards(_rewards);
+
+    if (newlyUnlocked.isEmpty) return null;
+
+    final newlyCompletedCats = [
+      for (final c in StickerCatalog.categories)
+        if (!previouslyComplete.contains(c) && _rewards.isCategoryComplete(c)) c,
+    ];
+
+    return RewardUnlockResult(
+      newlyUnlocked: newlyUnlocked,
+      source: (baseCount == 0 && streakBonusTriggered)
+          ? RewardTriggerSource.streakBonus
+          : source,
+      includedStreakBonus: streakBonusTriggered,
+      streakDays: streak,
+      newlyCompletedCategories: newlyCompletedCats,
+    );
   }
 
   Future<void> recordFreeTargetSolved() async {
@@ -424,7 +579,9 @@ class AppController extends ChangeNotifier {
     await _storage.clearProgress();
     _completedTutorialSteps = {};
     _challengeRecords = {};
+    _rewards = StickerRewardsState.withStarterPack();
     _stats = PlayerStats(themesTried: {_settings.themeId});
+    await _storage.saveStickerRewards(_rewards);
     await _storage.saveStats(_stats);
     notifyListeners();
   }

@@ -6,6 +6,7 @@ import '../engine/player_stats.dart';
 import '../engine/soroban_board.dart';
 import '../engine/soroban_problem_generator.dart';
 import '../engine/soroban_rule_engine.dart';
+import '../rewards/sticker_rewards_state.dart';
 import '../theme/soroban_theme.dart';
 import '../theme/stickers_catalog.dart';
 
@@ -323,6 +324,7 @@ class AppStorage {
   static const _kChallengeMultDivKey = 'soroban_challenge_mult_div_v1';
   static const _kCustomThemesKey = 'soroban_custom_themes_v1';
   static const _kLessonMidProgressKey = 'soroban_lesson_mid_v1';
+  static const _kStickerRewardsKey = 'soroban_sticker_rewards_v1';
 
   final SharedPreferences _prefs;
 
@@ -510,11 +512,29 @@ class AppStorage {
   Future<void> saveLessonMidProgress(Map<String, int> progress) =>
       _prefs.setString(_kLessonMidProgressKey, jsonEncode(progress));
 
+  StickerRewardsState loadStickerRewards() {
+    final raw = _prefs.getString(_kStickerRewardsKey);
+    if (raw == null || raw.isEmpty) {
+      return const StickerRewardsState();
+    }
+    try {
+      final map = jsonDecode(raw);
+      if (map is Map<String, dynamic>) {
+        return StickerRewardsState.fromJson(map);
+      }
+    } catch (_) {}
+    return const StickerRewardsState();
+  }
+
+  Future<void> saveStickerRewards(StickerRewardsState state) =>
+      _prefs.setString(_kStickerRewardsKey, jsonEncode(state.toJson()));
+
   Future<void> clearProgress() async {
     await _prefs.remove(_kLessonMidProgressKey);
     await _prefs.remove(_kTutorialKey);
     await _prefs.remove(_kChallengesKey);
     await _prefs.remove(_kAchievementsKey);
     await _prefs.remove(_kStatsKey);
+    await _prefs.remove(_kStickerRewardsKey);
   }
 }

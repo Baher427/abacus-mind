@@ -58,4 +58,5 @@ tools/secrets/
 *firebase-adminsdk*.json
 *-service-account*.json
 preview_screenshots/
+.vercel/
 

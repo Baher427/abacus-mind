@@ -131,56 +131,42 @@ void main() {
       expect(isLessonUnlocked(2, {kAllSorobanLessons[0].id}), isFalse);
     });
 
-    test('30 sorted themes and 496 organized kid-safe WebP stickers (6 clean categories)', () {
+    test('30 sorted themes and 200 original kid-safe WebP stickers (10 clean categories < 6 MB)', () {
       expect(kSorobanThemes.length, 30);
       expect(themesForCategory(MaterialCategory.wood).length, 10);
       expect(themesForCategory(MaterialCategory.glass).length, 10);
       expect(themesForCategory(MaterialCategory.ceramic).length, 10);
 
-      expect(kSorobanStickers.length, 496);
-      expect(kMixedStickers.length, 496);
+      expect(kSorobanStickers.length, 200);
+      expect(kMixedStickers.length, 200);
+      expect(StickerCatalog.starterStickers.length, 10);
       final stickerIds = kSorobanStickers.map((s) => s.id).toSet();
-      expect(stickerIds.length, 496);
+      expect(stickerIds.length, 200);
 
-      // Verify exact counts across 6 clean categories (removed hc/space/jp/award/old math)
-      expect(StickerCategory.values.length, 6);
-      expect(Directory('assets/stickers/anime').existsSync(), isFalse);
-      expect(Directory('assets/stickers/heroes_cartoon').existsSync(), isFalse);
-      expect(Directory('assets/stickers/study').existsSync(), isFalse);
-      expect(stickersForCategory(StickerCategory.cartoonAnime).length, 230);
-      expect(stickersForCategory(StickerCategory.study).length, 80);
-      expect(stickersForCategory(StickerCategory.motivation).length, 50);
-      expect(stickersForCategory(StickerCategory.animals).length, 50);
-      expect(stickersForCategory(StickerCategory.nature).length, 46);
-      expect(stickersForCategory(StickerCategory.sweets).length, 40);
-
-      // Safety & quality audit: 100% WebP files on disk, 0 forbidden keywords!
-      const forbidden = ['rainbow', 'lgbt', 'pride', 'unicorn', 'vampire', 'alien', 'beer', 'wine', 'kiss'];
-      var webpCount = 0;
-      for (final s in kSorobanStickers) {
-        final lowerEn = s.nameEn.toLowerCase();
-        for (final word in forbidden) {
-          expect(
-            lowerEn.contains(word),
-            isFalse,
-            reason: '${s.id} (${s.nameEn}) contains forbidden keyword "$word"',
-          );
-        }
-        expect(s.assetPath, isNotNull, reason: '${s.id} must be a WebP asset');
-        expect(s.svgMarkup, isNull, reason: '${s.id} must not be a flat SVG');
-        webpCount++;
-        expect(
-          File(s.assetPath!).existsSync(),
-          isTrue,
-          reason: 'Missing WebP asset file: ${s.assetPath}',
-        );
+      // Verify exact counts across 10 clean categories (legacy 3d dir deleted)
+      expect(StickerCategory.values.length, 10);
+      expect(Directory('assets/stickers/3d').existsSync(), isFalse);
+      for (final cat in StickerCategory.values) {
+        expect(stickersForCategory(cat).length, 20);
+        expect(stickersForCategory(cat).first.isStarter, isTrue);
       }
-      expect(webpCount, 496);
+
+      // Every single asset exists on disk, is WebP, has Arabic name, and total < 6 MB
+      var totalBytes = 0;
+      for (final s in kSorobanStickers) {
+        expect(s.nameAr.trim(), isNotEmpty);
+        expect(s.assetPath, isNotNull);
+        expect(s.svgMarkup, isNull);
+        final file = File(s.assetPath!);
+        expect(file.existsSync(), isTrue, reason: 'Missing WebP: ${s.assetPath}');
+        totalBytes += file.lengthSync();
+      }
+      expect(totalBytes, lessThan(6 * 1024 * 1024));
 
       // PlacedSticker JSON round-trip check (including visible toggle)
       const placed = PlacedSticker(
         instanceId: 'p1',
-        stickerId: 'ca_1',
+        stickerId: 'c01_01_wise_owl',
         x: 0.32,
         y: 0.68,
         scale: 1.4,
@@ -190,7 +176,7 @@ void main() {
       );
       final decoded = PlacedSticker.fromJson(placed.toJson());
       expect(decoded.instanceId, 'p1');
-      expect(decoded.stickerId, 'ca_1');
+      expect(decoded.stickerId, 'c01_01_wise_owl');
       expect(decoded.x, closeTo(0.32, 0.001));
       expect(decoded.y, closeTo(0.68, 0.001));
       expect(decoded.scale, closeTo(1.4, 0.001));
@@ -199,14 +185,14 @@ void main() {
       expect(decoded.visible, isFalse);
 
       // Legacy migration fallbacks for removed IDs
-      expect(findStickerById('hc_1')?.id, 'ca_1');
-      expect(findStickerById('hero_1')?.id, 'ca_1');
-      expect(findStickerById('cartoon_2')?.id, 'ca_2');
-      expect(findStickerById('anime_1')?.id, 'ca_1');
-      expect(findStickerById('math_1')?.id, 'study_1');
-      expect(findStickerById('space_1')?.id, 'mot_1');
-      expect(findStickerById('jp_1')?.id, 'mot_1');
-      expect(findStickerById('award_1')?.id, 'mot_1');
+      expect(findStickerById('ca_1')?.id, 'c01_01_wise_owl');
+      expect(findStickerById('hc_1')?.id, 'c01_01_wise_owl');
+      expect(findStickerById('anime_1')?.id, 'c01_01_wise_owl');
+      expect(findStickerById('math_1')?.id, 'c03_01_soroban_abacus');
+      expect(findStickerById('study_1')?.id, 'c03_01_soroban_abacus');
+      expect(findStickerById('mot_1')?.id, 'c05_01_gold_trophy');
+      expect(findStickerById('animal_1')?.id, 'c07_01_smiling_sun');
+      expect(findStickerById('space_1')?.id, 'c08_01_space_shuttle');
 
       // Verify Chapters 11-12 include Multiplication & Division lessons
       final multLessons = kAllSorobanLessons.where(

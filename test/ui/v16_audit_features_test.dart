@@ -260,7 +260,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('V16 Issue 14: Tab history back & Home-only exit confirmation dialog', (tester) async {
+  testWidgets('Strict hierarchical back: non-Home root tab jumps straight to Home & Home shows exit dialog', (tester) async {
     final controller = await _makeController();
     await tester.pumpWidget(AbacusMindApp(controller: controller));
     await tester.pumpAndSettle();
@@ -272,20 +272,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('settings_appearance_card')), findsOneWidget);
 
-    // Back #1 returns to Flash (NO exit dialog!).
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('exit_confirm_dialog')), findsNothing);
-    expect(find.byKey(const Key('flash_tab_training')), findsOneWidget);
-    expect(find.byKey(const Key('flash_tab_challenge')), findsOneWidget);
-
-    // Back #2 returns to Home (NO exit dialog!).
+    // Back #1 jumps directly to Home (NO tangled tab-history stack, NO exit dialog!).
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('exit_confirm_dialog')), findsNothing);
     expect(find.byKey(const Key('nav_tutorial')), findsOneWidget);
 
-    // Back #3 on Home shows Exit Confirmation Dialog; Cancel keeps user in app.
+    // Back #2 on Home shows Exit Confirmation Dialog; Cancel keeps user in app.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('exit_confirm_dialog')), findsOneWidget);
@@ -299,7 +292,7 @@ void main() {
     await controller.setPlacedStickers(const [
       PlacedSticker(
         instanceId: 'behind_1',
-        stickerId: 'ca_1',
+        stickerId: 'c01_01_wise_owl',
         x: 0.5,
         y: 0.5,
         scale: 1.4,
@@ -318,7 +311,7 @@ void main() {
     final board = tester.widget<SorobanWidget>(find.byType(SorobanWidget));
     expect(board.placedStickersOverride, isNotNull);
     expect(board.placedStickersOverride!.length, 1);
-    expect(board.placedStickersOverride!.first.stickerId, 'ca_1');
+    expect(board.placedStickersOverride!.first.stickerId, 'c01_01_wise_owl');
 
     // Drag hit-box exists on top, with ZERO StickerPicture drawn inside it.
     final dragBox = find.byKey(const Key('canvas_sticker_behind_1'));

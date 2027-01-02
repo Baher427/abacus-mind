@@ -984,7 +984,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get exitDialogTitle => 'الخروج من التطبيق؟';
 
   @override
-  String get exitDialogBody => 'هل أنت متأكد أنك تريد إغلاق Abacus Mind؟';
+  String get exitDialogBody => 'هل تريد الخروج من Abacus Mind؟';
 
   @override
   String get exitAppAction => 'خروج';

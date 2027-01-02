@@ -1,30 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../core/engine/soroban_board.dart';
 import '../../core/engine/tutorial_curriculum.dart';
 import '../../core/theme/brand_palette.dart';
+import '../../core/theme/stickers_catalog.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/app_scope.dart';
 import '../../shared/widgets/responsive.dart';
 import '../../shared/widgets/soroban_logo.dart';
-import '../board/soroban_widget.dart';
 import '../challenge/challenge_setup_screen.dart';
 import '../free_mode/free_mode_screen.dart';
 import '../relax/relax_setup_screen.dart';
+import '../rewards/rewards_album_screen.dart';
 import '../solver/custom_problem_solver_screen.dart';
 import '../tutorial/tutorial_list_screen.dart';
+import 'animated_hero_soroban.dart';
 
 /// Refined calm home screen with custom SVG [SorobanLogo], crisp [LucideIcons],
-/// proportional 7-rod hero board preview, and the 4 core play/learn modes.
-/// Customization & Progress utilities moved to the 4-tab bottom bar (V9).
+/// gently animated 7-rod hero board, rewards progress badge, and core modes.
 class MainMenuScreen extends StatelessWidget {
-  const MainMenuScreen({super.key, this.isTab = false});
+  const MainMenuScreen({
+    super.key,
+    this.isTab = false,
+    this.isTabActive = true,
+  });
 
   final bool isTab;
-
-  static final SorobanBoard _heroBoard =
-      SorobanBoard.fromInt(2026, rodCount: 7);
+  final bool isTabActive;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +40,8 @@ class MainMenuScreen extends StatelessWidget {
     final rm = ResponsiveMetrics.of(context);
     final stats = controller.stats;
     final tutorialDone = controller.completedTutorialSteps.length;
+    final stickersUnlocked = controller.rewards.unlockedCount;
+    final isAr = Localizations.localeOf(context).languageCode == 'ar';
 
     return Scaffold(
       body: SafeArea(
@@ -132,14 +136,10 @@ class MainMenuScreen extends StatelessWidget {
                               ),
                               child: AspectRatio(
                                 aspectRatio: 16 / 6.2,
-                                child: SorobanWidget(
-                                  board: _heroBoard,
+                                child: AnimatedHeroSoroban(
                                   theme: theme,
                                   beadShape: controller.settings.beadShape,
-                                  interactive: false,
-                                  compact: true,
-                                  showPlaceValues: false,
-                                  showRodDigits: false,
+                                  isActive: isTabActive,
                                   maxHeight: rm.isTablet
                                       ? 140
                                       : (rm.isCompact ? 94 : 112),
@@ -164,6 +164,19 @@ class MainMenuScreen extends StatelessWidget {
                                 label: l10n.statLessons(
                                   tutorialDone,
                                   kTotalTutorialSteps,
+                                ),
+                              ),
+                              _StatPill(
+                                key: const Key('home_rewards_pill'),
+                                icon: LucideIcons.trophy,
+                                accentColor: kBrandGold,
+                                label: isAr
+                                    ? '$stickersUnlocked/${StickerCatalog.totalCount} ملصق'
+                                    : '$stickersUnlocked/${StickerCatalog.totalCount}',
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => const RewardsAlbumScreen(),
+                                  ),
                                 ),
                               ),
                             ],
@@ -255,6 +268,25 @@ class MainMenuScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    _ModeCard(
+                      key: const Key('nav_rewards_album'),
+                      title: isAr
+                          ? 'ألبوم الجوائز والملصقات'
+                          : 'Rewards & Stickers Album',
+                      subtitle: isAr
+                          ? 'تم جمع $stickersUnlocked من ${StickerCatalog.totalCount} ملصقاً أصلياً'
+                          : '$stickersUnlocked of ${StickerCatalog.totalCount} original stickers collected',
+                      icon: LucideIcons.trophy,
+                      accent: brandGold,
+                      trailingBadge:
+                          '$stickersUnlocked/${StickerCatalog.totalCount}',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const RewardsAlbumScreen(),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 16),
                   ],
                 ),
@@ -304,37 +336,61 @@ class _NoAdsPill extends StatelessWidget {
 }
 
 class _StatPill extends StatelessWidget {
-  const _StatPill({required this.icon, required this.label});
+  const _StatPill({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.accentColor,
+    this.onTap,
+  });
 
   final IconData icon;
   final String label;
+  final Color? accentColor;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final fg = accentColor ?? Colors.white;
+    final bg = accentColor != null
+        ? accentColor!.withValues(alpha: 0.20)
+        : Colors.white.withValues(alpha: 0.14);
+    final inner = Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.14),
+        color: bg,
         borderRadius: BorderRadius.circular(10),
+        border: accentColor != null
+            ? Border.all(color: accentColor!.withValues(alpha: 0.45))
+            : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: Colors.white, size: 12.5),
+          Icon(icon, color: fg, size: 12.5),
           const SizedBox(width: 4),
           Flexible(
             child: Text(
               label,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: fg,
                 fontSize: 11,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
               ),
               overflow: TextOverflow.ellipsis,
               maxLines: 1,
             ),
           ),
         ],
+      ),
+    );
+    if (onTap == null) return inner;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: inner,
       ),
     );
   }

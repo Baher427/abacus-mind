@@ -70,26 +70,29 @@ class VerticalQuestionRail extends StatefulWidget {
   final bool compactHorizontal;
   final double? portraitHeight;
 
-  /// Computes a comfortable, legible rail width for [terms] while guaranteeing
-  /// the Soroban board retains generous horizontal space on any device.
+  /// Computes a comfortable, legible single-column rail width for [terms]
+  /// while guaranteeing the Soroban board retains generous horizontal space.
   static double idealRailWidth(
     List<VerticalTerm> terms, {
     required bool rowHighlightEnabled,
     String? hintText,
     double? availableWidth,
+    double? availableHeight,
     bool isTablet = false,
     bool compactWalkthrough = false,
+    bool isWalkthrough = false,
   }) {
+    var maxDigits = 1;
+    for (final t in terms) {
+      final len = t.value.abs().toString().length;
+      if (len > maxDigits) maxDigits = len;
+    }
+
     if (hintText != null && hintText.isNotEmpty) {
       final raw = isTablet ? 188.0 : 152.0;
       return availableWidth != null
           ? raw.clamp(112.0, availableWidth * 0.30)
           : raw;
-    }
-    var maxDigits = 1;
-    for (final t in terms) {
-      final len = t.value.abs().toString().length;
-      if (len > maxDigits) maxDigits = len;
     }
     final double phoneBase = maxDigits <= 2
         ? 104.0
@@ -111,7 +114,7 @@ class VerticalQuestionRail extends StatefulWidget {
     }
     if (rowHighlightEnabled && target < 104.0) target = 104.0;
     if (availableWidth != null) {
-      final maxAllowed = availableWidth * (isTablet ? 0.24 : 0.24);
+      final maxAllowed = availableWidth * 0.24;
       final minAllowed = availableWidth < 680 ? 96.0 : 104.0;
       return target.clamp(minAllowed, maxAllowed.clamp(minAllowed, 210.0));
     }
@@ -150,7 +153,7 @@ class _VerticalQuestionRailState extends State<VerticalQuestionRail> {
         oldWidget.terms != widget.terms ||
         oldWidget.allCompleted != widget.allCompleted ||
         oldWidget.rowHighlightEnabled != widget.rowHighlightEnabled;
-    if (shouldRecenter && widget.rowHighlightEnabled) {
+    if (shouldRecenter) {
       _scheduleCenterOnActive(animate: _didInitialCenter);
     }
     if (widget.wrongFeedbackTick != oldWidget.wrongFeedbackTick &&
@@ -411,7 +414,9 @@ class _VerticalQuestionRailState extends State<VerticalQuestionRail> {
           ],
         ),
         const Divider(height: 6),
-        // Auto-centering scrollable window displaying crisp large rows.
+        // Large, crisp single-column equation list that ALWAYS auto-centers
+        // smoothly on the active row (`Curves.easeOutCubic`), even silently
+        // when visual Focus/Tracking highlight is OFF.
         Expanded(
           child: Directionality(
             textDirection: TextDirection.ltr,
@@ -425,9 +430,7 @@ class _VerticalQuestionRailState extends State<VerticalQuestionRail> {
                   _lastViewportH = viewportH;
                   _lastRowExtent = clampedExtent;
                   _didInitialCenter = true;
-                  if (highlightOn) {
-                    _scheduleCenterOnActive(animate: animate);
-                  }
+                  _scheduleCenterOnActive(animate: animate);
                 }
 
                 return ListView.builder(

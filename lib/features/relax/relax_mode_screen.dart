@@ -14,9 +14,11 @@ import '../../shared/widgets/orientation_guard.dart';
 import '../../shared/widgets/quick_clear_button.dart';
 import '../../shared/widgets/rule_config_section.dart';
 import '../../shared/widgets/soroban_walkthrough_view.dart';
+import '../../core/rewards/sticker_rewards_state.dart';
 import '../../shared/widgets/unified_controls.dart';
 import '../board/soroban_widget.dart';
 import '../challenge/vertical_question_rail.dart';
+import '../rewards/gift_box_dialog.dart';
 
 /// Relax Mode (Landscape): calm untimed practice with persisted [RuleConfigSection]
 /// bottom sheet (`digits 1–6`, Fixed/Mixed, rule modes + subsets, rows `2–15`),
@@ -158,7 +160,7 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
     });
   }
 
-  void _markSolved() {
+  Future<void> _markSolved() async {
     if (_solvedFlash || !mounted) return;
     _autoCheckTimer?.cancel();
     final controller = AppScope.of(context);
@@ -167,12 +169,20 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
       _solvedFlash = true;
       _streak++;
     });
-    controller.recordRelaxSolved(
+    await controller.recordRelaxSolved(
       operation: _problem.operation,
       currentStreak: _streak,
     );
     if (_operation == SorobanOperation.verticalChain) {
-      controller.recordRuleSolved(controller.relaxConfig.ruleMode);
+      await controller.recordRuleSolved(controller.relaxConfig.ruleMode);
+    }
+    final reward = await controller.recordZenProblemReward();
+    if (!mounted) return;
+    if (reward != null && reward.hasRewards) {
+      await showStickerGiftDialog(context, reward);
+      if (!mounted) return;
+      _nextProblem(keepStreak: true);
+      return;
     }
     Future<void>.delayed(const Duration(milliseconds: 650), () {
       if (!mounted) return;
@@ -201,7 +211,9 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
 
     _pushHistory(_board, _activeRowIndex);
 
-    if (highlightOn && totals.isNotEmpty && _activeRowIndex < totals.length) {
+    // Advance silently through runningTotals (drives auto-center scrolling even
+    // when visual focus highlight is OFF).
+    if (totals.isNotEmpty && _activeRowIndex < totals.length) {
       if (next.value == totals[_activeRowIndex]) {
         if (_activeRowIndex < totals.length - 1) {
           setState(() {
@@ -211,17 +223,20 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
           });
           return;
         }
-        // Final row matched — settle briefly then auto-advance cleanly.
         setState(() => _board = next);
-        _autoCheckTimer = Timer(const Duration(milliseconds: 420), () {
-          if (mounted && _board.value == _problem.answer) {
-            _markSolved();
-          }
-        });
+        if (!confirmBtn) {
+          _autoCheckTimer = Timer(const Duration(milliseconds: 420), () {
+            if (mounted && _board.value == _problem.answer) {
+              _markSolved();
+            }
+          });
+        }
         return;
       }
-      setState(() => _board = next);
-      return;
+      if (highlightOn) {
+        setState(() => _board = next);
+        return;
+      }
     }
 
     setState(() => _board = next);
@@ -483,6 +498,52 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
                         },
                       ),
                       const SizedBox(width: 4),
+                      Tooltip(
+                        message: Localizations.localeOf(context).languageCode == 'ar'
+                            ? 'متبقي ${controller.rewards.zenRemainingForGift} مسائل للهدية القادمة'
+                            : '${controller.rewards.zenRemainingForGift} more to next gift',
+                        child: Container(
+                          key: const Key('zen_gift_progress_pill'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.primary.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: theme.primary.withValues(alpha: 0.35),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                LucideIcons.gift,
+                                size: 11.5,
+                                color: theme.primary,
+                              ),
+                              const SizedBox(width: 3),
+                              Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: Text(
+                                  '${controller.rewards.zenCorrectProgress}/${StickerRewardsState.zenGiftInterval}',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 10.5,
+                                    color: theme.primary,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
                       Icon(
                         LucideIcons.flame,
                         size: 13,
@@ -635,6 +696,7 @@ class _RelaxModeScreenState extends State<RelaxModeScreen> {
                             controller.settings.rowHighlightEnabled,
                         hintText: _showHint ? _problem.hintText : null,
                         availableWidth: availW,
+                        availableHeight: availH,
                         isTablet: isTablet,
                       );
                       final portraitRailH =

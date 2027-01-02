@@ -12,6 +12,7 @@ import '../../shared/widgets/l10n_helpers.dart';
 import '../../shared/widgets/orientation_guard.dart';
 import '../../shared/widgets/sticker_picture.dart';
 import '../board/soroban_widget.dart';
+import '../rewards/rewards_album_screen.dart';
 import 'live_theme_stage.dart';
 import 'pro_hsv_color_wheel.dart';
 
@@ -430,8 +431,9 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
 
   Future<void> _openStickerPicker({bool replaceSelected = false}) async {
     final l10n = AppLocalizations.of(context)!;
-    final isAr = AppScope.of(context).settings.localeCode == 'ar';
-    StickerCategory? selectedCat; // null = All / Mixed (258)!
+    final controller = AppScope.of(context);
+    final isAr = controller.settings.localeCode == 'ar';
+    StickerCategory? selectedCat; // null = All / Mixed (200)
 
     final picked = await showModalBottomSheet<SorobanSticker>(
       context: context,
@@ -534,34 +536,100 @@ class _AbacusStudioScreenState extends State<AbacusStudioScreen> {
                     itemCount: items.length,
                     itemBuilder: (ctx, i) {
                       final st = items[i];
+                      final unlocked = controller.isStickerUnlocked(st.id);
                       return InkWell(
                         key: Key('picker_sticker_${st.id}'),
                         borderRadius: BorderRadius.circular(14),
-                        onTap: () => Navigator.of(ctx).pop(st),
+                        onTap: () {
+                          if (!unlocked) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  isAr
+                                      ? 'اجمعها من التدريبات'
+                                      : 'Earn from practice',
+                                ),
+                                action: SnackBarAction(
+                                  label: isAr ? 'الألبوم' : 'Album',
+                                  onPressed: () {
+                                    Navigator.of(ctx).pop();
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            const RewardsAlbumScreen(),
+                                      ),
+                                    );
+                                  },
+                                ),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                            return;
+                          }
+                          Navigator.of(ctx).pop(st);
+                        },
                         child: Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: _surface,
+                            color: unlocked
+                                ? _surface
+                                : _bg.withValues(alpha: 0.72),
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: _border),
+                            border: Border.all(
+                              color: unlocked
+                                  ? _border
+                                  : _border.withValues(alpha: 0.45),
+                            ),
                           ),
                           child: Column(
                             children: [
                               Expanded(
-                                child: StickerPicture(
-                                  sticker: st,
-                                  fit: BoxFit.contain,
-                                ),
+                                child: unlocked
+                                    ? StickerPicture(
+                                        sticker: st,
+                                        fit: BoxFit.contain,
+                                      )
+                                    : Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          Opacity(
+                                            opacity: 0.35,
+                                            child: ColorFiltered(
+                                              colorFilter:
+                                                  const ColorFilter.mode(
+                                                Color(0xFF0A0F1A),
+                                                BlendMode.srcIn,
+                                              ),
+                                              child: StickerPicture(
+                                                sticker: st,
+                                                fit: BoxFit.contain,
+                                              ),
+                                            ),
+                                          ),
+                                          const Icon(
+                                            LucideIcons.lock,
+                                            size: 18,
+                                            color: Colors.white70,
+                                          ),
+                                        ],
+                                      ),
                               ),
                               Text(
-                                isAr ? st.nameAr : st.nameEn,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
+                                unlocked
+                                    ? (isAr ? st.nameAr : st.nameEn)
+                                    : (isAr
+                                        ? 'اجمعها من التدريبات'
+                                        : 'Earn from practice'),
+                                style: TextStyle(
+                                  color: unlocked
+                                      ? Colors.white
+                                      : Colors.white54,
+                                  fontSize: unlocked ? 10 : 8.5,
                                   fontWeight: FontWeight.w600,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
                               ),
                             ],
                           ),

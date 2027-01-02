@@ -1,7 +1,7 @@
 name: abacus_mind
 description: "Abacus Mind — Interactive Japanese Soroban & Flash Anzan mental arithmetic trainer."
 publish_to: 'none'
-version: 1.0.5+6
+version: 1.0.6+7
 
 environment:
   sdk: ^3.13.5
@@ -24,6 +24,8 @@ dependencies:
   printing: ^6.0.0
   path_provider: ^2.1.7
   image_picker: ^1.2.4
+  url_launcher: ^6.3.1
+  share_plus: ^10.1.4
 
 dev_dependencies:
   flutter_test:
@@ -37,7 +39,16 @@ flutter:
     - assets/audio/
     - assets/fonts/
     - assets/images/
-    - assets/stickers/3d/
+    - assets/stickers/01_original_characters_20/
+    - assets/stickers/02_school_supplies_20/
+    - assets/stickers/03_math_abacus_numbers_20/
+    - assets/stickers/04_science_gear_hobbies_20/
+    - assets/stickers/05_rewards_badges_20/
+    - assets/stickers/06_3d_fantasy_heroes_20/
+    - assets/stickers/07_3d_animals_nature_20/
+    - assets/stickers/08_3d_space_vehicles_20/
+    - assets/stickers/09_3d_study_emotions_20/
+    - assets/stickers/10_3d_arabic_encouragement_20/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

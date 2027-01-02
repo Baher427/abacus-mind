@@ -93,7 +93,7 @@ void main() {
       placed: const [
         PlacedSticker(
           instanceId: 'p_naruto',
-          stickerId: 'ca_1',
+          stickerId: 'c01_01_wise_owl',
           x: 0.5,
           y: 0.5,
           scale: 1.8,
@@ -111,7 +111,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final chip = find.byKey(const Key('gallery_cat_cartoonAnime'));
+    final chip = find.byKey(const Key('gallery_cat_originalCharacters'));
     await tester.ensureVisible(chip);
     await tester.tap(chip);
     await tester.pumpAndSettle();
@@ -138,7 +138,7 @@ void main() {
       placed: const [
         PlacedSticker(
           instanceId: 'p_study',
-          stickerId: 'study_16',
+          stickerId: 'c03_01_soroban_abacus',
           x: 0.5,
           y: 0.5,
           scale: 1.8,
@@ -156,7 +156,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final chip = find.byKey(const Key('gallery_cat_study'));
+    final chip = find.byKey(const Key('gallery_cat_mathAbacus'));
     await tester.ensureVisible(chip);
     await tester.tap(chip);
     await tester.pumpAndSettle();
@@ -185,7 +185,7 @@ void main() {
       placed: const [
         PlacedSticker(
           instanceId: 'st_demo',
-          stickerId: 'ca_1',
+          stickerId: 'c01_01_wise_owl',
           x: 0.5,
           y: 0.5,
           scale: 2.1,

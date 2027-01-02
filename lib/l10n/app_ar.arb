@@ -305,7 +305,7 @@
   "hapticsDurationFallbackNote": "يدعم جهازك اهتزازاً متدرج المدة فقط بدون تحكم بالشدة.",
   "previewAction": "معاينة",
   "exitDialogTitle": "الخروج من التطبيق؟",
-  "exitDialogBody": "هل أنت متأكد أنك تريد إغلاق Abacus Mind؟",
+  "exitDialogBody": "هل تريد الخروج من Abacus Mind؟",
   "exitAppAction": "خروج",
   "controlMaintenanceTitle": "التطبيق تحت الصيانة",
   "controlForceUpdateTitle": "تحديث إجباري مطلوب",

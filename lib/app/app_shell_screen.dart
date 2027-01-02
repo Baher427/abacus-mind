@@ -64,11 +64,8 @@ class AppShellScreen extends StatefulWidget {
 }
 
 class _AppShellScreenState extends State<AppShellScreen> {
-  static const int _maxTabHistory = 20;
-
   late int _currentIndex;
   late final PageController _pageController;
-  final List<int> _tabHistory = [];
   bool _animatingFromCode = false;
 
   @override
@@ -84,17 +81,8 @@ class _AppShellScreenState extends State<AppShellScreen> {
     super.dispose();
   }
 
-  void _pushHistory(int previous) {
-    if (_tabHistory.isNotEmpty && _tabHistory.last == previous) return;
-    _tabHistory.add(previous);
-    if (_tabHistory.length > _maxTabHistory) {
-      _tabHistory.removeAt(0);
-    }
-  }
-
   void _selectTab(int idx) {
     if (idx == _currentIndex) return;
-    _pushHistory(_currentIndex);
     setState(() => _currentIndex = idx);
     _animatingFromCode = true;
     _pageController
@@ -108,23 +96,10 @@ class _AppShellScreenState extends State<AppShellScreen> {
 
   void _onPageChanged(int idx) {
     if (_animatingFromCode || idx == _currentIndex) return;
-    _pushHistory(_currentIndex);
     setState(() => _currentIndex = idx);
   }
 
   Future<void> _handleRootBack() async {
-    if (_tabHistory.isNotEmpty) {
-      final prev = _tabHistory.removeLast();
-      setState(() => _currentIndex = prev);
-      _animatingFromCode = true;
-      await _pageController.animateToPage(
-        prev,
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
-      );
-      _animatingFromCode = false;
-      return;
-    }
     if (_currentIndex != 0) {
       setState(() => _currentIndex = 0);
       _animatingFromCode = true;
@@ -181,11 +156,16 @@ class _AppShellScreenState extends State<AppShellScreen> {
           controller: _pageController,
           physics: const _GuardedTabPagePhysics(),
           onPageChanged: _onPageChanged,
-          children: const [
-            _KeepAliveTab(child: MainMenuScreen(isTab: true)),
-            _KeepAliveTab(child: FlashSetupScreen(isTab: true)),
-            _KeepAliveTab(child: ExamStudioHubScreen(isTab: true)),
-            _KeepAliveTab(child: SettingsScreen(isTab: true)),
+          children: [
+            _KeepAliveTab(
+              child: MainMenuScreen(
+                isTab: true,
+                isTabActive: _currentIndex == 0,
+              ),
+            ),
+            const _KeepAliveTab(child: FlashSetupScreen(isTab: true)),
+            const _KeepAliveTab(child: ExamStudioHubScreen(isTab: true)),
+            const _KeepAliveTab(child: SettingsScreen(isTab: true)),
           ],
         ),
         bottomNavigationBar: NavigationBar(

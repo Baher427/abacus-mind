@@ -8,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/app_scope.dart';
 import '../../shared/widgets/l10n_helpers.dart';
 import '../../shared/widgets/sticker_picture.dart';
+import '../rewards/rewards_album_screen.dart';
 import 'abacus_studio_screen.dart';
 import 'pro_hsv_color_wheel.dart';
 
@@ -625,8 +626,9 @@ class _ColorChip extends StatelessWidget {
   }
 }
 
-/// Interactive **496 Free-Form Stickers** gallery organized into
-/// **All / Mixed** (default) + **6 clean categories** with placement & opacity controls.
+/// Interactive **200 Original Stickers** gallery organized into
+/// **All / Mixed** (default) + **10 clean categories** with placement, opacity
+/// controls, and Rewards Album lock integration.
 class StickersGalleryView extends StatefulWidget {
   const StickersGalleryView({super.key});
 
@@ -635,17 +637,11 @@ class StickersGalleryView extends StatefulWidget {
 }
 
 class _StickersGalleryViewState extends State<StickersGalleryView> {
-  /// `null` = All / Mixed interleaved across all 6 categories.
+  /// `null` = All / Mixed interleaved across all 10 categories.
   StickerCategory? _category;
 
-  IconData _categoryIcon(StickerCategory cat) => switch (cat) {
-        StickerCategory.cartoonAnime => LucideIcons.sparkles,
-        StickerCategory.study => LucideIcons.bookOpen,
-        StickerCategory.motivation => LucideIcons.award,
-        StickerCategory.animals => LucideIcons.pawPrint,
-        StickerCategory.nature => LucideIcons.flower2,
-        StickerCategory.sweets => LucideIcons.cakeSlice,
-      };
+  IconData _categoryIcon(StickerCategory cat) =>
+      StickerCatalog.metaFor(cat).icon;
 
   @override
   Widget build(BuildContext context) {
@@ -871,11 +867,33 @@ class _StickersGalleryViewState extends State<StickersGalleryView> {
             delegate: SliverChildBuilderDelegate(
               (context, index) {
                 final st = items[index];
-                final selected = st.id == activeId;
+                final unlocked = controller.isStickerUnlocked(st.id);
+                final selected = unlocked && st.id == activeId;
                 return InkWell(
                   key: Key('sticker_card_${st.id}'),
                   borderRadius: BorderRadius.circular(14),
                   onTap: () {
+                    if (!unlocked) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            isAr
+                                ? 'اجمعها من التدريبات'
+                                : 'Earn from practice',
+                          ),
+                          action: SnackBarAction(
+                            label: isAr ? 'الألبوم' : 'Album',
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const RewardsAlbumScreen(),
+                              ),
+                            ),
+                          ),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                      return;
+                    }
                     controller.feedback.playBeadUp();
                     controller.addPlacedSticker(
                       PlacedSticker(
@@ -900,7 +918,10 @@ class _StickersGalleryViewState extends State<StickersGalleryView> {
                     decoration: BoxDecoration(
                       color: selected
                           ? cs.primary.withValues(alpha: 0.14)
-                          : cs.surface,
+                          : (unlocked
+                              ? cs.surface
+                              : cs.surfaceContainerHighest
+                                  .withValues(alpha: 0.45)),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: selected ? cs.primary : cs.outlineVariant,
@@ -911,20 +932,50 @@ class _StickersGalleryViewState extends State<StickersGalleryView> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Expanded(
-                          child: StickerPicture(
-                            sticker: st,
-                            fit: BoxFit.contain,
-                          ),
+                          child: unlocked
+                              ? StickerPicture(
+                                  sticker: st,
+                                  fit: BoxFit.contain,
+                                )
+                              : Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    Opacity(
+                                      opacity: 0.35,
+                                      child: ColorFiltered(
+                                        colorFilter: const ColorFilter.mode(
+                                          Color(0xFF0F172A),
+                                          BlendMode.srcIn,
+                                        ),
+                                        child: StickerPicture(
+                                          sticker: st,
+                                          fit: BoxFit.contain,
+                                        ),
+                                      ),
+                                    ),
+                                    const Icon(
+                                      LucideIcons.lock,
+                                      size: 18,
+                                      color: Colors.white70,
+                                    ),
+                                  ],
+                                ),
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          isAr ? st.nameAr : st.nameEn,
-                          style: const TextStyle(
-                            fontSize: 10,
+                          unlocked
+                              ? (isAr ? st.nameAr : st.nameEn)
+                              : (isAr
+                                  ? 'اجمعها من التدريبات'
+                                  : 'Earn from practice'),
+                          style: TextStyle(
+                            fontSize: unlocked ? 10 : 8.5,
                             fontWeight: FontWeight.w700,
+                            color: unlocked ? null : cs.onSurfaceVariant,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
                         ),
                       ],
                     ),

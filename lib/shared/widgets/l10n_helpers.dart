@@ -157,20 +157,8 @@ String localizedStickerCategoryName(
   AppLocalizations l10n,
   StickerCategory category,
 ) {
-  switch (category) {
-    case StickerCategory.cartoonAnime:
-      return l10n.stickerCatCartoonAnime;
-    case StickerCategory.study:
-      return l10n.stickerCatStudy;
-    case StickerCategory.motivation:
-      return l10n.stickerCatMotivation;
-    case StickerCategory.animals:
-      return l10n.stickerCatAnimals;
-    case StickerCategory.nature:
-      return l10n.stickerCatNature;
-    case StickerCategory.sweets:
-      return l10n.stickerCatSweets;
-  }
+  final meta = StickerCatalog.metaFor(category);
+  return l10n.localeName.startsWith('ar') ? meta.nameAr : meta.nameEn;
 }
 
 String localizedStickerPlacementName(

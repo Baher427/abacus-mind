@@ -8,6 +8,7 @@ import '../features/onboarding/first_launch_setup_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../shared/widgets/app_scope.dart';
 import '../state/app_controller.dart';
+import 'app_route_observer.dart';
 import 'app_shell_screen.dart';
 import 'asset_precacher.dart';
 
@@ -290,6 +291,7 @@ class _AbacusMindAppState extends State<AbacusMindApp> {
             title: 'Abacus Mind',
             debugShowCheckedModeBanner: false,
             scaffoldMessengerKey: _messengerKey,
+            navigatorObservers: [appRouteObserver],
             locale: Locale(localeCode),
             supportedLocales: const [
               Locale('en'),

@@ -15,6 +15,7 @@ import '../../shared/widgets/orientation_guard.dart';
 import '../../shared/widgets/quick_clear_button.dart';
 import '../../shared/widgets/soroban_walkthrough_view.dart';
 import '../board/soroban_widget.dart';
+import '../rewards/gift_box_dialog.dart';
 
 enum _FlashPhase {
   countdown,
@@ -446,6 +447,18 @@ class _FlashPlayScreenState extends State<FlashPlayScreen>
 
   Future<void> _showSessionSummary() async {
     final l10n = AppLocalizations.of(context)!;
+    final controller = AppScope.of(context);
+    if (!_isTraining) {
+      final reward = await controller.evaluateFlashRoundReward(
+        correctCount: _correctTotal,
+        totalQuestions: _questionsPlayed,
+      );
+      if (!mounted) return;
+      if (reward != null && reward.hasRewards) {
+        await showStickerGiftDialog(context, reward);
+        if (!mounted) return;
+      }
+    }
     final accuracy = _questionsPlayed == 0
         ? 0
         : ((_correctTotal / _questionsPlayed) * 100).round();

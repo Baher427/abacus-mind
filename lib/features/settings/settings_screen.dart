@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/constants/app_links.dart';
 import '../../core/persistence/app_storage.dart';
 import '../../core/theme/bead_shape.dart';
 import '../../l10n/app_localizations.dart';
@@ -8,7 +10,11 @@ import '../../shared/widgets/app_scope.dart';
 import '../../shared/widgets/l10n_helpers.dart';
 import '../../shared/widgets/responsive.dart';
 import '../../shared/widgets/unified_controls.dart';
+import '../info/about_mission_screen.dart';
+import '../info/how_to_use_screen.dart';
 import '../info/info_screen.dart';
+import '../info/privacy_safety_screen.dart';
+import '../info/terms_of_use_screen.dart';
 import '../themes/themes_screen.dart';
 
 /// Settings screen with cleanly separated **Appearance**, **Language**,
@@ -51,6 +57,74 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _showWebsiteShareSheet(BuildContext context, bool isAr) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              isAr
+                  ? 'الموقع الرسمي لتطبيق Abacus Mind'
+                  : 'Official Abacus Mind Website',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            const Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                AppLinks.baseUrl,
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                AppLinks.openOfficialUrl(context, AppLinks.homeUrl);
+              },
+              icon: const Icon(LucideIcons.globe, size: 17),
+              label: Text(isAr ? 'زيارة الموقع الرسمي' : 'Open Official Website'),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                AppLinks.shareOfficialAppLink(context);
+              },
+              icon: const Icon(LucideIcons.share2, size: 17),
+              label: Text(isAr ? 'مشاركة رابط التحميل' : 'Share Download Link'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(
+                  const ClipboardData(text: AppLinks.baseUrl),
+                );
+                if (ctx.mounted) {
+                  Navigator.of(ctx).pop();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        isAr ? 'تم نسخ رابط الموقع الرسمي' : 'Link copied',
+                      ),
+                    ),
+                  );
+                }
+              },
+              icon: const Icon(LucideIcons.copy, size: 16),
+              label: Text(isAr ? 'نسخ الرابط' : 'Copy Link'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = AppScope.of(context);
@@ -59,6 +133,7 @@ class SettingsScreen extends StatelessWidget {
     final s = controller.settings;
     final theme = controller.activeTheme;
     final cs = Theme.of(context).colorScheme;
+    final isAr = Localizations.localeOf(context).languageCode == 'ar';
 
     return Scaffold(
       appBar: AppBar(
@@ -582,7 +657,124 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
 
-            // Section 5: Guide & Data
+            // Section 5: About, Usage & Safety (100% offline pages)
+            UnifiedSectionHeader(
+              icon: LucideIcons.shieldCheck,
+              title: isAr
+                  ? 'عن التطبيق، الاستخدام، والأمان'
+                  : 'About, Usage & Safety',
+            ),
+            UnifiedSettingsCard(
+              raw: true,
+              child: Column(
+                children: [
+                  ListTile(
+                    key: const Key('settings_about_mission_row'),
+                    leading: Icon(LucideIcons.heartHandshake,
+                        color: cs.primary, size: 20),
+                    title: Text(
+                      isAr
+                          ? 'الرسالة التعليمية وعن المطور'
+                          : 'Mission & Developer',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      isAr ? AppLinks.developerAr : AppLinks.developerEn,
+                    ),
+                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const AboutMissionScreen(),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    key: const Key('settings_how_to_use_row'),
+                    leading: const Icon(LucideIcons.compass, size: 20),
+                    title: Text(
+                      isAr ? 'دليل الاستخدام السريع' : 'Quick Usage Guide',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      isAr
+                          ? 'شرح الأوضاع الحرة والتحدي والهادئ والفلاش والألبوم'
+                          : 'Learn every mode, solver & sticker reward',
+                    ),
+                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const HowToUseScreen(),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    key: const Key('settings_terms_row'),
+                    leading: const Icon(LucideIcons.scale, size: 20),
+                    title: Text(
+                      isAr ? 'شروط الاستخدام' : 'Terms of Use',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      isAr
+                          ? 'المواد 1–7 والترخيص التعليمي المجاني وحقوق الملكية'
+                          : 'Articles 1–7, free license & IP rights',
+                    ),
+                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const TermsOfUseScreen(),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    key: const Key('settings_privacy_row'),
+                    leading: const Icon(LucideIcons.shieldCheck, size: 20),
+                    title: Text(
+                      isAr
+                          ? 'سياسة الخصوصية وحماية الأطفال'
+                          : 'Privacy & Child Safety',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      isAr
+                          ? 'بدون إعلانات أو تتبّع — بياناتك محلية 100%'
+                          : 'Zero ads, zero trackers, 100% local data',
+                    ),
+                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const PrivacySafetyScreen(),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    key: const Key('settings_website_share_row'),
+                    leading: const Icon(LucideIcons.globe, size: 20),
+                    title: Text(
+                      isAr
+                          ? 'زيارة الموقع الرسمي ومشاركة رابط التحميل'
+                          : 'Visit Official Website & Share Link',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: const Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(AppLinks.baseUrl),
+                      ),
+                    ),
+                    trailing: const Icon(LucideIcons.share2, size: 18),
+                    onTap: () => _showWebsiteShareSheet(context, isAr),
+                  ),
+                ],
+              ),
+            ),
+
+            // Section 6: Guide & Data
             UnifiedSectionHeader(
               icon: LucideIcons.info,
               title: l10n.settingsSectionGuide,

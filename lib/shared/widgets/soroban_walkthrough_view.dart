@@ -878,6 +878,7 @@ class _SorobanWalkthroughViewState extends State<SorobanWalkthroughView>
                 availableWidth: wsBox.maxWidth,
                 isTablet: isTablet,
                 compactWalkthrough: true,
+                isWalkthrough: true,
               );
               final portraitMaxRail =
                   math.max(72.0, wsBox.maxHeight - 108.0).clamp(72.0, 184.0);

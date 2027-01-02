@@ -13,6 +13,7 @@ import '../../shared/widgets/orientation_guard.dart';
 import '../../shared/widgets/quick_clear_button.dart';
 import '../../shared/widgets/soroban_walkthrough_view.dart';
 import '../board/soroban_widget.dart';
+import '../rewards/gift_box_dialog.dart';
 import 'vertical_question_rail.dart';
 
 /// Timed Challenge gameplay screen (Landscape) engineered for zero jank:
@@ -250,8 +251,9 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
 
     _pushHistory(_board, _activeRowIndex);
 
-    // Guided row-highlight mode: auto-advance through runningTotals, auto-solve on final row.
-    if (highlightOn && totals.isNotEmpty && _activeRowIndex < totals.length) {
+    // Advance silently through runningTotals (drives auto-center scrolling even
+    // when visual focus highlight is OFF).
+    if (totals.isNotEmpty && _activeRowIndex < totals.length) {
       if (next.value == totals[_activeRowIndex]) {
         if (_activeRowIndex < totals.length - 1) {
           setState(() {
@@ -261,17 +263,21 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
           });
           return;
         }
-        // Final row matched — settle briefly then auto-advance cleanly.
+        // Final row matched — settle briefly then auto-advance unless manual confirm is ON.
         setState(() => _board = next);
-        _autoCheckTimer = Timer(const Duration(milliseconds: 420), () {
-          if (mounted && _board.value == _current.answer) {
-            _markSolved();
-          }
-        });
+        if (!confirmBtn) {
+          _autoCheckTimer = Timer(const Duration(milliseconds: 420), () {
+            if (mounted && _board.value == _current.answer) {
+              _markSolved();
+            }
+          });
+        }
         return;
       }
-      setState(() => _board = next);
-      return;
+      if (highlightOn) {
+        setState(() => _board = next);
+        return;
+      }
     }
 
     setState(() => _board = next);
@@ -341,8 +347,16 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
       multSolved: _multSolved,
       divSolved: _divSolved,
     );
+    final reward = await controller.evaluateChallengeRoundReward(
+      correctCount: _correct,
+      totalQuestions: _problems.length,
+    );
 
     if (!mounted) return;
+    if (reward != null && reward.hasRewards) {
+      await showStickerGiftDialog(context, reward);
+      if (!mounted) return;
+    }
     final accuracy = _problems.isEmpty
         ? 0
         : ((_correct / _problems.length) * 100).round();
@@ -620,6 +634,7 @@ class _ChallengePlayScreenState extends State<ChallengePlayScreen> {
                         rowHighlightEnabled:
                             controller.settings.rowHighlightEnabled,
                         availableWidth: availW,
+                        availableHeight: availH,
                         isTablet: isTablet,
                       );
                       final portraitRailH =

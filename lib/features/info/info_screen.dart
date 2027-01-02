@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/constants/app_links.dart';
 import '../../core/theme/brand_palette.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/responsive.dart';
@@ -69,7 +70,7 @@ class InfoScreen extends StatelessWidget {
                             ),
                           ),
                           child: const Text(
-                            'v1.0.4',
+                            'v${AppLinks.appVersion}',
                             style: TextStyle(
                               color: kBrandTeal,
                               fontSize: 11.5,

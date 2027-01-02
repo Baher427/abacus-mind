@@ -406,13 +406,13 @@ void main() {
     expect(controller.settings.themeId, 'ceramic_midnight_gold');
     expect(controller.settings.beadShape, BeadShape.modernCeramic);
 
-    // Stickers tab selection
+    // Stickers tab selection (unlocked starter sticker)
     await tester.ensureVisible(find.byKey(const Key('tab_stickers')));
     await tester.tap(find.byKey(const Key('tab_stickers')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('sticker_card_animal_1')));
+    await tester.tap(find.byKey(const Key('sticker_card_c01_01_wise_owl')));
     await tester.pumpAndSettle();
-    expect(controller.settings.activeStickerId, 'animal_1');
+    expect(controller.settings.activeStickerId, 'c01_01_wise_owl');
 
     // Custom Studio save
     await tester.ensureVisible(find.byKey(const Key('tab_studio')));
@@ -583,10 +583,10 @@ void main() {
     await tester.tap(find.byKey(const Key('pro_picker_confirm')));
     await tester.pumpAndSettle();
 
-    // Add first sticker from All/Mixed (ca_1)
+    // Add first unlocked starter sticker from All/Mixed (c01_01_wise_owl)
     await tester.tap(find.byKey(const Key('studio_add_sticker_button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('picker_sticker_ca_1')));
+    await tester.tap(find.byKey(const Key('picker_sticker_c01_01_wise_owl')));
     await tester.pumpAndSettle();
 
     // Undo removes sticker; Redo brings it back!
